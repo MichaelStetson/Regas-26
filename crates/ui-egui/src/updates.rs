@@ -1,13 +1,10 @@
-//! Updates. BananaV asks GitHub for its latest public release as it starts
-//! (Options › Preferences › General: "Check for updates when BananaV
-//! starts") and when Help › Check for Software Updates… is chosen. A newer
-//! one opens a window: Update, Cancel, Don't Show Again (no more checks as
-//! BananaV starts). Update, on Windows with BananaV installed by its
-//! installer, downloads the release's installer, checks its SHA-256
-//! against the one GitHub gives, and runs it as BananaV closes; elsewhere
-//! (macOS, Linux, a copy run from a folder of its own) it opens the
-//! release's page. Requests go through the system's `curl` (Windows 10 and
-//! later, macOS and Linux have it): BananaV carries no network library.
+//! Updates. Regas asks GitHub for its latest public release as it starts
+//! (Options › Preferences › General: "Check for updates when Regas starts")
+//! and when Help › Check for Software Updates… is chosen. A newer one opens
+//! a window: Update, Cancel, Don't Show Again. On Windows, Update downloads
+//! the release binary (`Regas.exe` or installer), verifies its SHA-256
+//! against GitHub's digest, swaps it in place as Regas closes, and
+//! relaunches automatically. Requests go through the system's `curl`.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -153,8 +150,8 @@ fn parse_sha256(digest: &str) -> Option<[u8; 32]> {
 }
 
 /// The release GitHub's answer `json` describes, with this system's
-/// installer (`suffix`) when it has one; none for drafts, pre-releases and
-/// pages or files outside BananaV's releases.
+/// installer (`suffix`) or portable `Regas.exe` when it has one; none for
+/// drafts, pre-releases and pages or files outside Regas's releases.
 fn parse_release(json: &str, suffix: Option<&str>) -> Result<Release, String> {
     let r: ApiRelease =
         serde_json::from_str(json).map_err(|e| format!("an answer not understood ({e})"))?;
@@ -167,9 +164,15 @@ fn parse_release(json: &str, suffix: Option<&str>) -> Result<Release, String> {
         return Err("a page outside Regas's releases".into());
     }
     let setup = suffix.and_then(|suffix| {
+        let valid = |a: &&ApiAsset| a.browser_download_url.starts_with(RELEASES);
         r.assets
             .iter()
-            .find(|a| a.name.ends_with(suffix) && a.browser_download_url.starts_with(RELEASES))
+            .find(|a| valid(a) && a.name.ends_with(suffix))
+            .or_else(|| {
+                r.assets
+                    .iter()
+                    .find(|a| valid(a) && a.name.eq_ignore_ascii_case("Regas.exe"))
+            })
             .map(|a| Asset {
                 name: a.name.clone(),
                 url: a.browser_download_url.clone(),
@@ -225,14 +228,40 @@ fn fetch_latest() -> Result<Release, String> {
     parse_release(&String::from_utf8_lossy(&out.stdout), setup_suffix())
 }
 
-/// Whether BananaV was installed by its installer (its uninstaller lies
-/// beside it): its updates can be installed the same way.
+/// Whether Regas was installed by its installer (its uninstaller lies
+/// beside it).
 fn installed() -> bool {
     cfg!(windows)
         && std::env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|d| d.join("unins000.exe")))
             .is_some_and(|u| u.is_file())
+}
+
+/// Whether `asset` is a setup installer (else a standalone portable `Regas.exe`).
+fn is_setup_installer(asset: &Asset) -> bool {
+    asset.name.to_ascii_lowercase().ends_with("-setup.exe")
+}
+
+/// Whether `release` can be downloaded and applied automatically on this machine.
+fn can_auto_update(release: &Release) -> bool {
+    if !cfg!(windows) {
+        return false;
+    }
+    match &release.setup {
+        Some(a) if is_setup_installer(a) => installed(),
+        Some(_) => true,
+        None => false,
+    }
+}
+
+/// Staging path in `%TEMP%` for the downloaded update of `release`.
+fn staged_path(release: &Release, asset: &Asset) -> PathBuf {
+    if is_setup_installer(asset) {
+        std::env::temp_dir().join(&asset.name)
+    } else {
+        std::env::temp_dir().join(format!("Regas-update-{}.exe", release.version))
+    }
 }
 
 /// SHA-256 (FIPS 180-4).
@@ -466,48 +495,48 @@ impl UpdateDialog {
         }
     }
 
-    /// Update: the installer downloaded (on Windows, installed by it), or
-    /// the release's page opened.
+    /// Update: downloads the update binary/installer (on Windows), or opens
+    /// the release's page elsewhere.
     fn update(&mut self, ctx: &egui::Context, release: Release) {
-        match release.setup.clone().filter(|_| installed()) {
-            Some(asset) => {
-                let done = Arc::new(AtomicU64::new(0));
-                let cancel = Arc::new(AtomicBool::new(false));
-                let result: Slot<Result<PathBuf, String>> = Arc::default();
-                let dest = std::env::temp_dir().join(&asset.name);
-                let (d, c, r) = (done.clone(), cancel.clone(), result.clone());
-                let repaint = ctx.clone();
-                let _ = std::thread::Builder::new()
-                    .name("bv-update-download".into())
-                    .spawn(move || {
-                        let got = download(&asset, &dest, &d, &c).map(|()| dest);
-                        if let Ok(mut s) = r.lock() {
-                            *s = Some(got);
-                        }
-                        repaint.request_repaint();
-                    });
-                self.state = State::Downloading {
-                    release,
-                    done,
-                    cancel,
-                    result,
-                };
-            }
-            None => {
-                ctx.open_url(egui::OpenUrl::new_tab(&release.page));
-                self.state = State::Ready(release);
-            }
+        if can_auto_update(&release)
+            && let Some(asset) = release.setup.clone()
+        {
+            let done = Arc::new(AtomicU64::new(0));
+            let cancel = Arc::new(AtomicBool::new(false));
+            let result: Slot<Result<PathBuf, String>> = Arc::default();
+            let dest = staged_path(&release, &asset);
+            let (d, c, r) = (done.clone(), cancel.clone(), result.clone());
+            let repaint = ctx.clone();
+            let _ = std::thread::Builder::new()
+                .name("bv-update-download".into())
+                .spawn(move || {
+                    let got = download(&asset, &dest, &d, &c).map(|()| dest);
+                    if let Ok(mut s) = r.lock() {
+                        *s = Some(got);
+                    }
+                    repaint.request_repaint();
+                });
+            self.state = State::Downloading {
+                release,
+                done,
+                cancel,
+                result,
+            };
+        } else {
+            ctx.open_url(egui::OpenUrl::new_tab(&release.page));
+            self.state = State::Ready(release);
         }
     }
 
     /// Draws the window; `false` once it is closed.
     pub fn show(&mut self, ctx: &egui::Context, app: &mut BananaApp) -> bool {
+        let was_downloading = matches!(self.state, State::Downloading { .. });
         self.poll();
         let busy = matches!(self.state, State::Checking(_) | State::Downloading { .. });
         if busy {
             ctx.request_repaint_after(std::time::Duration::from_millis(150));
         }
-        // As BananaV starts, only a newer release shows a window.
+        // As Regas starts, only a newer release shows a window.
         if !self.manual {
             match &self.state {
                 State::Checking(_) => return true,
@@ -515,9 +544,20 @@ impl UpdateDialog {
                 _ => {}
             }
         }
+        // Download finished & verified: immediately stage and trigger exit so
+        // the new binary swaps in place and relaunches with zero extra clicks.
+        if was_downloading
+            && let State::Ready(r) = &self.state
+            && can_auto_update(r)
+            && let Some(asset) = &r.setup
+        {
+            app.install_on_exit = Some(staged_path(r, asset));
+            app.request(crate::app::Pending::Exit);
+            return false;
+        }
         let (mut open, mut close) = (true, false);
         let mut action: Option<Act> = None;
-        let ready_here = matches!(&self.state, State::Ready(r) if r.setup.is_some() && installed());
+        let ready_here = matches!(&self.state, State::Ready(r) if can_auto_update(r));
         crate::floating::Window::new(tr("Regas Update"))
             .collapsible(false)
             .resizable(false)
@@ -548,10 +588,10 @@ impl UpdateDialog {
                         if ui.link(tr("What's new in this version")).clicked() {
                             ctx.open_url(egui::OpenUrl::new_tab(&r.page));
                         }
-                        let installs = r.setup.is_some() && installed();
+                        let installs = can_auto_update(r);
                         ui.horizontal(|ui| {
                             let tip = if installs {
-                                tr("Downloads its installer, which opens as Regas closes.")
+                                tr("Downloads and verifies the update, then applies it as Regas closes.")
                             } else {
                                 tr("Opens its download page.")
                             };
@@ -607,7 +647,7 @@ impl UpdateDialog {
                     State::Ready(r) => {
                         if ready_here {
                             ui.label(trf!(
-                                "Regas {} is downloaded: its installer opens as Regas closes.",
+                                "Regas {} is downloaded and verified. Click Install Now to restart and update.",
                                 r.version
                             ));
                             ui.horizontal(|ui| {
@@ -635,12 +675,12 @@ impl UpdateDialog {
             Some(Act::Exit) => app.request(crate::app::Pending::Exit),
             None => {}
         }
-        // Downloaded: installed as BananaV closes, whatever is pressed.
+        // Downloaded: applied as Regas closes, whatever is pressed.
         if let State::Ready(r) = &self.state
             && ready_here
             && let Some(asset) = &r.setup
         {
-            app.install_on_exit = Some(std::env::temp_dir().join(&asset.name));
+            app.install_on_exit = Some(staged_path(r, asset));
         }
         if !open && let State::Downloading { cancel, .. } = &self.state {
             cancel.store(true, Ordering::Relaxed);
@@ -649,9 +689,74 @@ impl UpdateDialog {
     }
 }
 
-/// Runs the installer downloaded, BananaV closing.
+/// Applies the downloaded update as Regas closes: runs a `-setup.exe`
+/// installer directly, or swaps a standalone portable `Regas.exe` in place
+/// once this process exits and relaunches it.
 pub(crate) fn run_installer(setup: &Path) {
-    let _ = std::process::Command::new(setup).spawn();
+    let is_setup = setup
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.to_ascii_lowercase().ends_with("-setup.exe"));
+    if is_setup {
+        let _ = std::process::Command::new(setup).spawn();
+        return;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let Ok(current) = std::env::current_exe() else {
+            return;
+        };
+        let pid = std::process::id();
+        let script_path = std::env::temp_dir().join(format!("regas-apply-update-{pid}.cmd"));
+        let src = setup.to_string_lossy().replace('"', "");
+        let dst = current.to_string_lossy().replace('"', "");
+        let script = format!(
+            "@echo off\r\n\
+             set \"SRC={src}\"\r\n\
+             set \"DST={dst}\"\r\n\
+             set \"PID={pid}\"\r\n\
+             set /a TRIES=0\r\n\
+             :wait\r\n\
+             set /a TRIES+=1\r\n\
+             if %TRIES% GTR 40 goto copy\r\n\
+             tasklist /FI \"PID eq %PID%\" 2>NUL | find /I \"%PID%\" >NUL\r\n\
+             if not errorlevel 1 (\r\n\
+                 timeout /t 1 /nobreak >NUL\r\n\
+                 goto wait\r\n\
+             )\r\n\
+             :copy\r\n\
+             set /a CTRIES=0\r\n\
+             :copyloop\r\n\
+             set /a CTRIES+=1\r\n\
+             if %CTRIES% GTR 30 goto done\r\n\
+             move /Y \"%SRC%\" \"%DST%\" >NUL 2>&1\r\n\
+             if errorlevel 1 (\r\n\
+                 copy /Y \"%SRC%\" \"%DST%\" >NUL 2>&1\r\n\
+                 if errorlevel 1 (\r\n\
+                     timeout /t 1 /nobreak >NUL\r\n\
+                     goto copyloop\r\n\
+                 )\r\n\
+                 del /F /Q \"%SRC%\" >NUL 2>&1\r\n\
+             )\r\n\
+             start \"\" \"%DST%\"\r\n\
+             :done\r\n\
+             del /F /Q \"%~f0\" >NUL 2>&1\r\n"
+        );
+        if std::fs::write(&script_path, script).is_ok() {
+            const NO_WINDOW: u32 = 0x0800_0000;
+            let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+            let _ = std::process::Command::new(PathBuf::from(root).join("System32").join("cmd.exe"))
+                .args(["/C"])
+                .arg(&script_path)
+                .creation_flags(NO_WINDOW)
+                .spawn();
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = std::process::Command::new(setup).spawn();
+    }
 }
 
 impl BananaApp {
@@ -740,6 +845,18 @@ mod tests {
         let pre = json.replace(r#""prerelease":false"#, r#""prerelease":true"#);
         assert!(parse_release(&pre, None).is_err());
         assert!(parse_release("{}", None).is_err());
+        // Portable standalone Regas.exe fallback.
+        let portable = format!(
+            r#"{{"tag_name":"v2.0.2","html_url":"https://github.com/MichaelStetson/Regas-26/releases/tag/v2.0.2",
+            "draft":false,"prerelease":false,"assets":[
+            {{"name":"Regas.exe","size":60490000,"digest":"sha256:{digest}",
+              "browser_download_url":"https://github.com/MichaelStetson/Regas-26/releases/download/v2.0.2/Regas.exe"}}]}}"#
+        );
+        let r = parse_release(&portable, Some("-windows-x64-setup.exe")).unwrap();
+        assert_eq!(r.version.to_string(), "2.0.2");
+        let a = r.setup.unwrap();
+        assert_eq!(a.name, "Regas.exe");
+        assert_eq!(hex(&a.sha256.unwrap()), digest);
     }
 
     #[test]
