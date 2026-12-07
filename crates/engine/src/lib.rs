@@ -329,6 +329,7 @@ impl Engine {
             bypassed,
             room,
             stride: 0.0,
+            play_rate: 1.0,
         }
     }
 
@@ -1360,16 +1361,28 @@ impl Engine {
             .map(|p| p.rate());
         let d = s.frame_rate.frame_duration();
         let mut drawing = self.drawing(room);
+        // Cap live playback preview to 60 fps so high-fps projects (e.g. 120/240/360 fps)
+        // play smoothly at constant stride without thrashing decoders or GPU readbacks.
+        // Scrubbing, frame stepping, and exports still access every exact project frame.
+        const MAX_PREVIEW_FPS: f64 = 60.0;
         let (t, ahead) = match playing {
-            // Faster, the frames shown are as far apart as it is faster.
-            Some(rate) if rate > 1.0 => {
-                drawing.stride = d.0 as f64 * rate;
-                let (now, then) = preview::strided(s.frame_rate, t, drawing.stride);
-                (now, Some(then))
-            }
-            Some(_) => {
-                let t = s.frame_rate.snap_floor(t);
-                (t, Some(s.frame_rate.snap_floor(t + d)))
+            Some(rate) => {
+                drawing.play_rate = rate;
+                let fps = s.frame_rate.as_f64();
+                let base_step = if fps > MAX_PREVIEW_FPS + 0.5 {
+                    (fps / MAX_PREVIEW_FPS).round().max(1.0)
+                } else {
+                    1.0
+                };
+                let mult = base_step * rate.max(1.0);
+                if mult > 1.0 {
+                    drawing.stride = d.0 as f64 * mult;
+                    let (now, then) = preview::strided(s.frame_rate, t, drawing.stride);
+                    (now, Some(then))
+                } else {
+                    let t = s.frame_rate.snap_floor(t);
+                    (t, Some(s.frame_rate.snap_floor(t + d)))
+                }
             }
             None => (s.frame_rate.snap_floor(t), None),
         };

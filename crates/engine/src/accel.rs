@@ -205,10 +205,12 @@ impl Accel {
         self.state.locked().status.clone()
     }
 
-    /// Whether the card is opening or still compiling its kernels.
+    /// Whether the card is still opening (not yet ready or failed).
+    /// Background shader warm-up does not block startup settling — frames
+    /// already draw on the card while unused kernels compile lazily.
     pub(crate) fn starting(&self) -> bool {
         let st = self.state.locked();
-        st.status == GpuStatus::Starting || st.warming
+        st.status == GpuStatus::Starting
     }
 
     /// The card, when it is ready.

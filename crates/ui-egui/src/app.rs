@@ -1642,8 +1642,16 @@ impl BananaApp {
     /// processor and the card from what shows.
     fn until_next_picture(&self) -> Duration {
         let rate = self.frame_rate();
+        let fps = rate.as_f64();
+        let step = if fps > 60.5 {
+            (fps / 60.0).round().max(1.0) as i64
+        } else {
+            1
+        };
         let pos = self.playhead.unwrap_or(self.cursor);
-        let next = rate.frame_start(rate.frame_at(pos) + 1);
+        let idx = rate.frame_at(pos);
+        let next_idx = ((idx / step) + 1) * step;
+        let next = rate.frame_start(next_idx);
         let wait = (next - pos).as_seconds_f64() / self.play_rate.abs().max(0.1);
         Duration::from_secs_f64((wait + 0.001).clamp(0.002, 1.0 / 60.0))
     }

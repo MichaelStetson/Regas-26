@@ -116,16 +116,30 @@ pub struct PreviewLook {
 
 /// What frames are drawn with besides the project: the look and, for
 /// Split-Screen View, the project with its video effects bypassed.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct Drawing {
     pub(crate) look: PreviewLook,
     pub(crate) bypassed: Option<Arc<Project>>,
     /// The pixels the screen shows the frames in: drawn larger, they come
     /// back reduced to it on the card ((0, 0): as drawn).
     pub(crate) room: (u32, u32),
-    /// Played faster than normal, the frames shown: every how many ticks
-    /// one is (a whole number of frames or not; 0: one after another).
+    /// Played faster than normal or on high-fps timelines (>60 fps), the
+    /// frames shown: every how many ticks one is (0: one after another).
     pub(crate) stride: f64,
+    /// Playback speed multiplier (1.0 = normal speed).
+    pub(crate) play_rate: f64,
+}
+
+impl Default for Drawing {
+    fn default() -> Drawing {
+        Drawing {
+            look: PreviewLook::default(),
+            bypassed: None,
+            room: (0, 0),
+            stride: 0.0,
+            play_rate: 1.0,
+        }
+    }
 }
 
 /// The frame shown at `t` when one is every `stride` ticks, and the one
@@ -637,8 +651,13 @@ impl State {
             }
         };
         // Seconds of the timeline a second of playing shows.
-        let ticks = if stride > 0.0 { stride } else { step.0 as f64 };
-        let speed = ticks / rate.frame_duration().0.max(1) as f64;
+        let speed = req.drawing.play_rate.max(0.1);
+        // Wall-clock seconds between two displayed preview frames.
+        let shown_interval = if stride > 0.0 {
+            (stride / bv_core::TICKS_PER_SECOND as f64) / speed
+        } else {
+            rate.frame_duration().as_seconds_f64() / speed
+        };
         // A little longer than frames take lately, and the screen's
         // refresh.
         let lead = Tick::from_seconds_f64((self.pace.cost * 1.25 + 0.008) * speed);
@@ -646,7 +665,7 @@ impl State {
         // show (none would be drawn again for the whole playback).
         let horizon = req.time
             + Tick::from_seconds_f64(LOOKAHEAD * speed.max(1.0)).max(Tick(lead.0 + step.0));
-        let keeps_up = self.pace.typical() < rate.frame_duration().as_seconds_f64() * 0.9;
+        let keeps_up = self.pace.typical() < shown_interval * 0.9;
         let mut t = match keeps_up {
             true => next,
             false => from(req.time + lead).max(next),
@@ -1102,12 +1121,17 @@ impl Worker {
                 st.drawing.swap_remove(i);
             }
             st.pace.note(took, waited, self.me > 0);
-            let interval = req
-                .project
-                .settings
-                .frame_rate
-                .frame_duration()
-                .as_seconds_f64();
+            let speed = req.drawing.play_rate.max(0.1);
+            let interval = if req.drawing.stride > 0.0 {
+                (req.drawing.stride / bv_core::TICKS_PER_SECOND as f64) / speed
+            } else {
+                req.project
+                    .settings
+                    .frame_rate
+                    .frame_duration()
+                    .as_seconds_f64()
+                    / speed
+            };
             if let Some(two) = st.pace.plan(interval, self.painter.on_the_card())
                 && tracing()
             {

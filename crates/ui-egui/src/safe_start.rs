@@ -78,10 +78,15 @@ impl Graphics {
     }
 }
 
+/// `Start.json` schema version; older files reset to `Preferred` so a
+/// false downgrade during background shader warm-up never sticks.
+const RECORD_VERSION: u8 = 2;
+
 /// `Start.json`.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Record {
+    version: u8,
     graphics: Graphics,
     /// A start is under way: set before the window opens, cleared once it
     /// settled.
@@ -97,10 +102,19 @@ fn record_path() -> Option<PathBuf> {
 }
 
 fn read() -> Record {
-    record_path()
+    let r: Record = record_path()
         .and_then(|p| std::fs::read(p).ok())
         .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    if r.version < RECORD_VERSION {
+        Record {
+            version: RECORD_VERSION,
+            graphics: Graphics::Preferred,
+            starting: false,
+        }
+    } else {
+        r
+    }
 }
 
 fn write(r: &Record) {
@@ -156,6 +170,7 @@ pub(crate) fn begin() -> Graphics {
     }
     let graphics = record.graphics;
     if !by_hand {
+        record.version = RECORD_VERSION;
         record.starting = true;
         write(&record);
         bv_engine::set_gpu_interfaces(graphics.video());
@@ -209,6 +224,7 @@ pub(crate) fn settle() {
     let run = RUN.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(r) = run.as_ref().filter(|r| !r.by_hand) {
         write(&Record {
+            version: RECORD_VERSION,
             graphics: r.graphics,
             starting: false,
         });
@@ -232,6 +248,7 @@ pub(crate) fn window_failed(error: &dyn std::fmt::Display) -> bool {
         return false;
     };
     write(&Record {
+        version: RECORD_VERSION,
         graphics: next,
         starting: false,
     });

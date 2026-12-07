@@ -126,9 +126,8 @@ fn split_u64(v: u64) -> (u32, u32) {
     ((v >> 32) as u32, v as u32)
 }
 
-/// The size shown: the minimum display aperture (without the decoder's
-/// alignment rows) or the frame size.
-fn display_size(t: &IMFMediaType) -> Option<(u32, u32, u32, u32)> {
+/// Display crop aperture from `MF_MT_MINIMUM_DISPLAY_APERTURE`, if present.
+fn aperture(t: &IMFMediaType) -> Option<(u32, u32, u32, u32)> {
     unsafe {
         let (w, h) = split_u64(t.GetUINT64(&MF_MT_FRAME_SIZE).ok()?);
         let mut blob = [0u8; 16];
@@ -143,6 +142,18 @@ fn display_size(t: &IMFMediaType) -> Option<(u32, u32, u32, u32)> {
                 return Some((aw, ah, ox, oy));
             }
         }
+        None
+    }
+}
+
+/// The size shown: the minimum display aperture (without the decoder's
+/// alignment rows) or the frame size.
+fn display_size(t: &IMFMediaType) -> Option<(u32, u32, u32, u32)> {
+    if let Some(a) = aperture(t) {
+        return Some(a);
+    }
+    unsafe {
+        let (w, h) = split_u64(t.GetUINT64(&MF_MT_FRAME_SIZE).ok()?);
         Some((w, h, 0, 0))
     }
 }
@@ -681,7 +692,13 @@ fn open_copy(
                     if e.code() == windows::Win32::Graphics::Dxgi::DXGI_ERROR_WAS_STILL_DRAWING
                         && started.elapsed() < std::time::Duration::from_secs(2) =>
                 {
-                    std::thread::sleep(std::time::Duration::from_micros(250));
+                    // On Windows, thread::sleep(<1ms) rounds up to the 15.6 ms system
+                    // timer tick; yield briefly first so fast GPU copies finish sub-ms.
+                    if started.elapsed() < std::time::Duration::from_millis(2) {
+                        std::thread::yield_now();
+                    } else {
+                        std::thread::sleep(std::time::Duration::from_millis(1));
+                    }
                 }
                 Err(e) => return Err(win(e)),
             }
@@ -957,7 +974,9 @@ impl VideoDecoder {
     ) -> Result<VideoDecoder> {
         {
             let current = VideoDecoder::configure(&reader, layout)?;
-            let (w, h, ox, oy) = display_size(&current)
+            let (w, h, ox, oy) = aperture(&current)
+                .or_else(|| aperture(native))
+                .or_else(|| display_size(&current))
                 .or_else(|| display_size(native))
                 .ok_or(Error::NoStream)?;
             let mut d = VideoDecoder {
@@ -1060,16 +1079,24 @@ impl VideoDecoder {
         }
         let (cw, ch) = (w / 2, h / 2);
         let chroma = pitch * alloc_h;
-        let mut u = Vec::with_capacity(cw * ch);
-        let mut v = Vec::with_capacity(cw * ch);
+        let mut u = vec![0u8; cw * ch];
+        let mut v = vec![0u8; cw * ch];
         match self.layout {
             Layout::Nv12 => {
                 for row in 0..ch {
                     let start = chroma + (row + oy / 2) * pitch + ox;
                     let line = s.data.get(start..start + cw * 2)?;
-                    for &[cb, cr] in line.as_chunks::<2>().0 {
-                        u.push(cb);
-                        v.push(cr);
+                    let dst_u = &mut u[row * cw..(row + 1) * cw];
+                    let dst_v = &mut v[row * cw..(row + 1) * cw];
+                    for ((&[cb, cr], out_u), out_v) in line
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .zip(dst_u.iter_mut())
+                        .zip(dst_v.iter_mut())
+                    {
+                        *out_u = cb;
+                        *out_v = cr;
                     }
                 }
             }
@@ -1078,8 +1105,10 @@ impl VideoDecoder {
                 let v_base = chroma + cp * (alloc_h / 2);
                 for row in 0..ch {
                     let at = (row + oy / 2) * cp + ox / 2;
-                    u.extend_from_slice(s.data.get(chroma + at..chroma + at + cw)?);
-                    v.extend_from_slice(s.data.get(v_base + at..v_base + at + cw)?);
+                    u[row * cw..(row + 1) * cw]
+                        .copy_from_slice(s.data.get(chroma + at..chroma + at + cw)?);
+                    v[row * cw..(row + 1) * cw]
+                        .copy_from_slice(s.data.get(v_base + at..v_base + at + cw)?);
                 }
             }
             Layout::P010 => return None,
@@ -1368,7 +1397,7 @@ impl VideoDecoder {
         while !self.source_end && self.queue.len() <= ahead {
             match next_sample(&self.reader.0, VIDEO)? {
                 Some(mut u) => {
-                    let pts = hns_to_tick(u.time - self.time_offset);
+                    let pts = self.snap(hns_to_tick(u.time - self.time_offset));
                     let shown = pts <= t && pts.0 + frame.0 * 3 / 2 > t.0;
                     if ahead > 0 && (!skims || shown) {
                         start_copy(&mut u, &mut self.spare)?;
