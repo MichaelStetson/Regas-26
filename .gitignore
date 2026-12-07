@@ -1,0 +1,10 @@
+/target
+vendor/**/target
+*.exe
+*.regas
+*.mp4
+*.mkv
+*.png
+*.jpg
+*.jpeg
+!assets/icon_256.png

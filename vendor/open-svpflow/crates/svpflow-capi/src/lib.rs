@@ -1,0 +1,533 @@
+#![allow(clippy::missing_safety_doc)]
+
+mod host;
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::ffi::{CStr, CString, c_char, c_void};
+use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+pub use host::{Frame, Need, Read, Release, Render};
+use host::{Host, Map, Node, Pending, Value};
+use svpflow_host::vs3;
+
+pub const FORMAT_YUV420P8: i32 = 0;
+
+const FORMATS: [i32; 5] = [
+    vs3::PF_YUV420P8,
+    vs3::PF_YUV444P8,
+    vs3::PF_YUV420P10,
+    vs3::PF_YUV420P16,
+    vs3::PF_YUV444P16,
+];
+
+#[repr(C)]
+pub struct VideoInfo {
+    pub format: i32,
+    pub width: i32,
+    pub height: i32,
+    pub fps_num: i64,
+    pub fps_den: i64,
+    pub num_frames: i32,
+}
+
+pub struct Context(Arc<Host>);
+
+pub struct Clip {
+    node: Arc<Node>,
+    ahead: Mutex<(i32, VecDeque<(i32, Pending)>)>,
+    end: AtomicI32,
+}
+
+thread_local! {
+    static ERROR: RefCell<CString> = RefCell::default();
+    static CALLBACK: Cell<bool> = const { Cell::new(false) };
+}
+
+fn fail<T>(message: impl Into<Vec<u8>>) -> *mut T {
+    let message = CString::new(message).unwrap_or_default();
+    CALLBACK.set(
+        message.as_c_str() == host::SOURCE_FAILED || message.as_c_str() == host::RENDER_FAILED,
+    );
+    ERROR.with(|error| *error.borrow_mut() = message);
+    std::ptr::null_mut()
+}
+
+fn clip(node: Arc<Node>) -> *mut Clip {
+    let end = AtomicI32::new(node.info().num_frames - 1);
+    Box::into_raw(Box::new(Clip {
+        node,
+        ahead: Mutex::default(),
+        end,
+    }))
+}
+
+unsafe fn text(value: *const c_char) -> CString {
+    if value.is_null() {
+        c"{}".to_owned()
+    } else {
+        unsafe { CStr::from_ptr(value) }.to_owned()
+    }
+}
+
+pub extern "C" fn osvp_error() -> *const c_char {
+    ERROR.with(|error| error.borrow().as_ptr())
+}
+
+pub extern "C" fn osvp_error_callback() -> i32 {
+    i32::from(CALLBACK.get())
+}
+
+static CONTEXTS: Mutex<usize> = Mutex::new(0);
+
+pub extern "C" fn osvp_set_threads(count: i32) {
+    host::set_threads(usize::try_from(count).unwrap_or(0));
+}
+
+pub extern "C" fn osvp_cl_context() -> *mut c_void {
+    svpflow_host::context::any_shared()
+}
+
+pub unsafe extern "C" fn osvp_create(plugin_dir: *const c_char) -> *mut Context {
+    let directory = unsafe { plugin_dir.as_ref() }.map(|directory| {
+        unsafe { CStr::from_ptr(directory) }
+            .to_string_lossy()
+            .into_owned()
+    });
+    let directory = directory.as_deref().map(std::path::Path::new);
+    // counted first, so a destroy cannot stop the host
+    *CONTEXTS.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+    match Host::new(directory) {
+        Ok(host) => Box::into_raw(Box::new(Context(host))),
+        Err(error) => {
+            release();
+            fail(error)
+        }
+    }
+}
+
+// unlocked while a context drops, it waits for the workers
+fn release() {
+    let mut contexts = CONTEXTS.lock().unwrap_or_else(PoisonError::into_inner);
+    *contexts -= 1;
+    if *contexts == 0 {
+        host::stop();
+    }
+}
+
+pub unsafe extern "C" fn osvp_destroy(context: *mut Context) {
+    if !context.is_null() {
+        drop(unsafe { Box::from_raw(context) });
+        release();
+    }
+}
+
+unsafe fn info(info: *const VideoInfo) -> Result<vs3::VideoInfo, &'static str> {
+    let info = unsafe { &*info };
+    let format = usize::try_from(info.format)
+        .ok()
+        .and_then(|format| FORMATS.get(format))
+        .and_then(|&id| vs3::preset(id));
+    let Some(format) = format else {
+        return Err("unknown format");
+    };
+    if info.width <= 0
+        || info.height <= 0
+        || info.num_frames <= 0
+        || info.fps_num <= 0
+        || info.fps_den <= 0
+    {
+        return Err("the size, the frame rate and the frame count must be positive");
+    }
+    Ok(vs3::VideoInfo {
+        format: vs3::intern(format).cast(),
+        fps_num: info.fps_num,
+        fps_den: info.fps_den,
+        width: info.width,
+        height: info.height,
+        num_frames: info.num_frames,
+        flags: 0,
+    })
+}
+
+pub unsafe extern "C" fn osvp_source(
+    context: *const Context,
+    info: *const VideoInfo,
+    read: Read,
+    release: Option<Release>,
+    user: *mut c_void,
+) -> *mut Clip {
+    match unsafe { self::info(info) } {
+        Ok(info) => clip(unsafe { &*context }.0.source(info, read, release, user)),
+        Err(error) => fail(error),
+    }
+}
+
+pub unsafe extern "C" fn osvp_map(
+    context: *const Context,
+    info: *const VideoInfo,
+    input: *const Clip,
+    need: Need,
+    render: Render,
+    release: Option<Release>,
+    user: *mut c_void,
+) -> *mut Clip {
+    let input = Arc::clone(unsafe { &(*input).node });
+    match unsafe { self::info(info) } {
+        Ok(info) => clip(
+            unsafe { &*context }
+                .0
+                .map(info, input, need, render, release, user),
+        ),
+        Err(error) => fail(error),
+    }
+}
+
+pub unsafe extern "C" fn osvp_map_pass(
+    context: *const Context,
+    info: *const VideoInfo,
+    input: *const Clip,
+    need: Need,
+    render: Render,
+    release: Option<Release>,
+    user: *mut c_void,
+) -> *mut Clip {
+    unsafe { osvp_map(context, info, input, need, render, release, user) }
+}
+
+unsafe fn vectors(
+    host: &Arc<Host>,
+    source: &Arc<Node>,
+    super_opt: *const c_char,
+    analyse_opt: *const c_char,
+    smooth_opt: *const c_char,
+    half: bool,
+    render: bool,
+) -> Result<Map, CString> {
+    let missing = || c"the plugin returned no clip".to_owned();
+    let call = |name: &CStr, values: Vec<(&CStr, Value)>| {
+        let mut input = Map::default();
+        for (key, value) in values {
+            input.set(key, value);
+        }
+        host.invoke(name, &input)
+    };
+    let clip = |node: &Arc<Node>| Value::Node(Arc::clone(node));
+    let super_text = unsafe { text(super_opt) };
+    let analyse_text = unsafe { text(analyse_opt) };
+    let analysed = if half {
+        call(
+            c"Halve",
+            vec![
+                (c"clip", clip(source)),
+                (c"opt", Value::Data(super_text.clone())),
+            ],
+        )?
+        .node(c"clip")
+        .ok_or_else(missing)?
+    } else {
+        Arc::clone(source)
+    };
+    let options = Value::Data(super_text);
+    let mut supers = call(
+        c"Super",
+        vec![(c"clip", clip(&analysed)), (c"opt", options)],
+    )?;
+    let sdata = supers.int(c"data").ok_or_else(missing)?;
+    let mut found = call(
+        c"Analyse",
+        vec![
+            (c"clip", clip(&supers.node(c"clip").ok_or_else(missing)?)),
+            (c"sdata", Value::Int(sdata)),
+            (c"src", clip(&analysed)),
+            (c"opt", Value::Data(analyse_text)),
+        ],
+    )?;
+    if half {
+        found = call(
+            c"DoubleVectors",
+            vec![
+                (c"clip", clip(&found.node(c"clip").ok_or_else(missing)?)),
+                (
+                    c"vdata",
+                    Value::Int(found.int(c"data").ok_or_else(missing)?),
+                ),
+            ],
+        )?;
+        if render {
+            let gpu = (sdata >> 48) & 0xFF;
+            let options = if gpu == 1 {
+                c"{pel:1,lean:true,gpu:1}".to_owned()
+            } else {
+                CString::new(format!("{{pel:1,gpu:{gpu}}}")).unwrap_or_default()
+            };
+            supers = call(
+                c"Super",
+                vec![(c"clip", clip(source)), (c"opt", Value::Data(options))],
+            )?;
+        }
+    }
+    let mut input = Map::default();
+    input.set(c"clip", clip(source));
+    if render {
+        input.set(c"super", clip(&supers.node(c"clip").ok_or_else(missing)?));
+        input.set(
+            c"sdata",
+            Value::Int(supers.int(c"data").ok_or_else(missing)?),
+        );
+    }
+    input.set(c"vectors", clip(&found.node(c"clip").ok_or_else(missing)?));
+    input.set(
+        c"vdata",
+        Value::Int(found.int(c"data").ok_or_else(missing)?),
+    );
+    input.set(c"opt", Value::Data(unsafe { text(smooth_opt) }));
+    Ok(input)
+}
+
+fn finish(host: &Arc<Host>, name: &CStr, input: Result<Map, CString>) -> *mut Clip {
+    let output = input.and_then(|input| host.invoke(name, &input));
+    match output.as_ref().map(|output| output.node(c"clip")) {
+        Ok(Some(node)) => clip(node),
+        Ok(None) => fail("the plugin returned no clip"),
+        Err(error) => fail(error.as_bytes()),
+    }
+}
+
+pub unsafe extern "C" fn osvp_smooth_fps(
+    context: *const Context,
+    source: *const Clip,
+    super_opt: *const c_char,
+    analyse_opt: *const c_char,
+    smooth_opt: *const c_char,
+    half_analysis: i32,
+) -> *mut Clip {
+    let (host, source) = unsafe { (&(*context).0, &(*source).node) };
+    let half = half_analysis != 0;
+    let input = unsafe { vectors(host, source, super_opt, analyse_opt, smooth_opt, half, true) };
+    finish(host, c"SmoothFps", input)
+}
+
+pub unsafe extern "C" fn osvp_smooth_fps_blend(
+    context: *const Context,
+    source: *const Clip,
+    super_opt: *const c_char,
+    analyse_opt: *const c_char,
+    smooth_opt: *const c_char,
+    half_analysis: i32,
+    weights: *const f64,
+    weight_count: i32,
+    fps_num: i64,
+    fps_den: i64,
+    gamma: f64,
+) -> *mut Clip {
+    let (host, source) = unsafe { (&(*context).0, &(*source).node) };
+    let weights = match usize::try_from(weight_count) {
+        Ok(count) if count > 0 && !weights.is_null() => unsafe {
+            std::slice::from_raw_parts(weights, count)
+        },
+        _ => &[],
+    };
+    let half = half_analysis != 0;
+    let input = unsafe { vectors(host, source, super_opt, analyse_opt, smooth_opt, half, true) }
+        .map(|mut input| {
+            for &weight in weights {
+                input.set(c"weights", Value::Float(weight));
+            }
+            input.set(c"fpsnum", Value::Int(fps_num));
+            input.set(c"fpsden", Value::Int(fps_den));
+            input.set(c"gamma", Value::Float(gamma));
+            input
+        });
+    finish(host, c"SmoothFpsBlend", input)
+}
+
+pub unsafe extern "C" fn osvp_still(
+    context: *const Context,
+    clip: *const Clip,
+    source: *const Clip,
+    limit: f64,
+    edge: f64,
+    tolerance: f64,
+) -> *mut Clip {
+    let (host, clip, source) = unsafe { (&(*context).0, &(*clip).node, &(*source).node) };
+    let mut input = Map::default();
+    input.set(c"clip", Value::Node(Arc::clone(clip)));
+    input.set(c"source", Value::Node(Arc::clone(source)));
+    for (key, value) in [
+        (c"limit", limit),
+        (c"edge", edge),
+        (c"tolerance", tolerance),
+    ] {
+        if value >= 0.0 {
+            input.set(key, Value::Float(value));
+        }
+    }
+    finish(host, c"Still", Ok(input))
+}
+
+pub unsafe extern "C" fn osvp_mask_create(pixels: *const u8, width: i32, height: i32) -> i64 {
+    match host::mask(pixels, width, height) {
+        0 => {
+            fail::<()>("the mask could not be made");
+            0
+        }
+        id => id,
+    }
+}
+
+pub extern "C" fn osvp_mask_free(mask: i64) {
+    host::unmask(mask);
+}
+
+pub unsafe extern "C" fn osvp_hold(
+    context: *const Context,
+    clip: *const Clip,
+    source: *const Clip,
+    mask: i64,
+) -> *mut Clip {
+    let (host, clip, source) = unsafe { (&(*context).0, &(*clip).node, &(*source).node) };
+    let mut input = Map::default();
+    input.set(c"clip", Value::Node(Arc::clone(clip)));
+    input.set(c"source", Value::Node(Arc::clone(source)));
+    input.set(c"mask", Value::Int(mask));
+    finish(host, c"Still", Ok(input))
+}
+
+pub unsafe extern "C" fn osvp_layer(
+    context: *const Context,
+    source: *const Clip,
+    super_opt: *const c_char,
+    analyse_opt: *const c_char,
+    half_analysis: i32,
+    limit: f64,
+) -> *mut Clip {
+    let (host, source) = unsafe { (&(*context).0, &(*source).node) };
+    let half = half_analysis != 0;
+    let found = unsafe {
+        vectors(
+            host,
+            source,
+            super_opt,
+            analyse_opt,
+            std::ptr::null(),
+            half,
+            false,
+        )
+    };
+    let input = found.and_then(|found| {
+        let missing = || c"the plugin returned no clip".to_owned();
+        let mut input = Map::default();
+        input.set(c"clip", Value::Node(Arc::clone(source)));
+        input.set(
+            c"vectors",
+            Value::Node(found.node(c"vectors").ok_or_else(missing)?),
+        );
+        input.set(
+            c"vdata",
+            Value::Int(found.int(c"vdata").ok_or_else(missing)?),
+        );
+        if limit >= 0.0 {
+            input.set(c"limit", Value::Float(limit));
+        }
+        Ok(input)
+    });
+    finish(host, c"Layer", input)
+}
+
+pub unsafe extern "C" fn osvp_peel(
+    context: *const Context,
+    source: *const Clip,
+    layer: *const Clip,
+) -> *mut Clip {
+    let (host, source, layer) = unsafe { (&(*context).0, &(*source).node, &(*layer).node) };
+    let mut input = Map::default();
+    input.set(c"clip", Value::Node(Arc::clone(source)));
+    input.set(c"layer", Value::Node(Arc::clone(layer)));
+    finish(host, c"Peel", Ok(input))
+}
+
+pub unsafe extern "C" fn osvp_unpeel(
+    context: *const Context,
+    clip: *const Clip,
+    source: *const Clip,
+    layer: *const Clip,
+) -> *mut Clip {
+    let host = unsafe { &(*context).0 };
+    let mut input = Map::default();
+    for (key, clip) in [(c"clip", clip), (c"source", source), (c"layer", layer)] {
+        input.set(key, Value::Node(Arc::clone(unsafe { &(*clip).node })));
+    }
+    finish(host, c"Unpeel", Ok(input))
+}
+
+pub unsafe extern "C" fn osvp_clip_info(clip: *const Clip, info: *mut VideoInfo) {
+    let source = unsafe { (*clip).node.info() };
+    let id = unsafe { source.format.cast::<vs3::Format>().as_ref() }.map_or(0, |format| format.id);
+    let format = FORMATS.iter().position(|&format| format == id);
+    unsafe {
+        *info = VideoInfo {
+            format: format
+                .and_then(|format| i32::try_from(format).ok())
+                .unwrap_or(-1),
+            width: source.width,
+            height: source.height,
+            fps_num: source.fps_num,
+            fps_den: source.fps_den,
+            num_frames: source.num_frames,
+        };
+    }
+}
+
+pub unsafe extern "C" fn osvp_clip_free(clip: *mut Clip) {
+    if !clip.is_null() {
+        drop(unsafe { Box::from_raw(clip) });
+    }
+}
+
+pub unsafe extern "C" fn osvp_clip_set_end(clip: *const Clip, last: i32) {
+    let clip = unsafe { &*clip };
+    let frames = clip.node.info().num_frames;
+    clip.end.store(last.clamp(0, frames - 1), Ordering::Relaxed);
+}
+
+pub unsafe extern "C" fn osvp_get_frame(clip: *const Clip, n: i32) -> *const Frame {
+    let clip = unsafe { &*clip };
+    let last = clip.end.load(Ordering::Relaxed);
+    {
+        let mut ahead = clip.ahead.lock().unwrap_or_else(PoisonError::into_inner);
+        let (next, pending) = &mut *ahead;
+        let limit = n + clip.node.window() - 1;
+        if !(n + 1..=limit + 1).contains(next) {
+            *next = n + 1;
+            pending.clear();
+        }
+        while pending.front().is_some_and(|(frame, _)| *frame < n) {
+            pending.pop_front();
+        }
+        let end = limit.min(*next + 1).min(last);
+        while *next <= end && !host::busy() {
+            pending.push_back((*next, clip.node.prepare(*next)));
+            *next += 1;
+        }
+    }
+    match clip.node.get(n) {
+        Ok(frame) => Arc::into_raw(frame),
+        Err(error) => fail(error.to_bytes()),
+    }
+}
+
+pub unsafe extern "C" fn osvp_frame_data(frame: *const Frame, plane: i32) -> *const u8 {
+    unsafe { &*frame }.read(plane)
+}
+
+pub unsafe extern "C" fn osvp_frame_stride(frame: *const Frame, plane: i32) -> isize {
+    unsafe { &*frame }.stride(plane).cast_signed()
+}
+
+pub unsafe extern "C" fn osvp_frame_free(frame: *const Frame) {
+    if !frame.is_null() {
+        drop(unsafe { Arc::from_raw(frame) });
+    }
+}
