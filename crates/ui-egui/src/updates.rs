@@ -1,10 +1,12 @@
 //! Updates. Regas asks GitHub for its latest public release as it starts
 //! (Options › Preferences › General: "Check for updates when Regas starts")
 //! and when Help › Check for Software Updates… is chosen. A newer one opens
-//! a window: Update, Cancel, Don't Show Again. On Windows, Update downloads
-//! the release binary (`Regas.exe` or installer), verifies its SHA-256
-//! against GitHub's digest, swaps it in place as Regas closes, and
-//! relaunches automatically. Requests go through the system's `curl`.
+//! a window: Update, Cancel, Don't Show Again. Clicking Update downloads
+//! this platform's release binary (`Regas.exe`, `Regas-linux-x86_64`,
+//! `Regas-linux-arm64`, `Regas-macos-arm64`, or `Regas-macos-x86_64`),
+//! verifies its SHA-256 against GitHub's digest, swaps it in place as Regas
+//! closes, and relaunches automatically. Requests go through the system's
+//! `curl`.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -123,17 +125,40 @@ struct ApiAsset {
     digest: Option<String>,
 }
 
-/// The end of this system's installer's name ("-windows-x64-setup.exe");
-/// none where BananaV has no installer of its own to run.
+/// The asset suffix / filename for this OS and CPU architecture.
 fn setup_suffix() -> Option<&'static str> {
-    if !cfg!(windows) {
-        return None;
-    }
-    Some(if cfg!(target_arch = "aarch64") {
-        "-windows-arm64-setup.exe"
+    if cfg!(windows) {
+        Some(if cfg!(target_arch = "aarch64") {
+            "-windows-arm64-setup.exe"
+        } else {
+            "-windows-x64-setup.exe"
+        })
+    } else if cfg!(target_os = "macos") {
+        Some(if cfg!(target_arch = "aarch64") {
+            "Regas-macos-arm64"
+        } else {
+            "Regas-macos-x86_64"
+        })
+    } else if cfg!(target_os = "linux") {
+        Some(if cfg!(target_arch = "aarch64") {
+            "Regas-linux-arm64"
+        } else {
+            "Regas-linux-x86_64"
+        })
     } else {
-        "-windows-x64-setup.exe"
-    })
+        None
+    }
+}
+
+/// Standalone binary asset name for this OS/arch when no `-setup.exe` exists.
+fn portable_name(suffix: &str) -> Option<&'static str> {
+    if suffix.ends_with("-windows-x64-setup.exe") {
+        Some("Regas.exe")
+    } else if suffix.ends_with("-windows-arm64-setup.exe") {
+        Some("Regas-windows-arm64.exe")
+    } else {
+        None
+    }
 }
 
 /// A digest's text ("sha256:…") as bytes.
@@ -167,11 +192,12 @@ fn parse_release(json: &str, suffix: Option<&str>) -> Result<Release, String> {
         let valid = |a: &&ApiAsset| a.browser_download_url.starts_with(RELEASES);
         r.assets
             .iter()
-            .find(|a| valid(a) && a.name.ends_with(suffix))
+            .find(|a| valid(a) && (a.name.eq_ignore_ascii_case(suffix) || a.name.ends_with(suffix)))
             .or_else(|| {
+                let fallback = portable_name(suffix)?;
                 r.assets
                     .iter()
-                    .find(|a| valid(a) && a.name.eq_ignore_ascii_case("Regas.exe"))
+                    .find(|a| valid(a) && a.name.eq_ignore_ascii_case(fallback))
             })
             .map(|a| Asset {
                 name: a.name.clone(),
@@ -245,22 +271,21 @@ fn is_setup_installer(asset: &Asset) -> bool {
 
 /// Whether `release` can be downloaded and applied automatically on this machine.
 fn can_auto_update(release: &Release) -> bool {
-    if !cfg!(windows) {
-        return false;
-    }
     match &release.setup {
         Some(a) if is_setup_installer(a) => installed(),
-        Some(_) => true,
+        Some(_) => cfg!(any(windows, target_os = "linux", target_os = "macos")),
         None => false,
     }
 }
 
-/// Staging path in `%TEMP%` for the downloaded update of `release`.
+/// Staging path in temp dir for the downloaded update of `release`.
 fn staged_path(release: &Release, asset: &Asset) -> PathBuf {
     if is_setup_installer(asset) {
         std::env::temp_dir().join(&asset.name)
-    } else {
+    } else if cfg!(windows) {
         std::env::temp_dir().join(format!("Regas-update-{}.exe", release.version))
+    } else {
+        std::env::temp_dir().join(format!("regas-update-{}", release.version))
     }
 }
 
@@ -753,7 +778,63 @@ pub(crate) fn run_installer(setup: &Path) {
                 .spawn();
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(unix)]
+    {
+        let Ok(current) = std::env::current_exe() else {
+            return;
+        };
+        // Follow AppImage path on Linux if running as an AppImage.
+        let target = std::env::var_os("APPIMAGE")
+            .map(PathBuf::from)
+            .unwrap_or(current);
+        let pid = std::process::id();
+        let script_path = std::env::temp_dir().join(format!("regas-apply-update-{pid}.sh"));
+        let esc = |p: &Path| p.to_string_lossy().replace('\'', "'\\''");
+        let src = esc(setup);
+        let dst = esc(&target);
+        // On macOS inside a `.app/Contents/MacOS/` bundle, re-sign ad-hoc and
+        // relaunch via `open -n` so Dock & window focus work cleanly.
+        let relaunch = if cfg!(target_os = "macos") {
+            r#"case "$DST" in
+  *.app/Contents/MacOS/*)
+    APP="${DST%/Contents/MacOS/*}"
+    codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
+    open -n "$APP" >/dev/null 2>&1 &
+    ;;
+  *)
+    "$DST" >/dev/null 2>&1 &
+    ;;
+esac"#
+        } else {
+            r#""$DST" >/dev/null 2>&1 &"#
+        };
+        let script = format!(
+            "#!/bin/sh\n\
+             SRC='{src}'\n\
+             DST='{dst}'\n\
+             PID={pid}\n\
+             i=0\n\
+             while kill -0 \"$PID\" 2>/dev/null && [ \"$i\" -lt 40 ]; do\n\
+               sleep 0.25\n\
+               i=$((i + 1))\n\
+             done\n\
+             chmod +x \"$SRC\" 2>/dev/null || true\n\
+             if mv -f \"$SRC\" \"$DST\" 2>/dev/null || (cp -f \"$SRC\" \"$DST\" && rm -f \"$SRC\"); then\n\
+               chmod +x \"$DST\" 2>/dev/null || true\n\
+               {relaunch}\n\
+             fi\n\
+             rm -f \"$0\" 2>/dev/null || true\n"
+        );
+        if std::fs::write(&script_path, script).is_ok() {
+            let _ = std::process::Command::new("/bin/sh")
+                .arg(&script_path)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn();
+        }
+    }
+    #[cfg(not(any(windows, unix)))]
     {
         let _ = std::process::Command::new(setup).spawn();
     }
@@ -857,6 +938,31 @@ mod tests {
         let a = r.setup.unwrap();
         assert_eq!(a.name, "Regas.exe");
         assert_eq!(hex(&a.sha256.unwrap()), digest);
+        // Linux & macOS standalone binaries.
+        let unix = format!(
+            r#"{{"tag_name":"v2.0.3","html_url":"https://github.com/MichaelStetson/Regas-26/releases/tag/v2.0.3",
+            "draft":false,"prerelease":false,"assets":[
+            {{"name":"Regas-linux-x86_64","size":40000000,"digest":"sha256:{digest}",
+              "browser_download_url":"https://github.com/MichaelStetson/Regas-26/releases/download/v2.0.3/Regas-linux-x86_64"}},
+            {{"name":"Regas-macos-arm64","size":38000000,"digest":"sha256:{digest}",
+              "browser_download_url":"https://github.com/MichaelStetson/Regas-26/releases/download/v2.0.3/Regas-macos-arm64"}}]}}"#
+        );
+        assert_eq!(
+            parse_release(&unix, Some("Regas-linux-x86_64"))
+                .unwrap()
+                .setup
+                .unwrap()
+                .name,
+            "Regas-linux-x86_64"
+        );
+        assert_eq!(
+            parse_release(&unix, Some("Regas-macos-arm64"))
+                .unwrap()
+                .setup
+                .unwrap()
+                .name,
+            "Regas-macos-arm64"
+        );
     }
 
     #[test]

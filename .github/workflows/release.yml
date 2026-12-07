@@ -1,0 +1,195 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish/update (e.g. v2.0.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build-windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-win-x64
+      - name: Build Regas (Windows x64)
+        env:
+          RUSTFLAGS: -C target-cpu=x86-64-v3 -C target-feature=+crt-static
+        run: cargo build --release -p regas
+      - name: Stage Windows binary
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Copy-Item target/release/regas.exe dist/Regas.exe -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regas-windows-x64
+          path: dist/Regas.exe
+
+  build-linux:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libclang-dev libasound2-dev \
+            libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libxcb1-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-linux-${{ matrix.arch }}
+      - name: Build Regas (Linux ${{ matrix.arch }})
+        run: cargo build --release -p regas
+      - name: Stage Linux binary
+        run: |
+          mkdir -p dist
+          cp target/release/regas "dist/Regas-linux-${{ matrix.arch }}"
+          chmod +x "dist/Regas-linux-${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regas-linux-${{ matrix.arch }}
+          path: dist/Regas-linux-${{ matrix.arch }}
+
+  build-macos:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.arch == 'x86_64' }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install macOS build dependencies
+        run: |
+          brew install pkgconf ffmpeg
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-macos-${{ matrix.arch }}
+      - name: Build Regas (macOS ${{ matrix.arch }})
+        run: |
+          BREW_PREFIX="$(brew --prefix)"
+          export PKG_CONFIG_PATH="$BREW_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
+          cargo build --release -p regas
+      - name: Stage macOS binary and .app bundle
+        run: |
+          mkdir -p dist
+          cp target/release/regas "dist/Regas-macos-${{ matrix.arch }}"
+          chmod +x "dist/Regas-macos-${{ matrix.arch }}"
+
+          # Create Regas.app bundle with icon & Info.plist
+          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          APP="dist/Regas.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp target/release/regas "$APP/Contents/MacOS/regas"
+          chmod +x "$APP/Contents/MacOS/regas"
+
+          # Generate macOS .icns from assets/icon_256.png
+          ICONSET="dist/Regas.iconset"
+          mkdir -p "$ICONSET"
+          for sz in 16 32 64 128 256; do
+            sips -z $sz $sz assets/icon_256.png --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
+          done
+          cp "$ICONSET/icon_32x32.png" "$ICONSET/icon_16x16@2x.png"
+          cp "$ICONSET/icon_64x64.png" "$ICONSET/icon_32x32@2x.png"
+          cp "$ICONSET/icon_256x256.png" "$ICONSET/icon_128x128@2x.png"
+          iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Regas.icns" || true
+
+          cat > "$APP/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Regas</string>
+            <key>CFBundleDisplayName</key><string>Regas</string>
+            <key>CFBundleIdentifier</key><string>com.regas.editor</string>
+            <key>CFBundleVersion</key><string>${VERSION}</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+            <key>CFBundleExecutable</key><string>regas</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleIconFile</key><string>Regas</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+          </dict>
+          </plist>
+          EOF
+
+          codesign --force --deep --sign - "$APP" || true
+          (cd dist && ditto -c -k --keepParent Regas.app "Regas-macos-${{ matrix.arch }}.app.zip")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regas-macos-${{ matrix.arch }}
+          path: |
+            dist/Regas-macos-${{ matrix.arch }}
+            dist/Regas-macos-${{ matrix.arch }}.app.zip
+
+  publish:
+    name: Publish GitHub Release
+    needs: [build-windows, build-linux, build-macos]
+    if: always() && (needs.build-windows.result == 'success' || needs.build-linux.result == 'success' || needs.build-macos.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: List release assets
+        run: ls -lh artifacts/
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          cat > notes.md <<EOF
+          ## Regas ${RELEASE_TAG}
+
+          Prebuilt binaries for **Windows**, **Linux**, and **macOS** with one-click SHA-256 verified auto-updating.
+
+          ### Downloads
+          - **Windows (x64)**: \`Regas.exe\` — standalone executable, just double-click to run.
+          - **Linux (x86_64 / ARM64)**: \`Regas-linux-x86_64\` / \`Regas-linux-arm64\` — \`chmod +x\` and run (requires FFmpeg & ALSA runtime libs).
+          - **macOS (Apple Silicon / Intel)**: \`Regas-macos-arm64.app.zip\` / \`Regas-macos-x86_64.app.zip\` (or standalone \`Regas-macos-*\` binary; requires \`brew install ffmpeg\`).
+          EOF
+          sed -i 's/^          //' notes.md
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" artifacts/* --clobber
+          else
+            gh release create "$RELEASE_TAG" artifacts/* \
+              --title "$RELEASE_TAG - Regas (Windows, Linux & macOS)" \
+              --notes-file notes.md
+          fi
