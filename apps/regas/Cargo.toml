@@ -1,0 +1,17 @@
+[package]
+name = "regas"
+description = "Regas — native Rust nonlinear video editor."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.regas]
+layer = 7
+
+[dependencies]
+bv-ui-egui.workspace = true
+
+[lints]
+workspace = true

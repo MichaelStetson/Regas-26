@@ -1,0 +1,22 @@
+[package]
+name = "Regas-ofx"
+description = "Regas's effects as an OpenFX binary (Regas.ofx) for other OFX hosts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.regas]
+layer = 7
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bv-effects.workspace = true
+bv-banana.workspace = true
+bv-ofx-sys.workspace = true
+
+[lints]
+workspace = true

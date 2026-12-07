@@ -1,0 +1,17 @@
+[package]
+name = "regas-cli"
+description = "Regas CLI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.regas]
+layer = 7
+
+[dependencies]
+bv-platform.workspace = true
+
+[lints]
+workspace = true
