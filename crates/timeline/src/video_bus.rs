@@ -208,6 +208,66 @@ impl Project {
         )
     }
 
+    /// Export sub-frame sampling at `t`: uses explicit Video Bus Motion Blur /
+    /// Supersampling when active, otherwise automatically averages all source
+    /// frames spanning one output frame interval whenever an active video event
+    /// uses `ResampleMode::FrameBlend` at a higher effective frame rate than the
+    /// project's output rate (e.g. 120/144/240/360 fps -> 60 fps, or 60 -> 30).
+    pub fn frame_blend_samples_at(&self, t: Tick) -> Option<Vec<(Tick, f32)>> {
+        if let Some(samples) = self.motion_blur_at(t) {
+            return Some(samples);
+        }
+        let out_fps = self.settings.frame_rate.as_f64();
+        if out_fps <= 0.0 {
+            return None;
+        }
+        let mut max_ratio = 1.0f64;
+        for track in &self.tracks {
+            if track.kind != crate::TrackKind::Video || track.muted {
+                continue;
+            }
+            for clip in &track.clips {
+                if clip.muted || t < clip.start || t >= clip.end() {
+                    continue;
+                }
+                let mode = clip.resample.unwrap_or(self.settings.resample);
+                if mode != crate::ResampleMode::FrameBlend {
+                    continue;
+                }
+                let Some(info) = self.media(clip.media) else {
+                    continue;
+                };
+                if info.still || !matches!(info.source, crate::MediaSource::File { .. }) {
+                    continue;
+                }
+                let Some(video) = info.video else {
+                    continue;
+                };
+                let src_fps = video.frame_rate.as_f64() * clip.rate.abs();
+                let ratio = src_fps / out_fps;
+                if ratio > max_ratio {
+                    max_ratio = ratio;
+                }
+            }
+        }
+        if max_ratio < 1.5 {
+            return None;
+        }
+        let n = (max_ratio.round() as usize).clamp(2, 16);
+        let frame = 1.0 / out_fps;
+        let step = frame / n as f64;
+        let w = 1.0 / n as f32;
+        let tick = |s: f64| Tick((s * TICKS_PER_SECOND as f64).round() as i64);
+        Some(
+            (0..n)
+                .map(|i| {
+                    let x = (i as f64 - (n - 1) as f64 / 2.0) * step;
+                    ((t + tick(x)).max(Tick::ZERO), w)
+                })
+                .collect(),
+        )
+    }
+
     /// Adds the video bus's `kind` envelope (Fade to Color, Motion Blur
     /// Amount, Video Supersampling, Mute), or removes it when present.
     /// Returns whether it has it now.
@@ -340,5 +400,68 @@ mod tests {
         // Bypassed: the frame alone.
         p.video_bus.bypass = true;
         assert!(p.motion_blur_at(s(1.0)).is_none());
+    }
+
+    #[test]
+    fn frame_blend_downsamples_higher_fps_clips_automatically() {
+        use crate::{MediaInfo, MediaSource, ProjectSettings, ResampleMode, VideoStreamInfo};
+        use bv_core::FrameRate;
+
+        let make_project = |src_fps: u32, out_fps: u32, resample: ResampleMode| {
+            let mut p = Project::new(ProjectSettings {
+                frame_rate: FrameRate::new(out_fps, 1),
+                resample,
+                ..ProjectSettings::default()
+            });
+            let track = p.tracks[0].id;
+            let m = p.add_media(MediaInfo {
+                id: crate::MediaId(0),
+                name: "clip.mp4".into(),
+                source: MediaSource::File {
+                    path: "clip.mp4".into(),
+                },
+                duration: Tick::from_seconds(10),
+                video: Some(VideoStreamInfo {
+                    width: 1920,
+                    height: 1080,
+                    frame_rate: FrameRate::new(src_fps, 1),
+                    pixel_aspect: Default::default(),
+                    field_order: Default::default(),
+                    spherical: false,
+                    full_range: false,
+                    reading: Default::default(),
+                }),
+                audio: None,
+                extra_audio: Vec::new(),
+                sequence: None,
+                still: false,
+                effects: Vec::new(),
+                markers: Vec::new(),
+                color_space: None,
+                reel: Default::default(),
+                layer: None,
+            });
+            p.insert_media(m, Tick::ZERO, Some(track), None).unwrap();
+            p
+        };
+
+        let t = Tick::from_seconds(1);
+        // 240fps -> 60fps with FrameBlend: 4 evenly weighted sub-frames.
+        let p240 = make_project(240, 60, ResampleMode::FrameBlend);
+        let s4 = p240.frame_blend_samples_at(t).unwrap();
+        assert_eq!(s4.len(), 4);
+        assert!((s4.iter().map(|x| x.1).sum::<f32>() - 1.0).abs() < 1e-5);
+
+        // 120fps -> 60fps with FrameBlend: 2 sub-frames.
+        let p120 = make_project(120, 60, ResampleMode::FrameBlend);
+        assert_eq!(p120.frame_blend_samples_at(t).unwrap().len(), 2);
+
+        // 60fps -> 60fps, 24fps -> 60fps, or Disable: no multi-frame averaging.
+        let p60 = make_project(60, 60, ResampleMode::FrameBlend);
+        assert!(p60.frame_blend_samples_at(t).is_none());
+        let p24 = make_project(24, 60, ResampleMode::FrameBlend);
+        assert!(p24.frame_blend_samples_at(t).is_none());
+        let p_off = make_project(240, 60, ResampleMode::Disable);
+        assert!(p_off.frame_blend_samples_at(t).is_none());
     }
 }

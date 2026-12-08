@@ -485,7 +485,7 @@ impl Painter {
         background: [f32; 4],
         quality: Option<RenderQuality>,
     ) -> ImageRgbaF32 {
-        if let Some(samples) = project.motion_blur_at(t) {
+        if let Some(samples) = project.frame_blend_samples_at(t) {
             return self.blurred(project, t, &samples, size, pool, background, quality);
         }
         self.linear_one(project, t, None, size, pool, background, quality)
@@ -581,7 +581,7 @@ impl Painter {
     ) -> Vec<u8> {
         let black = [0.0, 0.0, 0.0, 1.0];
         let video_levels = project.settings.pixel_format.is_video_levels();
-        if let Some(samples) = project.motion_blur_at(t) {
+        if let Some(samples) = project.frame_blend_samples_at(t) {
             let img = self.blurred(project, t, &samples, size, pool, black, None);
             return bv_color::linear_to_420_levels(&img, ten_bit, video_levels);
         }
