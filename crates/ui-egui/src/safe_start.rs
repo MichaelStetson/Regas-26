@@ -345,6 +345,7 @@ mod tests {
     #[test]
     fn the_record_reads_back_and_old_files_read_as_new() {
         let r = Record {
+            version: RECORD_VERSION,
             graphics: Graphics::Vulkan,
             starting: true,
         };

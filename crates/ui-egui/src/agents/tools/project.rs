@@ -32,6 +32,26 @@ pub(super) fn frame_rate(r: f64) -> Result<FrameRate, String> {
     Ok(FrameRate::new((r * 1000.0).round() as u32, 1000))
 }
 
+fn parse_resample(name: &str) -> Result<bv_timeline::ResampleMode, String> {
+    match name.to_ascii_lowercase().as_str() {
+        "disable" | "none" | "off" => Ok(bv_timeline::ResampleMode::Disable),
+        "frame_blend" | "frameblend" | "blend" | "smart" => Ok(bv_timeline::ResampleMode::FrameBlend),
+        "optical_flow" | "opticalflow" | "flow" => Ok(bv_timeline::ResampleMode::OpticalFlow),
+        _ => Err(trf!(
+            "Unknown resample mode \"{}\": use \"disable\", \"frame_blend\" or \"optical_flow\".",
+            name
+        )),
+    }
+}
+
+fn resample_name(mode: bv_timeline::ResampleMode) -> &'static str {
+    match mode {
+        bv_timeline::ResampleMode::Disable => "disable",
+        bv_timeline::ResampleMode::FrameBlend => "frame_blend",
+        bv_timeline::ResampleMode::OpticalFlow => "optical_flow",
+    }
+}
+
 fn info(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
     let detail = a.bool_or("detail", false)?;
     let p = app.project();
@@ -44,6 +64,8 @@ fn info(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
             "height": s.height,
             "frame_rate": fps(s.frame_rate),
             "sample_rate": s.sample_rate.0,
+            "resample": resample_name(s.resample),
+            "tempo": s.tempo.beats_per_minute,
             "channels": serde_json::to_value(s.channels).unwrap_or(Value::Null),
             "pixel_format": serde_json::to_value(s.pixel_format).unwrap_or(Value::Null),
         },
@@ -101,9 +123,25 @@ fn new_project(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         Some(r) => frame_rate(r)?,
         None => s.frame_rate,
     };
+    let resample = a.opt_str("resample")?.map(parse_resample).transpose()?;
+    let tempo = a.opt_f64("tempo")?;
+    if tempo.is_some_and(|b| !(20.0..=400.0).contains(&b)) {
+        return Err(tr("Tempo (BPM) must be from 20 to 400.").into());
+    }
     app.new_project_sized(width, height, rate);
-    if let Some(sr) = a.opt_u64("sample_rate")? {
-        app.agent_modify(|p| p.settings.sample_rate = SampleRate(sr as u32));
+    if a.opt_u64("sample_rate")?.is_some() || resample.is_some() || tempo.is_some() {
+        let sr = a.opt_u64("sample_rate")?;
+        app.agent_modify(|p| {
+            if let Some(sr) = sr {
+                p.settings.sample_rate = SampleRate(sr as u32);
+            }
+            if let Some(rm) = resample {
+                p.settings.resample = rm;
+            }
+            if let Some(bpm) = tempo {
+                p.settings.tempo.beats_per_minute = bpm;
+            }
+        });
         app.agent_saved_now();
     }
     info(app, &Args::empty())
@@ -231,6 +269,11 @@ fn set_project_settings(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
     if sample_rate.is_some_and(|r| !(8000..=384_000).contains(&r)) {
         return Err(tr("The sample rate must be from 8000 to 384000 Hz.").into());
     }
+    let resample = a.opt_str("resample")?.map(parse_resample).transpose()?;
+    let tempo = a.opt_f64("tempo")?;
+    if tempo.is_some_and(|b| !(20.0..=400.0).contains(&b)) {
+        return Err(tr("Tempo (BPM) must be from 20 to 400.").into());
+    }
     app.agent_modify(|p| {
         let s = &mut p.settings;
         if let Some(w) = width {
@@ -244,6 +287,12 @@ fn set_project_settings(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         }
         if let Some(r) = sample_rate {
             s.sample_rate = SampleRate(r as u32);
+        }
+        if let Some(rm) = resample {
+            s.resample = rm;
+        }
+        if let Some(bpm) = tempo {
+            s.tempo.beats_per_minute = bpm;
         }
     });
     info(app, &Args::empty())
@@ -310,6 +359,8 @@ pub(super) fn tools() -> Vec<Tool> {
                     "height": arg("integer", "Height in pixels."),
                     "frame_rate": arg("number", "Frames a second (29.97, 23.976 and 59.94 are NTSC's exact rates)."),
                     "sample_rate": arg("integer", "Audio samples a second (48000…)."),
+                    "resample": {"type": "string", "enum": ["disable", "frame_blend", "optical_flow"], "description": "Resample mode (frame_blend averages sub-frames smoothly when downsampling higher-fps clips)."},
+                    "tempo": arg("number", "Project tempo in beats per minute (20-400)."),
                 })
             },
             required: &[],
@@ -342,13 +393,15 @@ pub(super) fn tools() -> Vec<Tool> {
         Tool {
             name: "set_project_settings",
             title: "Change the project's settings",
-            description: "Changes the project's width, height, frame rate or sample rate.",
+            description: "Changes the project's width, height, frame rate, sample rate, resample mode (frame blending / optical flow) or tempo (BPM).",
             properties: || {
                 json!({
                     "width": arg("integer", "Width in pixels."),
                     "height": arg("integer", "Height in pixels."),
                     "frame_rate": arg("number", "Frames a second."),
                     "sample_rate": arg("integer", "Audio samples a second."),
+                    "resample": {"type": "string", "enum": ["disable", "frame_blend", "optical_flow"], "description": "Resample mode (frame_blend averages sub-frames smoothly when downsampling higher-fps clips)."},
+                    "tempo": arg("number", "Project tempo in beats per minute (20-400)."),
                 })
             },
             required: &[],

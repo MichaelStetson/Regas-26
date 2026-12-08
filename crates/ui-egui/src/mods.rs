@@ -66,6 +66,7 @@ impl ModsDialog {
         let mut mods = app.settings.mods;
         let mut look = false;
         let mut copied = false;
+        let mut copied_guide = false;
         crate::floating::Window::new(tr("Regas Mods"))
             .id(egui::Id::new("bananav-mods"))
             .collapsible(false)
@@ -145,6 +146,10 @@ impl ModsDialog {
                         .add_enabled(mods.agents, egui::Button::new(tr("Copy MCP configuration")))
                         .on_hover_text(tr("The settings an agent's program takes to start Regas's MCP server (Claude Desktop's \"mcpServers\"), with this Regas's path."))
                         .clicked();
+                    copied_guide = ui
+                        .add(egui::Button::new(tr("Copy AI editing guide")))
+                        .on_hover_text(tr("Copies the markdown guide teaching an AI agent how to edit videos cleanly in Regas (also exposed via MCP resource regas://guide/ai-editing)."))
+                        .clicked();
                     let (on, failed) = app.agents_listening();
                     if let Some(e) = failed {
                         ui.colored_label(crate::theme::error(), trf!("Could not listen: {}", e));
@@ -169,6 +174,10 @@ impl ModsDialog {
         if copied {
             ctx.copy_text(mcp_configuration());
             app.notify(tr("The MCP configuration was copied."));
+        }
+        if copied_guide {
+            ctx.copy_text(crate::agents::mcp::AI_EDITING_GUIDE.to_string());
+            app.notify(tr("The AI editing guide was copied."));
         }
         open && !close
     }

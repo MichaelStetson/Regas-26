@@ -24,19 +24,35 @@ const INVALID_REQUEST: i64 = -32600;
 const METHOD_NOT_FOUND: i64 = -32601;
 const INVALID_PARAMS: i64 = -32602;
 
-/// What an agent is told at the handshake: how BananaV's tools work.
-const INSTRUCTIONS: &str = "Regas is a video editor. Its tools edit one project: \
-the open window's (live) or one of this server's own (headless: open_project or \
-new_project first, save_project at the end). Times are seconds from the project's \
-start (decimals allowed), snapped to frames where an edit needs it; tracks are \
-numbered from 0 at the top; events, media and markers have ids the list tools give. \
-Each tool that edits is one undo step (undo/redo). Effects are found with \
-list_available_effects and their parameters with get_effect; a parameter set with \
-`at` makes a keyframe there. project_json and patch_project read and edit the whole \
-project model (RFC 6901 pointers, RFC 6902 patches) for anything the other tools do \
-not cover. preview_frame shows a frame as a picture. render starts a render \
-(render_status follows it). In the live window, saving, rendering and opening wait \
-for the user's yes.";
+/// The full AI editing guide embedded into the binary and served via MCP
+/// (`resources/read` -> `regas://guide/ai-editing` and `prompts/get` -> `editing-guide`).
+pub(crate) const AI_EDITING_GUIDE: &str = include_str!("../../../../AI_EDITING.md");
+
+const GUIDE_URI: &str = "regas://guide/ai-editing";
+const QUICKSTART_URI: &str = "regas://guide/quickstart";
+
+const QUICKSTART_GUIDE: &str = "\
+# Regas MCP Quickstart\n\
+1. Read `regas://guide/ai-editing` before complex edits.\n\
+2. Headless: call `new_project` (or `open_project`) first, `save_project` at the end.\n\
+3. Use `set_project_settings` with `resample: \"frame_blend\"` for smooth high-fps -> 60fps export.\n\
+4. Tracks are 0-indexed top-to-bottom: Track 0 = video, Track 1 = clip audio/SFX, Track 2 = music.\n\
+5. `import_media` adds to Project Media; `add_event` places trimmed slices (`at`, `length`, `media_offset`).\n\
+6. Overlap consecutive video clips by 0.25-0.30s before calling `set_transition`.\n\
+7. Always inspect parameter names with `get_effect` before `set_effect`, and visually check frames with `preview_frame`.\n\
+8. Call `list_render_templates` -> pick a `ready: true` NVENC/hardware template -> `render` -> poll `render_status`.\n";
+
+/// What an agent is told at the handshake: how Regas's tools work.
+const INSTRUCTIONS: &str = "Regas is a native Rust video editor. Read the MCP resource \
+`regas://guide/ai-editing` (or prompt `editing-guide`) for complete editing workflows, best \
+built-in FX/transition IDs, frame blending, audio mixing, and NVENC render tips. Its tools \
+edit one project: the open window's (--live) or one of this server's own (headless: call \
+open_project or new_project first, save_project at the end). Times are seconds from 0.0; \
+tracks are 0-indexed from top; events, media and markers use ids returned by list tools. \
+Overlap adjacent clips by 0.25-0.30s before calling set_transition. Set `resample: \"frame_blend\"` \
+in new_project or set_project_settings for smooth multi-frame blending on high-fps footage. \
+Always check effect params with get_effect and visually verify results with preview_frame. \
+In --live mode, saving, rendering and opening wait for the user's confirmation.";
 
 /// A server's state between messages.
 #[derive(Debug, Default)]
@@ -152,7 +168,11 @@ fn one(backend: &mut dyn Backend, session: &mut Session, message: Value) -> Opti
                 id,
                 json!({
                     "protocolVersion": version,
-                    "capabilities": {"tools": {"listChanged": false}},
+                    "capabilities": {
+                        "tools": {"listChanged": false},
+                        "resources": {"subscribe": false, "listChanged": false},
+                        "prompts": {"listChanged": false},
+                    },
                     "serverInfo": {
                         "name": "regas",
                         "title": "Regas",
@@ -178,12 +198,181 @@ fn one(backend: &mut dyn Backend, session: &mut Session, message: Value) -> Opti
             };
             result(id, call_result(backend.call(name, &args)))
         }
-        // Nothing of these is offered, but clients may ask.
-        "resources/list" => result(id, json!({"resources": []})),
+        "resources/list" => result(id, json!({"resources": resources_list()})),
         "resources/templates/list" => result(id, json!({"resourceTemplates": []})),
-        "prompts/list" => result(id, json!({"prompts": []})),
+        "resources/read" => match read_resource(&params) {
+            Ok(v) => result(id, v),
+            Err(msg) => error(id, INVALID_PARAMS, &msg),
+        },
+        "prompts/list" => result(id, json!({"prompts": prompts_list()})),
+        "prompts/get" => match get_prompt(&params) {
+            Ok(v) => result(id, v),
+            Err(msg) => error(id, INVALID_PARAMS, &msg),
+        },
         other => error(id, METHOD_NOT_FOUND, &format!("unknown method: {other}")),
     })
+}
+
+/// MCP resources exposing Regas's embedded AI editing guides.
+fn resources_list() -> Value {
+    json!([
+        {
+            "uri": GUIDE_URI,
+            "name": "ai-editing-guide",
+            "title": "Regas AI Editing Guide",
+            "description": "Complete guide teaching AI agents how to edit montages, cut boring parts, sync beats, apply FX/transitions, enable frame blending, mix audio, and render in Regas.",
+            "mimeType": "text/markdown",
+        },
+        {
+            "uri": QUICKSTART_URI,
+            "name": "quickstart",
+            "title": "Regas MCP Quickstart",
+            "description": "Short 8-point checklist for editing videos cleanly in Regas via MCP.",
+            "mimeType": "text/markdown",
+        },
+    ])
+}
+
+fn read_resource(params: &Value) -> Result<Value, String> {
+    let uri = params
+        .get("uri")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "missing resource uri".to_string())?;
+    let text = match uri {
+        GUIDE_URI => AI_EDITING_GUIDE,
+        QUICKSTART_URI => QUICKSTART_GUIDE,
+        other => return Err(format!("unknown resource uri: {other}")),
+    };
+    Ok(json!({
+        "contents": [{
+            "uri": uri,
+            "mimeType": "text/markdown",
+            "text": text,
+        }]
+    }))
+}
+
+/// Built-in MCP prompts for common AI video editing workflows.
+fn prompts_list() -> Value {
+    json!([
+        {
+            "name": "editing-guide",
+            "title": "Regas AI Editing Guide",
+            "description": "Load the full Regas AI video editing handbook (workflows, FX IDs, transitions, frame blending, audio levels, and NVENC rendering).",
+            "arguments": [],
+        },
+        {
+            "name": "edit-montage",
+            "title": "Edit a Beat-Synced Montage",
+            "description": "Cut boring parts from gameplay/video clips, sync highlights to a song, add smooth transitions & frame blending, and render.",
+            "arguments": [
+                {"name": "clips", "description": "Full path(s) to source video clips.", "required": true},
+                {"name": "song", "description": "Full path to the music track.", "required": false},
+                {"name": "style", "description": "Desired vibe (e.g. clean, hype, no shakes, no vignette).", "required": false},
+            ],
+        },
+        {
+            "name": "cut-boring-parts",
+            "title": "Cut Boring Parts & Dead Air",
+            "description": "Inspect a recording, split and ripple-delete boring or idle sections, and keep only the engaging moments.",
+            "arguments": [
+                {"name": "video", "description": "Full path to the video file to trim.", "required": true},
+                {"name": "goal", "description": "What parts to keep vs cut out.", "required": false},
+            ],
+        },
+        {
+            "name": "polish-and-export",
+            "title": "Polish & Hardware-Render Project",
+            "description": "Review the current timeline, enable smooth frame blending, balance audio fades/levels, verify frames, and export with NVENC/hardware encoding.",
+            "arguments": [
+                {"name": "resolution", "description": "Target resolution (e.g. 1080p or 4K).", "required": false},
+                {"name": "fps", "description": "Target frame rate (default 60).", "required": false},
+            ],
+        },
+    ])
+}
+
+fn get_prompt(params: &Value) -> Result<Value, String> {
+    let name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "missing prompt name".to_string())?;
+    let arg = |k: &str| {
+        params
+            .get("arguments")
+            .and_then(|a| a.get(k))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+    };
+    let (desc, text) = match name {
+        "editing-guide" => (
+            "Full Regas AI editing guide",
+            AI_EDITING_GUIDE.to_string(),
+        ),
+        "edit-montage" => {
+            let clips = arg("clips");
+            let song = arg("song");
+            let style = arg("style");
+            (
+                "Beat-synced montage editing workflow",
+                format!(
+                    "Edit a clean, beat-synced montage in Regas.\n\
+                     - Source clips: {clips}\n\
+                     - Song: {}\n\
+                     - Style notes: {}\n\n\
+                     Follow these rules:\n\
+                     1. Read `regas://guide/ai-editing` if you need effect/transition IDs.\n\
+                     2. Set project to 1920x1080 @ 60fps with `resample: \"frame_blend\"`.\n\
+                     3. Inspect clips with `preview_frame` first and cut out all boring/idle parts.\n\
+                     4. Place music on Track 2, subtle clip SFX on Track 1 (level ~0.18), and trimmed highlights on Track 0 with 0.26s overlaps + smooth transitions (e.g. BlurDissolve, AberrationDissolve, ElasticWhip) and beat markers.\n\
+                     5. Do NOT add unrequested vignettes, heavy sharpen, or shakes.\n\
+                     6. Visually verify key frames with `preview_frame`, then render with a ready NVENC/hardware template.",
+                    if song.is_empty() { "(ask user or pick from project)" } else { song },
+                    if style.is_empty() { "clean, smooth, no shakes or heavy vignette" } else { style },
+                ),
+            )
+        }
+        "cut-boring-parts" => {
+            let video = arg("video");
+            let goal = arg("goal");
+            (
+                "Trim boring sections and dead air",
+                format!(
+                    "Trim the boring sections out of `{video}` in Regas.\n\
+                     Goal: {}\n\n\
+                     1. Import and place the video on Track 0 (video) and Track 1 (audio).\n\
+                     2. Sample frames across the timeline using `preview_frame` to identify boring/idle segments.\n\
+                     3. Cut from latest timestamp to earliest (or re-list events after each edit) using `split_event` + `delete_events` with `ripple: true`.\n\
+                     4. Add 0.04s audio fade-in/fade-out on cut boundaries to prevent clicks, verify with `preview_frame`, and save.",
+                    if goal.is_empty() { "keep only active, interesting moments" } else { goal },
+                ),
+            )
+        }
+        "polish-and-export" => {
+            let res = arg("resolution");
+            let fps = arg("fps");
+            (
+                "Polish timeline and hardware-render",
+                format!(
+                    "Polish and export the current Regas project ({}, {} fps).\n\
+                     1. Inspect the timeline with `project_info(detail: true)`.\n\
+                     2. Enable smooth frame blending via `set_project_settings(resample: \"frame_blend\")` if any clip has higher fps than the project.\n\
+                     3. Ensure clean intro/outro fades on video and audio, and verify key frames with `preview_frame`.\n\
+                     4. Call `list_render_templates`, pick the best `ready: true` hardware template, render, and wait for `render_status` == done.",
+                    if res.is_empty() { "1080p" } else { res },
+                    if fps.is_empty() { "60" } else { fps },
+                ),
+            )
+        }
+        other => return Err(format!("unknown prompt: {other}")),
+    };
+    Ok(json!({
+        "description": desc,
+        "messages": [{
+            "role": "user",
+            "content": {"type": "text", "text": text},
+        }]
+    }))
 }
 
 /// A tool's outcome as the protocol's call result: its value as text (and
@@ -272,6 +461,8 @@ mod tests {
         assert_eq!(replies[0]["result"]["protocolVersion"], "2025-06-18");
         assert_eq!(replies[0]["result"]["serverInfo"]["name"], "regas");
         assert!(replies[0]["result"]["capabilities"]["tools"].is_object());
+        assert!(replies[0]["result"]["capabilities"]["resources"].is_object());
+        assert!(replies[0]["result"]["capabilities"]["prompts"].is_object());
         let tools = replies[1]["result"]["tools"].as_array().expect("tools");
         assert!(tools.iter().any(|t| t["name"] == "project_info"));
         assert!(tools.iter().all(|t| t["inputSchema"]["type"] == "object"));
@@ -303,5 +494,36 @@ mod tests {
         assert_eq!(batch.len(), 2);
         assert_eq!(batch[0]["id"], "a");
         assert_eq!(batch[1]["id"], "b");
+    }
+
+    #[test]
+    fn resources_and_prompts_serve_the_ai_editing_guide() {
+        let (replies, _) = talk(&[
+            r#"{"jsonrpc":"2.0","id":1,"method":"resources/list"}"#,
+            r#"{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"regas://guide/ai-editing"}}"#,
+            r#"{"jsonrpc":"2.0","id":3,"method":"prompts/list"}"#,
+            r#"{"jsonrpc":"2.0","id":4,"method":"prompts/get","params":{"name":"edit-montage","arguments":{"clips":"clip.mp4","song":"song.m4a"}}}"#,
+        ]);
+        assert_eq!(replies.len(), 4);
+        assert!(
+            replies[0]["result"]["resources"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["uri"] == GUIDE_URI)
+        );
+        let md = replies[1]["result"]["contents"][0]["text"].as_str().unwrap();
+        assert!(md.contains("Regas AI Editing Guide"));
+        assert!(
+            replies[2]["result"]["prompts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|p| p["name"] == "edit-montage")
+        );
+        let msg = replies[3]["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .unwrap();
+        assert!(msg.contains("clip.mp4") && msg.contains("song.m4a"));
     }
 }

@@ -33,15 +33,39 @@
   - Native GPU compositing via `wgpu` (**DirectX 12** on Windows, **Metal** on macOS, **Vulkan / OpenGL** on Linux), hardware decoding/encoding (**Media Foundation / NVENC** on Windows, **VideoToolbox / VA-API / NVENC via FFmpeg** on macOS & Linux), and **one-click SHA-256 verified auto-updating** across all three OSes.
 - **VEGAS Pro 22 Dockable Workspace & Workflow**
   - Freely resizable & dockable panels (`Explorer`, `Project Media`, `Video FX`, `Media Generator`, `Transitions`, `Color Grading`, `Video Preview`, `Trimmer`, `Master Bus`, `Scopes`), full VEGAS keyboard shortcuts (`S` split, `Space`/`Enter` play/pause, `J`/`K`/`L` shuttle, `I`/`O` loop, `U`/`G` ungroup/group, `M` markers, `Ctrl+Drag` edge time-stretch, envelopes & keyframes).
-- **Smooth High-FPS Playback & 240fps → 60fps Frame Blending**
+- **Smooth High-FPS Playback & Frame Blending (Any FPS)**
   - Hardware DXVA/NVDEC decoding and GPU compositing with 60 fps strided preview on high-FPS timelines (120/240/360 fps) so playback stays fluid while scrubbing and exports retain every exact frame.
-  - Projects default to **60 fps** with **Frame Blend** resampling enabled on GPU, plus **Optical Flow** resampling, VEGAS-style multi-subframe **Video Bus Motion Blur** (`Gaussian`, `Pyramid`, `Box`, asymmetric curves, up to 64 subframes), and GPU **Optical Flow** FX (`Slow Motion`, `Motion Blur`, `Warp Flow`).
+  - Projects default to **60 fps** with automatic multi-frame linear-light **Frame Blending** on export whenever downsampling higher-FPS footage (120/144/240/360/480 → 60 fps, 60 → 30 fps), plus **Optical Flow** resampling, VEGAS-style **Video Bus Motion Blur** (`Gaussian`, `Pyramid`, `Box`, up to 64 subframes), and GPU **Optical Flow** FX.
 - **267 GPU Effects, 82 Transitions, 38 Generators & 51 Audio FX**
   - Full color grading (wheels, curves, HSL, levels, white balance, `.cube` LUTs, ACES 1.3 OCIO), scopes, Pan/Crop & Track Motion keyframes (2D/3D), compositing modes, masking, motion tracking & stabilization, 51 audio FX, mixing console, loudness meters (EBU R 128), and **OpenFX 1.5** + **VST3 / VST2** plugin hosts.
 - **YouTube 4K 2160p @ 60fps Hardware Encoding**
   - Built-in integer **60 fps** YouTube **NVENC** templates (`4K 2160p 60 fps` 68 Mbps AVC, `4K 2160p 60 fps 10-bit` 55 Mbps HEVC, `4K 2160p 60 fps AV1 10-bit`, `1440p 60 fps`, `1080p 60 fps`).
+- **AI Video Editing (Built-In MCP Server)**
+  - Native **Model Context Protocol (MCP)** server built directly into Regas (`Regas.exe mcp` for headless automation or `Regas.exe mcp --live` to edit your open window live) with 50+ editing tools, live `preview_frame` image inspection, built-in editing prompts, and the embedded **[AI Editing Guide](AI_EDITING.md)** (`regas://guide/ai-editing`).
 - **Project & Format Interchange**
   - Opens and saves `.regas` projects, imports **`.veg`** projects, EDL, FCP7 XML / FCPXML, and OpenTimelineIO (`.otio`), plus CLI (`regas-cli`) and MCP support.
+
+## AI Video Editing (MCP)
+
+Connect Claude Desktop, Cursor, Antigravity, Claude Code, Codex, or any MCP client directly to Regas so an AI can cut boring parts, sync clips to beats, apply FX & transitions, enable frame blending, and render videos for you:
+
+1. In Regas, open **Options → Regas Mods…** and enable **AI agents (MCP)** (click **Copy MCP configuration** or **Copy AI editing guide**).
+2. Or add this manually to your MCP client config:
+
+```json
+{
+  "mcpServers": {
+    "regas": {
+      "command": "C:\\Path\\To\\Regas.exe",
+      "args": ["mcp", "--live"]
+    }
+  }
+}
+```
+
+Use `"args": ["mcp"]` (without `--live`) for headless background editing without opening the GUI window.
+
+See **[AI_EDITING.md](AI_EDITING.md)** for the full AI editing handbook (also served automatically by the MCP server via resource `regas://guide/ai-editing` and prompt `editing-guide`).
 
 ## Download
 
