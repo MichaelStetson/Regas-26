@@ -1207,7 +1207,7 @@ fn run(
         };
         let painters = render_painters(
             painter.on_the_card(),
-            crate::accel::has_plugins(project),
+            crate::accel::has_third_party_plugins(project),
             smart.is_some(),
         );
         let mut cancelled = false;

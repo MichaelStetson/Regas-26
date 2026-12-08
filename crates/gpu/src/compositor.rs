@@ -271,6 +271,59 @@ impl Compositor {
         })
     }
 
+    /// Draws weighted sub-frame `scenes` on the card, accumulates them in
+    /// VRAM (submitting each sub-frame asynchronously so temporary buffers are
+    /// reused without blocking or intermediate CPU readbacks), turns by
+    /// `rotation`, and brings back ONE finished frame as `output` (including
+    /// GPU-encoded NV12/P010 for video export).
+    pub fn render_weighted(
+        &mut self,
+        scenes: &[(&FrameScene<'_>, f32)],
+        rotation: OutputRotation,
+        pool: &mut VideoPool,
+        background: [f32; 4],
+        output: Output,
+    ) -> Result<Rendered, GpuError> {
+        let Some(&(first, _)) = scenes.first() else {
+            return Err(GpuError::Failed("no sub-frame scenes to render".into()));
+        };
+        let (w, h) = (first.width, first.height);
+        let pixels = w as u64 * h as u64;
+        if pixels == 0 || pixels * 16 > self.gpu.max_buffer() {
+            return Err(GpuError::Failed(
+                "the frame is too large for the card".into(),
+            ));
+        }
+        self.run(output, |c, enc| {
+            let acc = c.transparent(enc, w, h);
+            let keep = c.used.len();
+            for &(scene, weight) in scenes {
+                let sub = c.draw(enc, scene, pool, background);
+                c.kernel(
+                    enc,
+                    K::Accumulate,
+                    Params::sized(w, h).with_f(&[weight]),
+                    &[&sub.buf, &acc.buf],
+                    Grid::Pixels(w, h),
+                );
+                // Submit this sub-frame asynchronously (no GPU wait) so any
+                // `queue.write_buffer` calls for the next sub-frame are
+                // strictly ordered after this sub-frame finishes reading its
+                // recycled buffers.
+                let next = c
+                    .gpu
+                    .device
+                    .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                        label: Some("frame"),
+                    });
+                let done = std::mem::replace(enc, next);
+                c.gpu.queue.submit([done.finish()]);
+                c.free.extend(c.used.drain(keep..));
+            }
+            c.rotated(enc, acc, rotation)
+        })
+    }
+
     /// A decoded picture in linear light, reduced for `min_size` as the
     /// processor's readers reduce it.
     pub fn linear(

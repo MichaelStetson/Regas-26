@@ -646,6 +646,17 @@ fn box_v_2d(@builtin(global_invocation_id) id: vec3<u32>) {
     dst[o] = acc * inv;
 }
 
+// Weighted accumulation in place: dst += src * f[0] (used for GPU-side
+// Frame Blend and Motion Blur sub-frame averaging without CPU readbacks).
+@compute @workgroup_size(16, 16)
+fn accumulate(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = out_index(id);
+    if o < 0 {
+        return;
+    }
+    dst[o] = dst[o] + src[o] * pf(0u);
+}
+
 // Pixelate's first step: the average of each `i.x`-pixel block of the
 // image (`sw` × `sh`); `dst` holds one pixel a block.
 @compute @workgroup_size(16, 16)

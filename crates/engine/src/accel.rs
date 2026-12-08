@@ -379,6 +379,80 @@ impl Painter {
         }
     }
 
+    /// Draws weighted sub-frames on the card in one GPU-accumulated pass (zero
+    /// intermediate CPU readbacks); returns `None` if there is no card or any
+    /// sub-frame requires the processor (3D tracks, Optical Flow, or
+    /// unsupported ACES). When `disable_inner_blend` is true (multi-frame
+    /// Frame Blend export), per-event 2-frame blending is skipped since the
+    /// sub-frames already cover every source frame.
+    #[allow(clippy::too_many_arguments)]
+    fn on_card_weighted(
+        &mut self,
+        project: &Project,
+        t: Tick,
+        samples: &[(Tick, f32)],
+        (width, height): (u32, u32),
+        pool: &mut VideoPool,
+        background: [f32; 4],
+        output: Output,
+        quality: Option<RenderQuality>,
+        disable_inner_blend: bool,
+    ) -> Option<Rendered> {
+        let plugins = Arc::clone(&self.plugins);
+        let c = self.compositor()?;
+        let rotation = project.settings.rotation;
+        let (w, h) = if rotation.is_quarter_turn() {
+            (height, width)
+        } else {
+            (width, height)
+        };
+        let mut scenes: Vec<(bv_timeline::scene::FrameScene<'_>, f32)> =
+            Vec::with_capacity(samples.len());
+        for &(at, weight) in samples {
+            let mut scene = bv_timeline::scene::frame_scene_held(project, at, t, w, h);
+            if disable_inner_blend {
+                scene.clear_frame_blend();
+            }
+            if scene
+                .tracks
+                .iter()
+                .any(|tr| tr.space.is_some() || tr.parent_space.is_some())
+                || scene
+                    .media_layers()
+                    .any(|(_, m)| m.flow && m.blend.is_some())
+            {
+                return None;
+            }
+            if let Some(p) = &scene.color {
+                let media_drawn = scene.media_layers().all(|(_, m)| {
+                    m.info
+                        .color_space
+                        .and_then(|s| p.media_input(s))
+                        .is_none_or(|q| bv_gpu::draws(&q))
+                });
+                if !ACES_ON_GPU.load(Ordering::Relaxed) || !bv_gpu::draws(&p.view) || !media_drawn {
+                    return None;
+                }
+            }
+            if let Some(q) = quality {
+                scene.set_quality(q);
+            }
+            scene.plugins = Some(Plugins(&*plugins));
+            scenes.push((scene, weight));
+        }
+        let refs: Vec<(&bv_timeline::scene::FrameScene<'_>, f32)> =
+            scenes.iter().map(|(s, w)| (s, *w)).collect();
+        match c.render_weighted(&refs, rotation, pool, background, output) {
+            Ok(r) => Some(r),
+            Err(e) => {
+                let gpu = c.gpu().clone();
+                self.compositor = None;
+                self.accel.failed(&gpu, &e);
+                None
+            }
+        }
+    }
+
     /// Opens and positions readers for the events that start in `(from,
     /// to]` (while playing) — also those open already but left elsewhere
     /// (played before, then played again) —, and readies their plug-ins
@@ -497,6 +571,20 @@ impl Painter {
         quality: Option<RenderQuality>,
     ) -> ImageRgbaF32 {
         if let Some(samples) = project.frame_blend_samples_at(t) {
+            let disable_inner = project.motion_blur_at(t).is_none();
+            if let Some(Rendered::Linear(img)) = self.on_card_weighted(
+                project,
+                t,
+                &samples,
+                size,
+                pool,
+                background,
+                Output::Linear,
+                quality,
+                disable_inner,
+            ) {
+                return img;
+            }
             return self.blurred(project, t, &samples, size, pool, background, quality);
         }
         self.linear_one(project, t, None, size, pool, background, quality)
@@ -592,14 +680,28 @@ impl Painter {
     ) -> Vec<u8> {
         let black = [0.0, 0.0, 0.0, 1.0];
         let video_levels = project.settings.pixel_format.is_video_levels();
-        if let Some(samples) = project.frame_blend_samples_at(t) {
-            let img = self.blurred(project, t, &samples, size, pool, black, None);
-            return bv_color::linear_to_420_levels(&img, ten_bit, video_levels);
-        }
         let output = Output::Yuv420 {
             ten_bit,
             video_levels,
         };
+        if let Some(samples) = project.frame_blend_samples_at(t) {
+            let disable_inner = project.motion_blur_at(t).is_none();
+            if let Some(Rendered::Yuv420 { data, .. }) = self.on_card_weighted(
+                project,
+                t,
+                &samples,
+                size,
+                pool,
+                black,
+                output,
+                None,
+                disable_inner,
+            ) {
+                return data;
+            }
+            let img = self.blurred(project, t, &samples, size, pool, black, None);
+            return bv_color::linear_to_420_levels(&img, ten_bit, video_levels);
+        }
         if let Some(Rendered::Yuv420 { data, .. }) =
             self.on_card(project, t, None, size, pool, black, output, None)
         {
@@ -643,12 +745,29 @@ impl Painter {
         room: (u32, u32),
     ) -> (Vec<u8>, (u32, u32)) {
         let tc = TransferCharacteristic::Bt709;
+        let output = Output::DisplayIn(tc, room);
         if let Some(samples) = project.motion_blur_at(t) {
+            if let Some(Rendered::Display {
+                rgba,
+                width,
+                height,
+            }) = self.on_card_weighted(
+                project,
+                t,
+                &samples,
+                size,
+                pool,
+                background,
+                output,
+                quality,
+                false,
+            ) {
+                return (rgba, (width, height));
+            }
             let img = self.blurred(project, t, &samples, size, pool, background, quality);
             let rgba = bv_color::linear_to_display_rgba8(&img, tc);
             return (rgba, (img.width, img.height));
         }
-        let output = Output::DisplayIn(tc, room);
         if let Some(Rendered::Display {
             rgba,
             width,
@@ -707,6 +826,26 @@ pub(crate) fn has_plugins(project: &Project) -> bool {
             || t.clips.iter().any(|c| {
                 c.transition_fx.is_some()
                     || c.out_transition.as_ref().is_some_and(|o| o.fx.is_some())
+                    || c.effects.iter().any(plugin)
+            })
+    }) || project.media.iter().any(|m| m.effects.iter().any(plugin))
+        || project.video_output_fx.iter().any(plugin)
+}
+
+/// Whether any third-party (non-built-in) plug-in draws `project`'s video:
+/// built-in Regas effects already run on the GPU, so spawning a second render
+/// painter only duplicates video decoding without speeding up GPU work.
+pub(crate) fn has_third_party_plugins(project: &Project) -> bool {
+    let external = |fx: &bv_timeline::PluginFx| !fx.id.starts_with(bv_effects::ID_PREFIX);
+    let plugin = |e: &Effect| e.enabled && e.plugin.as_deref().is_some_and(external);
+    project.tracks.iter().any(|t| {
+        t.effects.iter().any(plugin)
+            || t.clips.iter().any(|c| {
+                c.transition_fx.as_deref().is_some_and(external)
+                    || c.out_transition
+                        .as_ref()
+                        .and_then(|o| o.fx.as_deref())
+                        .is_some_and(external)
                     || c.effects.iter().any(plugin)
             })
     }) || project.media.iter().any(|m| m.effects.iter().any(plugin))

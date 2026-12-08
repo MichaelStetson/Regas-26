@@ -592,6 +592,27 @@ impl<'a> FrameScene<'a> {
         }
     }
 
+    /// Disables per-event 2-frame `FrameBlend` on non-Optical-Flow layers when
+    /// multi-frame export sampling is already averaging all source frames over
+    /// the output frame interval.
+    pub fn clear_frame_blend(&mut self) {
+        for t in &mut self.tracks {
+            let layers = match &mut t.content {
+                TrackContent::Nothing => [None, None],
+                TrackContent::Event(e) => [Some(e), None],
+                TrackContent::Transition { from, to, .. } => [from.as_mut(), Some(to)],
+                TrackContent::Crossfade { from, to, .. } => [Some(from), Some(to)],
+            };
+            for e in layers.into_iter().flatten() {
+                if let Some(m) = &mut e.source
+                    && !m.flow
+                {
+                    m.blend = None;
+                }
+            }
+        }
+    }
+
     /// Every media picture the frame needs, in the order they are drawn.
     pub fn media_layers(&self) -> impl Iterator<Item = (ClipId, &MediaLayer<'a>)> {
         self.tracks.iter().flat_map(|t| {
