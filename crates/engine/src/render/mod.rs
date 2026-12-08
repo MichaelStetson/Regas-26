@@ -589,6 +589,9 @@ fn project_for(project: &Project, s: &RenderSettings, mapped: bool) -> Project {
     }
     // The template's Project tab.
     if let Some(v) = &s.video {
+        if v.frame_rate.as_f64() > 0.0 {
+            p.settings.frame_rate = v.frame_rate;
+        }
         if let Some(q) = v.rendering_quality {
             p.settings.render_quality = q;
         }
