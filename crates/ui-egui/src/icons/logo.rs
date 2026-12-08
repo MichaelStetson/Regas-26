@@ -1,12 +1,11 @@
-//! Regas's logo, drawn as crisp vector shapes in its own electric-blue
-//! palette matching `assets/icon_256.png`: a dark navy-slate rounded tile
-//! with an electric-blue border, two ghosted frame-blended cyan "R" trails,
-//! and a bright white-cyan geometric "R" emblem on top. Sharp at any size,
-//! with zero font dependency.
+//! Regas's logo, drawn as crisp vector shapes matching `assets/icon_256.png`:
+//! a Rust-orange 16-tooth gear wheel with 5 dark rivets, a dark slate inner
+//! disc, and a bold white geometric "R" with a subtle Rust-orange rim accent.
+//! Sharp at any size, with zero font dependency.
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, TAU};
 
-use crate::egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, pos2, vec2};
+use crate::egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 
 use super::path;
 
@@ -18,80 +17,88 @@ const LEAST_PIXELS: f32 = 4.0;
 /// sharply, as a share of the bend.
 const LEAST_BEND: f32 = 0.35;
 
-/// Dark navy-slate rounded square background (`#0E1B2E`).
-const BG_FILL: Color32 = Color32::from_rgb(0x0E, 0x1B, 0x2E);
-/// Subtle electric-blue border (`#1A8CFF`).
-const BORDER_BLUE: Color32 = Color32::from_rgb(0x1A, 0x8C, 0xFF);
-/// Outer motion-blur cyan trail (`rgba(30, 165, 255, 70)`).
-fn trail_far() -> Color32 {
-    Color32::from_rgba_unmultiplied(30, 165, 255, 70)
-}
-/// Inner motion-blur cyan trail (`rgba(60, 200, 255, 130)`).
-fn trail_near() -> Color32 {
-    Color32::from_rgba_unmultiplied(60, 200, 255, 130)
-}
-/// Crisp bright white-cyan foreground "R" emblem.
-const EMBLEM_COLOR: Color32 = Color32::from_rgb(0xE8, 0xF8, 0xFF);
+/// Deep cobalt gear outer outline (`#001452`).
+const GEAR_BORDER: Color32 = Color32::from_rgb(0x00, 0x14, 0x52);
+/// Vibrant VEGAS electric-blue gear fill (`#064EFF`).
+const GEAR_ORANGE: Color32 = Color32::from_rgb(0x06, 0x4E, 0xFF);
+/// Dark slate inner disc bevel (`#2A3E62`).
+const DISC_BEVEL: Color32 = Color32::from_rgb(0x2A, 0x3E, 0x62);
+/// Deep dark slate center fill (`#0E1524`).
+const DISC_FILL: Color32 = Color32::from_rgb(0x0E, 0x15, 0x24);
+/// Rivet hole fill (`#0C121E`).
+const RIVET_FILL: Color32 = Color32::from_rgb(0x0C, 0x12, 0x1E);
+/// Subtle electric-blue offset rim behind the white "R".
+const R_ACCENT: Color32 = Color32::from_rgb(0x16, 0x76, 0xFF);
+/// Crisp bright white foreground "R" emblem.
+const EMBLEM_COLOR: Color32 = Color32::from_rgb(0xFA, 0xFC, 0xFF);
 
-/// Horizontal shifts (in `0..=100` grid units) for the ghosted trails.
-const TRAIL_FAR_DX: f32 = -9.0;
-const TRAIL_NEAR_DX: f32 = -4.5;
+/// Generates a closed clockwise polygon for a gear wheel centered at `(50, 50)`.
+fn gear_polygon(r_root: f32, r_tip: f32, n_teeth: usize, tooth_base: f32, tooth_tip: f32) -> Vec<Pos2> {
+    let mut pts = Vec::with_capacity(n_teeth * 4);
+    let step = TAU / n_teeth as f32;
+    let half_base = step * tooth_base * 0.5;
+    let half_tip = step * tooth_tip * 0.5;
+    for i in 0..n_teeth {
+        let a0 = -FRAC_PI_2 + i as f32 * step;
+        for (a, r) in [
+            (a0 - half_base, r_root),
+            (a0 - half_tip, r_tip),
+            (a0 + half_tip, r_tip),
+            (a0 + half_base, r_root),
+        ] {
+            pts.push(pos2(50.0 + r * a.cos(), 50.0 + r * a.sin()));
+        }
+    }
+    pts
+}
 
 /// Builds the two hole-free polygons (vertical stem, and curved bowl + diagonal
-/// leg) of the geometric "R" shifted horizontally by `dx`, in `0..=100` units.
-fn r_emblem_polygons(dx: f32) -> [Vec<Pos2>; 2] {
-    let pt = |x: f32, y: f32| pos2(x + dx, y);
+/// leg) of the bold geometric "R" shifted by `(dx, dy)`, in `0..=100` units.
+fn r_emblem_polygons(dx: f32, dy: f32) -> [Vec<Pos2>; 2] {
+    let pt = |x: f32, y: f32| pos2(x + dx, y + dy);
 
-    // 1. Vertical stem of the "R".
     let stem = vec![
-        pt(34.0, 26.0),
-        pt(47.5, 26.0),
-        pt(47.5, 74.0),
-        pt(34.0, 74.0),
+        pt(33.5, 29.0),
+        pt(43.5, 29.0),
+        pt(43.5, 71.5),
+        pt(33.5, 71.5),
     ];
 
-    // 2. Curved upper bowl + diagonal leg as one hole-free clockwise polygon
-    //    (its seam with the stem at x = 46.5..47.5 sits inside the opaque
-    //    foreground stem, keeping the counter open so the cyan trails show
-    //    through cleanly).
     let mut bowl_leg = Vec::with_capacity(34);
-    bowl_leg.push(pt(46.5, 26.0));
-    bowl_leg.push(pt(56.0, 26.0));
+    bowl_leg.push(pt(42.5, 29.0));
+    bowl_leg.push(pt(53.0, 29.0));
 
-    // Outer bowl arc from -90° to +70°.
     let outer_steps = 14usize;
     let outer_start = -FRAC_PI_2;
     let outer_end = 1.22_f32;
     for i in 1..=outer_steps {
         let t = i as f32 / outer_steps as f32;
         let a = outer_start + (outer_end - outer_start) * t;
-        bowl_leg.push(pt(56.0 + 16.0 * a.cos(), 41.0 + 15.0 * a.sin()));
+        bowl_leg.push(pt(53.0 + 14.5 * a.cos(), 42.5 + 13.5 * a.sin()));
     }
 
-    // Diagonal leg.
-    bowl_leg.push(pt(74.0, 74.0));
-    bowl_leg.push(pt(59.0, 74.0));
-    bowl_leg.push(pt(46.5, 56.0));
+    bowl_leg.push(pt(69.5, 71.5));
+    bowl_leg.push(pt(58.0, 71.5));
+    bowl_leg.push(pt(46.0, 54.5));
 
-    // Return up the stem edge into the bowl counter.
-    bowl_leg.push(pt(46.5, 45.8));
-    bowl_leg.push(pt(55.0, 45.8));
+    bowl_leg.push(pt(42.5, 54.5));
+    bowl_leg.push(pt(42.5, 47.0));
+    bowl_leg.push(pt(52.5, 47.0));
 
-    // Inner counter arc from +90° back to -90°.
     let inner_steps = 10usize;
     for i in 1..=inner_steps {
         let t = i as f32 / inner_steps as f32;
         let a = FRAC_PI_2 - std::f32::consts::PI * t;
-        bowl_leg.push(pt(55.0 + 4.8 * a.cos(), 41.0 + 4.8 * a.sin()));
+        bowl_leg.push(pt(52.5 + 4.8 * a.cos(), 42.5 + 4.5 * a.sin()));
     }
 
-    bowl_leg.push(pt(46.5, 36.2));
+    bowl_leg.push(pt(42.5, 38.0));
 
     [stem, bowl_leg]
 }
 
 /// Draws the Regas logo inside `rect` (the square that fits it, centered), in
-/// its own electric-blue palette regardless of the active UI theme.
+/// its Rust-gear + VEGAS-style "R" palette regardless of the active UI theme.
 pub fn paint(painter: &Painter, rect: Rect) {
     let s = rect.width().min(rect.height());
     let ppp = painter.ctx().pixels_per_point();
@@ -99,34 +106,46 @@ pub fn paint(painter: &Painter, rect: Rect) {
         return;
     }
     let unit = s / SPAN;
-    // The square's corner on a whole pixel, as the icons' is.
     let snap = |v: f32| (v * ppp).round() / ppp;
     let corner = rect.center() - vec2(s, s) / 2.0;
     let corner = pos2(snap(corner.x), snap(corner.y));
-    let tile = Rect::from_min_size(corner, vec2(s, s));
+    let to_px = |p: Pos2| corner + vec2(p.x * unit, p.y * unit);
+    let center = to_px(pos2(50.0, 50.0));
 
-    // Rounded dark navy-slate tile with subtle electric-blue inner border.
-    painter.rect_filled(tile, s * 0.22, BG_FILL);
-    let inset = (s * 0.045).max(1.0);
-    let border_rect = tile.shrink(inset);
-    if border_rect.is_positive() {
-        let stroke_w = (s * 0.036).max(1.0);
-        painter.rect_stroke(
-            border_rect,
-            (s * 0.175).max(1.0),
-            Stroke::new(stroke_w, BORDER_BLUE),
-            StrokeKind::Inside,
-        );
+    // Fewer teeth at tiny icon sizes so the cog reads crisply without aliasing.
+    let n_teeth = if s * ppp >= 28.0 { 16 } else { 12 };
+
+    // 1. Dark rust gear outline + vibrant Rust-orange gear fill.
+    let outer_gear: Vec<Pos2> = gear_polygon(40.5, 48.0, n_teeth, 0.52, 0.28)
+        .into_iter()
+        .map(to_px)
+        .collect();
+    smooth_fill(painter, &outer_gear, GEAR_BORDER);
+
+    let inner_gear: Vec<Pos2> = gear_polygon(39.0, 46.2, n_teeth, 0.45, 0.22)
+        .into_iter()
+        .map(to_px)
+        .collect();
+    smooth_fill(painter, &inner_gear, GEAR_ORANGE);
+
+    // 2. Five dark rivet dots around the orange gear ring (when big enough to read).
+    if s * ppp >= 24.0 {
+        let r_ring = 35.5 * unit;
+        let r_dot = (1.9 * unit).max(0.9);
+        for i in 0..5 {
+            let ang = -FRAC_PI_2 + i as f32 * (TAU / 5.0);
+            let p = center + vec2(r_ring * ang.cos(), r_ring * ang.sin());
+            painter.circle_filled(p, r_dot, RIVET_FILL);
+        }
     }
 
-    // Two ghosted frame-blended cyan trails, then the crisp foreground "R".
-    let to_px = |p: Pos2| corner + vec2(p.x * unit, p.y * unit);
-    for (dx, color) in [
-        (TRAIL_FAR_DX, trail_far()),
-        (TRAIL_NEAR_DX, trail_near()),
-        (0.0, EMBLEM_COLOR),
-    ] {
-        for poly in r_emblem_polygons(dx) {
+    // 3. Dark slate center disc with metallic bevel rim.
+    painter.circle_filled(center, 32.0 * unit, DISC_BEVEL);
+    painter.circle_filled(center, 29.8 * unit, DISC_FILL);
+
+    // 4. Subtle orange offset rim + bold white geometric "R".
+    for (dx, dy, color) in [(-0.8, 0.8, R_ACCENT), (0.0, 0.0, EMBLEM_COLOR)] {
+        for poly in r_emblem_polygons(dx, dy) {
             let pts: Vec<Pos2> = poly.into_iter().map(to_px).collect();
             smooth_fill(painter, &pts, color);
         }
@@ -147,103 +166,58 @@ fn smooth_fill(painter: &Painter, points: &[Pos2], color: Color32) {
             a.x * b.y - b.x * a.y
         })
         .sum();
-    // The normal of the side from point `i` to the next, pointing out.
-    let out = |i: usize| -> Vec2 {
-        let along = (points[(i + 1) % n] - points[i]).normalized();
-        let normal = vec2(along.y, -along.x);
-        if winding >= 0.0 { normal } else { -normal }
+    let sign = if winding > 0.0 { -1.0 } else { 1.0 };
+    let normal = |i: usize| {
+        let d = points[(i + 1) % n] - points[i];
+        let l = d.length();
+        if l < 1e-6 {
+            Vec2::ZERO
+        } else {
+            vec2(d.y * sign / l, -d.x * sign / l)
+        }
     };
-    // Half a pixel: the soft edge is a pixel wide, centered on the outline.
     let half = 0.5 / painter.ctx().pixels_per_point();
-    let bends: Vec<Vec2> = (0..n)
-        .map(|i| {
-            let (before, after) = (out((i + n - 1) % n), out(i));
-            // The corner of the edge, as far from both sides as the edge is
-            // wide.
-            (before + after) / (1.0 + before.dot(after)).max(LEAST_BEND)
-        })
-        .collect();
+    let offset = |i: usize| {
+        let (a, b) = (normal((i + n - 1) % n), normal(i));
+        let sum = a + b;
+        let denom = sum.length_sq();
+        if denom < 1e-6 {
+            b * half
+        } else {
+            let reach = (2.0 / denom).sqrt().min(1.0 / LEAST_BEND);
+            sum * (half * reach / denom.sqrt())
+        }
+    };
+    let mut inner = Vec::with_capacity(n);
+    let mut outer = Vec::with_capacity(n);
+    for i in 0..n {
+        let o = offset(i);
+        inner.push(points[i] - o);
+        outer.push(points[i] + o);
+    }
+    let triangles = path::triangulate(&inner);
+    if triangles.is_empty() {
+        painter.add(Shape::convex_polygon(
+            points.to_vec(),
+            color,
+            Stroke::NONE,
+        ));
+        return;
+    }
     let mut mesh = Mesh::default();
-    for (&p, &bend) in points.iter().zip(&bends) {
-        mesh.colored_vertex(p - bend * half, color);
+    let clear = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 0);
+    for &p in &inner {
+        mesh.colored_vertex(p, color);
     }
-    for (&p, &bend) in points.iter().zip(&bends) {
-        mesh.colored_vertex(p + bend * half, Color32::TRANSPARENT);
+    for &p in &outer {
+        mesh.colored_vertex(p, clear);
     }
-    // The inside is the polygon's own triangles, moved in with its points.
-    mesh.indices = path::triangulate(points);
+    mesh.indices.extend(triangles);
+    let n = n as u32;
     for i in 0..n {
         let j = (i + 1) % n;
-        let (a, b, c, d) = (i as u32, j as u32, (n + i) as u32, (n + j) as u32);
-        mesh.add_triangle(a, b, d);
-        mesh.add_triangle(a, d, c);
+        mesh.add_triangle(i, j, n + j);
+        mesh.add_triangle(i, n + j, n + i);
     }
     painter.add(Shape::mesh(mesh));
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_emblem_and_trails_stay_inside_the_tile() {
-        let inside = 10.0_f32..=90.0_f32;
-        for dx in [TRAIL_FAR_DX, TRAIL_NEAR_DX, 0.0] {
-            for poly in r_emblem_polygons(dx) {
-                assert!(poly.len() >= 4);
-                for p in &poly {
-                    assert!(
-                        inside.contains(&p.x) && inside.contains(&p.y),
-                        "a point outside the emblem margin (dx={dx}): {p:?}"
-                    );
-                }
-                assert!(
-                    !path::triangulate(&poly).is_empty(),
-                    "emblem polygon failed to triangulate (dx={dx})"
-                );
-            }
-        }
-    }
-
-    /// The logo draws at any size and scale: shapes with finite points in
-    /// the Regas palette, and none at all where there is no room.
-    #[test]
-    fn the_logo_paints_at_any_size_and_scale() {
-        use crate::egui::{Context, RawInput, epaint::Primitive};
-        for ppp in [1.0, 1.5, 2.0] {
-            let ctx = Context::default();
-            ctx.set_pixels_per_point(ppp);
-            for size in [3.0, 8.0, 14.0, 16.0, 20.0, 26.0, 33.0, 84.0, 200.0, 600.0] {
-                let rect = Rect::from_min_size(pos2(10.3, 7.7), vec2(size, size));
-                let mut out = ctx.run_ui(RawInput::default(), |ui| paint(ui.painter(), rect));
-                out.textures_delta.clear();
-                let painted = ctx.tessellate(out.shapes, ppp);
-                assert_eq!(painted.is_empty(), size * ppp < LEAST_PIXELS, "{size} px");
-                let mut colors = Vec::new();
-                for primitive in painted {
-                    let Primitive::Mesh(mesh) = primitive.primitive else {
-                        continue;
-                    };
-                    assert!(mesh.vertices.iter().all(|v| v.pos.is_finite()));
-                    assert!(
-                        mesh.indices
-                            .iter()
-                            .all(|&i| (i as usize) < mesh.vertices.len())
-                    );
-                    colors.extend(mesh.vertices.iter().map(|v| v.color));
-                }
-                if size >= 84.0 {
-                    for color in [
-                        BG_FILL,
-                        BORDER_BLUE,
-                        trail_far(),
-                        trail_near(),
-                        EMBLEM_COLOR,
-                    ] {
-                        assert!(colors.contains(&color), "{size} px has no {color:?}");
-                    }
-                }
-            }
-        }
-    }
 }

@@ -51,7 +51,7 @@ Grab prebuilt binaries from **[Releases](https://github.com/MichaelStetson/Regas
 | --- | --- | --- |
 | **Windows (x64)** | `Regas.exe` | Standalone executable — double-click to run |
 | **Linux (x86_64 / ARM64)** | `Regas-linux-x86_64` / `Regas-linux-arm64` | `chmod +x Regas-linux-x86_64 && ./Regas-linux-x86_64` (requires FFmpeg & ALSA libs) |
-| **macOS (Apple Silicon / Intel)** | `Regas-macos-arm64.app.zip` / `Regas-macos-x86_64.app.zip` | Unzip `Regas.app` (requires `brew install ffmpeg`; standalone `Regas-macos-*` binaries also included) |
+| **macOS (Apple Silicon / Intel)** | `Regas-macos-arm64.app.zip` / `Regas-macos-x86_64.app.zip` | Unzip `Regas.app` (requires `brew install ffmpeg@7`; standalone `Regas-macos-*` binaries also included) |
 
 ## Build From Source
 
@@ -76,7 +76,8 @@ cargo build --release -p regas
 
 ### macOS
 ```bash
-brew install pkgconf ffmpeg
+brew install pkgconf ffmpeg@7
+export PKG_CONFIG_PATH="$(brew --prefix ffmpeg@7)/lib/pkgconfig:$PKG_CONFIG_PATH"
 git clone https://github.com/MichaelStetson/Regas-26.git
 cd Regas-26
 cargo build --release -p regas

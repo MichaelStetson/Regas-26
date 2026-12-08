@@ -96,15 +96,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install macOS build dependencies
         run: |
-          brew install pkgconf ffmpeg
+          brew install pkgconf ffmpeg@7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           key: release-macos-${{ matrix.arch }}
       - name: Build Regas (macOS ${{ matrix.arch }})
         run: |
-          BREW_PREFIX="$(brew --prefix)"
-          export PKG_CONFIG_PATH="$BREW_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
+          FFMPEG_PREFIX="$(brew --prefix ffmpeg@7)"
+          export PKG_CONFIG_PATH="$FFMPEG_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"
           cargo build --release -p regas
       - name: Stage macOS binary and .app bundle
         run: |
@@ -183,13 +183,14 @@ jobs:
           ### Downloads
           - **Windows (x64)**: \`Regas.exe\` — standalone executable, just double-click to run.
           - **Linux (x86_64 / ARM64)**: \`Regas-linux-x86_64\` / \`Regas-linux-arm64\` — \`chmod +x\` and run (requires FFmpeg & ALSA runtime libs).
-          - **macOS (Apple Silicon / Intel)**: \`Regas-macos-arm64.app.zip\` / \`Regas-macos-x86_64.app.zip\` (or standalone \`Regas-macos-*\` binary; requires \`brew install ffmpeg\`).
+          - **macOS (Apple Silicon / Intel)**: \`Regas-macos-arm64.app.zip\` / \`Regas-macos-x86_64.app.zip\` (or standalone \`Regas-macos-*\` binary; requires \`brew install ffmpeg@7\`).
           EOF
           sed -i 's/^          //' notes.md
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" artifacts/* --clobber
+          if gh release view "$RELEASE_TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" artifacts/* --clobber -R "${{ github.repository }}"
           else
             gh release create "$RELEASE_TAG" artifacts/* \
+              -R "${{ github.repository }}" \
               --title "$RELEASE_TAG - Regas (Windows, Linux & macOS)" \
               --notes-file notes.md
           fi
