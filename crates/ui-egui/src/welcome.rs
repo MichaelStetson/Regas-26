@@ -530,7 +530,7 @@ fn place_card(
         theme::banana(),
     );
     if resp.clicked() {
-        ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+        crate::updates::open_url(url);
     }
 }
 

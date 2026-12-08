@@ -84,13 +84,48 @@ impl std::fmt::Display for Version {
     }
 }
 
-/// A release BananaV can update to.
+/// Opens an `http://` or `https://` URL in the system's default browser.
+/// Works inside both the main window and floating OS viewports without
+/// requiring `eframe`'s optional `webbrowser` feature.
+pub(crate) fn open_url(url: &str) {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const NO_WINDOW: u32 = 0x0800_0000;
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        let _ = std::process::Command::new(
+            PathBuf::from(root).join("System32").join("rundll32.exe"),
+        )
+        .args(["url.dll,FileProtocolHandler", url])
+        .creation_flags(NO_WINDOW)
+        .spawn();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("/usr/bin/open")
+            .arg(url)
+            .spawn();
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let _ = std::process::Command::new("xdg-open").arg(url).spawn();
+    }
+}
+
+/// A release Regas can update to.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Release {
     pub version: Version,
+    /// Release title on GitHub, if set.
+    pub name: String,
+    /// Markdown release notes / changelog from GitHub.
+    pub body: String,
     /// Its page on GitHub.
     pub page: String,
-    /// This system's installer, when there is one to run.
+    /// This system's installer or standalone binary, when there is one to run.
     pub setup: Option<Asset>,
 }
 
@@ -107,6 +142,10 @@ pub(crate) struct Asset {
 #[derive(Deserialize)]
 struct ApiRelease {
     tag_name: String,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    body: String,
     html_url: String,
     #[serde(default)]
     draft: bool,
@@ -208,6 +247,8 @@ fn parse_release(json: &str, suffix: Option<&str>) -> Result<Release, String> {
     });
     Ok(Release {
         version,
+        name: r.name,
+        body: r.body,
         page: r.html_url,
         setup,
     })
@@ -456,12 +497,14 @@ enum Act {
     Exit,
 }
 
-/// The updates' window (none shows while BananaV checks as it starts, nor
+/// The updates' window (none shows while Regas checks as it starts, nor
 /// when it finds nothing then).
 #[derive(Debug)]
 pub struct UpdateDialog {
     /// Asked for from the Help menu: says what it found, whatever it is.
     manual: bool,
+    /// Whether the inline changelog panel is currently expanded.
+    show_changelog: bool,
     state: State,
 }
 
@@ -479,6 +522,7 @@ impl UpdateDialog {
             });
         UpdateDialog {
             manual,
+            show_changelog: false,
             state: State::Checking(slot),
         }
     }
@@ -487,8 +531,11 @@ impl UpdateDialog {
     pub(crate) fn found(version: &str) -> UpdateDialog {
         UpdateDialog {
             manual: true,
+            show_changelog: false,
             state: State::Available(Release {
                 version: Version::parse(version).unwrap_or_else(Version::current),
+                name: format!("Regas {version}"),
+                body: String::new(),
                 page: format!("{RELEASES}tag/v{version}"),
                 setup: None,
             }),
@@ -548,7 +595,7 @@ impl UpdateDialog {
                 result,
             };
         } else {
-            ctx.open_url(egui::OpenUrl::new_tab(&release.page));
+            open_url(&release.page);
             self.state = State::Ready(release);
         }
     }
@@ -610,8 +657,32 @@ impl UpdateDialog {
                             ))
                             .strong(),
                         );
-                        if ui.link(tr("What's new in this version")).clicked() {
-                            ctx.open_url(egui::OpenUrl::new_tab(&r.page));
+                        let toggle_label = if self.show_changelog {
+                            format!("▾ {}", tr("What's new in this version"))
+                        } else {
+                            format!("▸ {}", tr("What's new in this version"))
+                        };
+                        if ui.link(toggle_label).clicked() {
+                            self.show_changelog = !self.show_changelog;
+                        }
+                        if self.show_changelog {
+                            egui::Frame::group(ui.style())
+                                .fill(crate::theme::panel_dark())
+                                .inner_margin(egui::Margin::same(10))
+                                .show(ui, |ui| {
+                                    ui.set_min_width(420.0);
+                                    ui.set_max_width(480.0);
+                                    egui::ScrollArea::vertical()
+                                        .max_height(240.0)
+                                        .auto_shrink([false, true])
+                                        .show(ui, |ui| {
+                                            paint_changelog(ui, &r.name, &r.body);
+                                        });
+                                    ui.add_space(4.0);
+                                    if ui.link(tr("Open release page on GitHub ↗")).clicked() {
+                                        open_url(&r.page);
+                                    }
+                                });
                         }
                         let installs = can_auto_update(r);
                         ui.horizontal(|ui| {
@@ -712,6 +783,119 @@ impl UpdateDialog {
         }
         open && !close
     }
+}
+
+/// Renders GitHub Markdown release notes cleanly inside the Update dialog
+/// (headings, bullet lists, inline `**bold**` and `` `code` `` spans).
+fn paint_changelog(ui: &mut egui::Ui, title: &str, body: &str) {
+    let trimmed = body.trim();
+    if trimmed.is_empty() {
+        if !title.trim().is_empty() {
+            ui.label(RichText::new(title.trim()).strong());
+        }
+        ui.label(
+            RichText::new(tr("No release notes were included with this version."))
+                .color(crate::theme::text_dim()),
+        );
+        return;
+    }
+    ui.spacing_mut().item_spacing.y = 4.0;
+    for raw_line in trimmed.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            ui.add_space(4.0);
+            continue;
+        }
+        if let Some(h) = line.strip_prefix("### ") {
+            ui.add_space(4.0);
+            ui.label(RichText::new(strip_md(h)).strong().size(13.0));
+        } else if let Some(h) = line.strip_prefix("## ") {
+            ui.add_space(2.0);
+            ui.label(
+                RichText::new(strip_md(h))
+                    .strong()
+                    .size(14.5)
+                    .color(crate::theme::banana()),
+            );
+        } else if let Some(h) = line.strip_prefix("# ") {
+            ui.label(
+                RichText::new(strip_md(h))
+                    .strong()
+                    .size(15.5)
+                    .color(crate::theme::banana()),
+            );
+        } else if let Some(item) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
+            ui.horizontal_top(|ui| {
+                ui.add_space(4.0);
+                ui.label(RichText::new("•").color(crate::theme::banana()));
+                ui.label(inline_md_job(item, ui));
+            });
+        } else {
+            ui.label(inline_md_job(line, ui));
+        }
+    }
+}
+
+/// Strips inline Markdown markers (`**`, `` ` ``) for plain headings.
+fn strip_md(s: &str) -> String {
+    s.replace("**", "").replace('`', "")
+}
+
+/// Builds a `LayoutJob` for a paragraph/bullet line with `**bold**` and
+/// `` `code` `` spans styled cleanly.
+fn inline_md_job(text: &str, ui: &egui::Ui) -> egui::text::LayoutJob {
+    use egui::text::{LayoutJob, TextFormat};
+    let mut job = LayoutJob::default();
+    job.wrap.max_width = ui.available_width().max(260.0);
+    let base = TextFormat {
+        font_id: egui::FontId::proportional(12.5),
+        color: crate::theme::text(),
+        ..Default::default()
+    };
+    let bold_fmt = TextFormat {
+        font_id: egui::FontId::proportional(12.5),
+        color: egui::Color32::WHITE,
+        ..Default::default()
+    };
+    let code_fmt = TextFormat {
+        font_id: egui::FontId::monospace(11.5),
+        color: crate::theme::banana(),
+        background: crate::theme::panel(),
+        ..Default::default()
+    };
+    let mut rest = text;
+    while !rest.is_empty() {
+        let next_bold = rest.find("**");
+        let next_code = rest.find('`');
+        let next = match (next_bold, next_code) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        let Some(pos) = next else {
+            job.append(rest, 0.0, base.clone());
+            break;
+        };
+        if pos > 0 {
+            job.append(&rest[..pos], 0.0, base.clone());
+        }
+        rest = &rest[pos..];
+        if let Some(after) = rest.strip_prefix("**")
+            && let Some(end) = after.find("**")
+        {
+            job.append(&after[..end], 0.0, bold_fmt.clone());
+            rest = &after[end + 2..];
+        } else if let Some(after) = rest.strip_prefix('`')
+            && let Some(end) = after.find('`')
+        {
+            job.append(&after[..end], 0.0, code_fmt.clone());
+            rest = &after[end + 1..];
+        } else {
+            let ch_len = rest.chars().next().map_or(1, char::len_utf8);
+            job.append(&rest[..ch_len], 0.0, base.clone());
+            rest = &rest[ch_len..];
+        }
+    }
+    job
 }
 
 /// Applies the downloaded update as Regas closes: runs a `-setup.exe`

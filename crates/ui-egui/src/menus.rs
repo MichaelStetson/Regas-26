@@ -919,9 +919,7 @@ fn help_menu(ui: &mut Ui, app: &mut BananaApp) {
     soon(ui, tr("What's This?"), "Shift+F1");
     cmd(ui, app, Cmd::KeyboardShortcuts);
     if item(ui, tr("Regas Documentation")) {
-        ui.ctx().open_url(egui::OpenUrl::new_tab(
-            "https://github.com/MichaelStetson/Regas-26",
-        ));
+        crate::updates::open_url("https://github.com/MichaelStetson/Regas-26");
         ui.close();
     }
     ui.separator();
@@ -929,15 +927,11 @@ fn help_menu(ui: &mut Ui, app: &mut BananaApp) {
     soon(ui, tr("Deactivate Software on This Computer…"), "");
     ui.separator();
     if item(ui, tr("Regas GitHub")) {
-        ui.ctx().open_url(egui::OpenUrl::new_tab(
-            "https://github.com/MichaelStetson/Regas-26",
-        ));
+        crate::updates::open_url("https://github.com/MichaelStetson/Regas-26");
         ui.close();
     }
     if item(ui, tr("Regas Releases…")) {
-        ui.ctx().open_url(egui::OpenUrl::new_tab(
-            "https://github.com/MichaelStetson/Regas-26/releases",
-        ));
+        crate::updates::open_url("https://github.com/MichaelStetson/Regas-26/releases");
         ui.close();
     }
     cmd(ui, app, Cmd::About);
