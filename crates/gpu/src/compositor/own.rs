@@ -2158,21 +2158,33 @@ impl Compositor {
     /// `img` blurred as the processor's table effects blur a plane
     /// (`kit::gauss_plane`): three boxes across standing for a Gaussian of
     /// `sigma[0]` pixels, then three down for `sigma[1]`, the edges held.
+    /// Ping-pongs between two buffers (instead of allocating 6 separate 33 MB
+    /// buffers) and uses 2D-parallel kernels for small-to-medium radii.
     fn boxes(&mut self, enc: &mut wgpu::CommandEncoder, img: Img, sigma: [f32; 2]) -> Img {
         let (w, h) = (img.w, img.h);
         let mut from = img;
-        for (k, s) in [K::BoxH, K::BoxV].into_iter().zip(sigma) {
+        let mut scratch: Option<Img> = None;
+        for (horizontal, s) in [true, false].into_iter().zip(sigma) {
             for size in accel::gauss_boxes(s) {
                 let r = (size - 1) / 2;
-                let to = self.image(w, h);
+                if r == 0 {
+                    continue;
+                }
+                let to = scratch.take().unwrap_or_else(|| self.image(w, h));
                 let mut p = Params::sized(w, h).with_f(&[1.0 / (2 * r + 1) as f32]);
                 p.j = [r as u32, 0, 0, 0];
-                let grid = if k == K::BoxH {
-                    Grid::Lines(h)
+                let (k, grid) = if r <= 24 {
+                    (
+                        if horizontal { K::BoxH2d } else { K::BoxV2d },
+                        Grid::Pixels(w, h),
+                    )
+                } else if horizontal {
+                    (K::BoxH, Grid::Lines(h))
                 } else {
-                    Grid::Lines(w)
+                    (K::BoxV, Grid::Lines(w))
                 };
                 self.kernel(enc, k, p, &[&from.buf, &to.buf], grid);
+                scratch = Some(from);
                 from = to;
             }
         }

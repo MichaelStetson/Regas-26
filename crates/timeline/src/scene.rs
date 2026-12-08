@@ -755,7 +755,10 @@ fn scene_at(
     let any_3d = video
         .iter()
         .any(|t| t.composite_mode.is_three_d() || t.parent_mode.is_three_d());
-    for (i, track) in video.iter().enumerate().rev() {
+    // Walk top-to-bottom so a guaranteed-opaque, full-frame top video track
+    // occludes everything below it (avoiding decoding hidden lower tracks),
+    // then reverse to bottom-first compositing order.
+    for (i, track) in video.iter().enumerate() {
         // Bypass Motion Blur: the frame's own time in every sub-frame.
         let t = match held {
             Some(h) if track.bypass_motion_blur => h,
@@ -876,29 +879,93 @@ fn scene_at(
             _ => track.effects.len(),
         };
         match track_content(project, track, t, width, height) {
-            Some(content) => scene.tracks.push(TrackScene {
-                track: track.id,
-                mode: track.composite_mode,
-                parent_mode: track.parent_mode,
-                compositor,
-                parent_compositor,
-                depth: track.composite_depth,
-                adjustment: false,
-                level,
-                fade,
-                effects: &track.effects,
-                post_from,
-                content,
-                motion,
-                parent_motion,
-                space,
-                parent_space,
-            }),
+            Some(content) => {
+                let occludes = !any_3d
+                    && !grouped
+                    && track.composite_mode == crate::CompositeMode::SourceAlpha
+                    && compositor.is_none()
+                    && level >= 1.0 - 1e-6
+                    && motion.is_none()
+                    && space.is_none()
+                    && track.effects.iter().all(|e| !e.enabled)
+                    && content_occludes(&content, width, height);
+                scene.tracks.push(TrackScene {
+                    track: track.id,
+                    mode: track.composite_mode,
+                    parent_mode: track.parent_mode,
+                    compositor,
+                    parent_compositor,
+                    depth: track.composite_depth,
+                    adjustment: false,
+                    level,
+                    fade,
+                    effects: &track.effects,
+                    post_from,
+                    content,
+                    motion,
+                    parent_motion,
+                    space,
+                    parent_space,
+                });
+                if occludes {
+                    break;
+                }
+            }
             None if keeps => scene.tracks.push(place(0.0)),
             None => {}
         }
     }
+    scene.tracks.reverse();
     scene
+}
+
+/// True when `content` is a single un-faded, full-frame, guaranteed-opaque
+/// video event with no masks or effects that could reveal tracks below it.
+fn content_occludes(content: &TrackContent<'_>, width: u32, height: u32) -> bool {
+    let TrackContent::Event(e) = content else {
+        return false;
+    };
+    if e.level < 1.0 - 1e-6 || e.fade.is_some() {
+        return false;
+    }
+    let Some(m) = &e.source else {
+        return false;
+    };
+    if m.info.is_adjustment()
+        || m.info.still
+        || m.clip.mask.is_some()
+        || m.effects.iter().any(|fx| fx.fx.enabled)
+    {
+        return false;
+    }
+    if m.placement.empty
+        || m.placement.to_box.is_some()
+        || m.placement.pixels((width, height)) != [0, 0, width as i32, height as i32]
+    {
+        return false;
+    }
+    let Some(v) = m.info.video else {
+        return false;
+    };
+    if !matches!(
+        v.reading.alpha,
+        crate::AlphaChannel::Undefined | crate::AlphaChannel::None
+    ) {
+        return false;
+    }
+    match &m.info.source {
+        crate::MediaSource::File { path } => {
+            let ext = std::path::Path::new(path)
+                .extension()
+                .and_then(|s| s.to_str())
+                .map(|s| s.to_ascii_lowercase());
+            matches!(
+                ext.as_deref(),
+                Some("mp4" | "m4v" | "mkv" | "avi" | "wmv" | "asf" | "ts" | "mts" | "m2ts" | "mpg" | "mpeg")
+            )
+        }
+        _ => false,
+    }
 }
 
 /// A compositing group of a frame's tracks (`TrackScene`s, bottom first):

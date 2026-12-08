@@ -122,30 +122,25 @@ pub enum Onward {
     Stop,
 }
 
-/// One picture a frame needs.
+/// One picture a frame needs (and optionally the next source frame for Frame
+/// Blend, fetched from the same reader so we never open a second decoder).
 #[derive(Clone, Copy, Debug)]
 pub struct Need<'a> {
     pub owner: Owner,
     pub info: &'a MediaInfo,
     pub ask: Ask,
+    pub blend: Option<Tick>,
 }
 
-/// The pictures drawing `m` (owned by `owner`) needs: its frame, and the
-/// next one with Frame Blend.
+/// The pictures drawing `m` (owned by `owner`) needs: its frame, and when
+/// Frame Blend is active the next source frame fetched by the same reader.
 pub fn needs_of<'a>(owner: Owner, m: &MediaLayer<'a>, want: Want) -> Vec<Need<'a>> {
-    let mut v = vec![Need {
+    vec![Need {
         owner,
         info: m.info,
         ask: Ask::of(m, want),
-    }];
-    if let Some((ask, _)) = Ask::blend(m, want) {
-        v.push(Need {
-            owner: blend_owner(owner),
-            info: m.info,
-            ask,
-        });
-    }
-    v
+        blend: Ask::blend(m, want).map(|(a, _)| a.time),
+    }]
 }
 
 /// How many times a `width` × `height` picture can be halved (1, 2, 4 or
@@ -248,9 +243,9 @@ enum Reader {
     Thread(Worker),
 }
 
-/// What a reader's thread answers: the picture, or an error (`true` when
-/// the media could not be opened at all).
-type Answer = std::result::Result<Picture, (MediaError, bool)>;
+/// What a reader's thread answers: the picture (and optional next frame for
+/// Frame Blend), or an error (`true` when the media could not be opened at all).
+type Answer = std::result::Result<(Picture, Option<Picture>), (MediaError, bool)>;
 
 /// A picture collected: the one asked for, or one on the way that stands
 /// in while the reader goes on.
@@ -259,12 +254,12 @@ enum Got {
     OnTheWay(Picture),
 }
 
-type Job = (Ask, mpsc::Sender<Answer>);
+type Job = (Ask, Option<Tick>, mpsc::Sender<Answer>);
 
 struct Worker {
     jobs: Option<mpsc::Sender<Job>>,
     /// The picture asked for and not collected yet.
-    pending: Option<(Ask, mpsc::Receiver<Answer>)>,
+    pending: Option<((Ask, Option<Tick>), mpsc::Receiver<Answer>)>,
     /// The latest picture the thread showed on the way: to the picture
     /// asked for, or to an older one given up for it (while scrubbing, the
     /// older seek shows one picture before it stops).
@@ -306,8 +301,8 @@ impl Worker {
         })
     }
 
-    fn send(&mut self, ask: Ask) {
-        if self.pending.as_ref().is_some_and(|(a, _)| *a == ask) {
+    fn send(&mut self, ask: Ask, blend: Option<Tick>) {
+        if self.pending.as_ref().is_some_and(|(a, _)| *a == (ask, blend)) {
             return;
         }
         if self.pending.is_some() {
@@ -316,17 +311,17 @@ impl Worker {
         }
         let (tx, rx) = mpsc::channel();
         if let Some(jobs) = &self.jobs
-            && jobs.send((ask, tx)).is_ok()
+            && jobs.send((ask, blend, tx)).is_ok()
         {
-            self.pending = Some((ask, rx));
+            self.pending = Some(((ask, blend), rx));
         }
     }
 
     /// The picture asked for; or, when `until` passes first, the latest
     /// picture the thread showed on the way (the answer keeps coming).
-    fn take(&mut self, ask: Ask, until: Option<Instant>) -> Got {
+    fn take(&mut self, ask: Ask, blend: Option<Tick>, until: Option<Instant>) -> Got {
         let stopped = || Got::Done(Err((MediaError::Io("the reader stopped".into()), true)));
-        self.send(ask);
+        self.send(ask, blend);
         let Some((_, rx)) = &self.pending else {
             return stopped();
         };
@@ -376,6 +371,11 @@ fn same(a: &Ask, b: &Ask) -> bool {
     (a.time - b.time).abs() <= Tick(64) && Ask { time: b.time, ..*a } == *b
 }
 
+/// Whether two ticks agree within rounding tolerance.
+fn same_tick(a: Tick, b: Tick) -> bool {
+    (a - b).abs() <= Tick(64)
+}
+
 /// A reader's thread: answers the pictures asked for and, while nothing is
 /// asked, decodes the next ones when the last were asked in steps forward.
 fn work(
@@ -387,21 +387,22 @@ fn work(
     let mut reader = match crate::open_video(info) {
         Ok(r) => r,
         Err(e) => {
-            for (_, reply) in jobs {
+            for (_, _, reply) in jobs {
                 let _ = reply.send(Err((e.clone(), true)));
             }
             return;
         }
     };
-    let mut ahead: VecDeque<(Ask, Result<Picture>)> = VecDeque::new();
+    let rate = info.video.map(|v| v.frame_rate);
+    let mut ahead: VecDeque<(Ask, Option<Tick>, Result<(Picture, Option<Picture>)>)> =
+        VecDeque::new();
     let mut last: Option<Ask> = None;
+    let mut had_blend = false;
     // While pictures are asked for going forward (playback, rendering),
     // the media's next frames are decoded before they are asked for: one
     // frame after another, never further, since a picture asked for before
     // where the decoder stands makes it seek back to a keyframe.
-    let frame = info
-        .video
-        .map_or(Tick::ZERO, |v| v.frame_rate.frame_duration());
+    let frame = rate.map_or(Tick::ZERO, |r| r.frame_duration());
     let mut forward = false;
     // How far apart the pictures asked for going forward are: the next
     // frames, or, sped up, those that far on.
@@ -412,13 +413,18 @@ fn work(
     // until it is asked for (`behind`).
     let mut plan: VecDeque<Ask> = VecDeque::new();
     let mut behind: Vec<(Ask, Result<Picture>)> = Vec::new();
+    let next_blend_for = |t: Tick| -> Option<Tick> {
+        let r = rate?;
+        let b = r.frame_start(r.frame_at(t) + 1);
+        (b > t && b < info.duration).then_some(b)
+    };
     loop {
         let job = match jobs.try_recv() {
             Ok(job) => job,
             Err(mpsc::TryRecvError::Disconnected) => break,
             Err(mpsc::TryRecvError::Empty) => {
                 // Nothing asked: decode the next picture, if any is due.
-                let next = match ahead.back().map(|(a, _)| *a).or(last) {
+                let next = match ahead.back().map(|(a, _, _)| *a).or(last) {
                     Some(from) if forward && stride > Tick::ZERO && ahead.len() < AHEAD => {
                         Some(Ask {
                             time: from.time + stride,
@@ -428,9 +434,19 @@ fn work(
                     _ => None,
                 };
                 if let Some(next) = next {
-                    let r = fetch(reader.as_mut(), next);
+                    let next_b = if had_blend {
+                        next_blend_for(next.time)
+                    } else {
+                        None
+                    };
+                    let r = fetch(reader.as_mut(), next).map(|p| {
+                        let p2 = next_b.and_then(|bt| {
+                            fetch(reader.as_mut(), Ask { time: bt, ..next }).ok()
+                        });
+                        (p, p2)
+                    });
                     let failed = r.is_err();
-                    ahead.push_back((next, r));
+                    ahead.push_back((next, next_b, r));
                     if !failed {
                         continue;
                     }
@@ -447,17 +463,17 @@ fn work(
             }
         };
         // Only the latest picture asked for counts: older ones were given up.
-        let (mut ask, mut reply) = job;
+        let (mut ask, mut blend, mut reply) = job;
         while let Ok(newer) = jobs.try_recv() {
-            (ask, reply) = newer;
+            (ask, blend, reply) = newer;
         }
         interrupt.store(false, Ordering::Relaxed);
         // Pictures decoded ahead that were passed by are dropped.
-        while ahead.front().is_some_and(|(a, _)| !same(a, &ask)) {
-            let behind = ahead.front().is_some_and(|(a, _)| {
+        while ahead.front().is_some_and(|(a, _, _)| !same(a, &ask)) {
+            let behind_ask = ahead.front().is_some_and(|(a, _, _)| {
                 a.want == ask.want && a.min_size == ask.min_size && a.time < ask.time
             });
-            if behind {
+            if behind_ask {
                 ahead.pop_front();
             } else {
                 ahead.clear();
@@ -469,7 +485,24 @@ fn work(
             .iter()
             .position(|(a, _)| *a == ask)
             .map(|k| behind.swap_remove(k).1);
-        let result = match ahead.pop_front().map(|(_, r)| r).or(kept) {
+        let from_ahead = ahead.pop_front().map(|(_, cached_b, r)| {
+            r.map(|(p, p2)| {
+                let second = match blend {
+                    None => None,
+                    Some(bt) if cached_b.is_some_and(|cb| same_tick(cb, bt)) && p2.is_some() => p2,
+                    Some(bt) => {
+                        // Only fetch directly if we haven't already decoded past `bt` in `ahead`.
+                        if ahead.is_empty() {
+                            fetch(reader.as_mut(), Ask { time: bt, ..ask }).ok()
+                        } else {
+                            None
+                        }
+                    }
+                };
+                (p, second)
+            })
+        });
+        let result = match from_ahead.or_else(|| kept.map(|r| r.map(|p| (p, None)))) {
             Some(r) => r,
             None => {
                 // A long decode shows its way; when a newer picture is asked
@@ -478,19 +511,26 @@ fn work(
                 let mut shown_any = false;
                 reader.set_span(ask.span);
                 reader.set_video_levels(ask.video_levels);
-                reader.picture_on_the_way(ask.time, w, h, ask.want, &mut |p| {
-                    if let Some(p) = p {
-                        if let Ok(mut s) = shown.lock() {
-                            *s = Some(p);
+                reader
+                    .picture_on_the_way(ask.time, w, h, ask.want, &mut |p| {
+                        if let Some(p) = p {
+                            if let Ok(mut s) = shown.lock() {
+                                *s = Some(p);
+                            }
+                            shown_any = true;
                         }
-                        shown_any = true;
-                    }
-                    match (interrupt.load(Ordering::Relaxed), shown_any) {
-                        (false, _) => Onward::Go,
-                        (true, false) => Onward::Hurry,
-                        (true, true) => Onward::Stop,
-                    }
-                })
+                        match (interrupt.load(Ordering::Relaxed), shown_any) {
+                            (false, _) => Onward::Go,
+                            (true, false) => Onward::Hurry,
+                            (true, true) => Onward::Stop,
+                        }
+                    })
+                    .map(|p| {
+                        let p2 = blend.and_then(|bt| {
+                            fetch(reader.as_mut(), Ask { time: bt, ..ask }).ok()
+                        });
+                        (p, p2)
+                    })
             }
         };
         forward = last.is_some_and(|l| {
@@ -499,6 +539,7 @@ fn work(
                 && ask.time > l.time
                 && ask.time - l.time <= Tick::from_seconds_f64(0.5)
         });
+        had_blend = blend.is_some();
         if !forward {
             ahead.clear();
         }
@@ -604,7 +645,7 @@ impl VideoPool {
                 let s = &mut self.slots[i];
                 s.at = Some(n.ask.time);
                 if let Reader::Thread(w) = &mut s.reader {
-                    w.send(n.ask);
+                    w.send(n.ask, n.blend);
                 }
             }
         }
@@ -643,6 +684,20 @@ impl VideoPool {
 
     /// The picture of `owner`'s media at `ask.time` (waits for it).
     pub fn picture(&mut self, owner: Owner, info: &MediaInfo, ask: Ask) -> Result<Picture> {
+        self.picture_with_blend(owner, info, ask, None)
+            .map(|(p, _)| p)
+    }
+
+    /// The picture of `owner`'s media at `ask.time`, and optionally the next
+    /// source frame (`blend`) for Frame Blend from the same reader so a second
+    /// video decoder is never opened.
+    pub fn picture_with_blend(
+        &mut self,
+        owner: Owner,
+        info: &MediaInfo,
+        ask: Ask,
+        blend: Option<Tick>,
+    ) -> Result<(Picture, Option<Picture>)> {
         if let Some(e) = self.errors.get(&info.id) {
             return Err(e.clone());
         }
@@ -658,8 +713,12 @@ impl VideoPool {
         s.at = Some(ask.time);
         let start = Instant::now();
         let got = match &mut s.reader {
-            Reader::Here(r) => return fetch(r.as_mut(), ask),
-            Reader::Thread(w) => w.take(ask, patience),
+            Reader::Here(r) => {
+                let p = fetch(r.as_mut(), ask)?;
+                let p2 = blend.and_then(|bt| fetch(r.as_mut(), Ask { time: bt, ..ask }).ok());
+                return Ok((p, p2));
+            }
+            Reader::Thread(w) => w.take(ask, blend, patience),
         };
         let waited = start.elapsed();
         self.waited += waited;
@@ -675,11 +734,11 @@ impl VideoPool {
             Got::Done(a) => a,
             Got::OnTheWay(p) => {
                 self.took_on_the_way = true;
-                return Ok(p);
+                return Ok((p, None));
             }
         };
         match answer {
-            Ok(p) => Ok(p),
+            Ok(pair) => Ok(pair),
             Err((e, fatal)) => {
                 if fatal {
                     self.errors.insert(info.id, e.clone());
@@ -739,6 +798,18 @@ impl VideoPool {
         self.slots
             .iter()
             .any(|s| s.media == media && s.owner == owner)
+    }
+
+    /// Marks `owner`'s pre-warmed reader as active on this frame so it is not
+    /// reassigned or closed before the playhead reaches its event.
+    pub fn touch(&mut self, owner: Owner, media: MediaId) {
+        if let Some(s) = self
+            .slots
+            .iter_mut()
+            .find(|s| s.media == media && s.owner == owner)
+        {
+            s.used = self.frame;
+        }
     }
 
     /// Whether `owner` has a reader of `media` there for its picture at
@@ -874,6 +945,7 @@ mod tests {
             owner,
             info: &info,
             ask,
+            blend: None,
         };
         pool.begin_frame();
         pool.prefetch(&[need(1), need(2)]);

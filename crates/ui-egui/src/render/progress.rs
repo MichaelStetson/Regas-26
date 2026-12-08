@@ -226,13 +226,16 @@ impl ProgressWindow {
         !self.folded[i]
     }
 
-    /// A label and its value, right-aligned.
+    /// A label and its value, right-aligned (truncating long values cleanly
+    /// with a hover tooltip so they never collide with the label).
     fn row(ui: &mut Ui, label: &str, value: &str) {
         ui.horizontal(|ui| {
             ui.add_space(20.0);
             ui.label(label);
+            ui.add_space(8.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(value);
+                ui.add(egui::Label::new(value).truncate())
+                    .on_hover_text(value);
             });
         });
     }
@@ -285,7 +288,7 @@ impl ProgressWindow {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
-                ui.set_width(300.0);
+                ui.set_width(360.0);
                 ui.spacing_mut().item_spacing.y = 4.0;
                 ui.label(
                     RichText::new(self.file.display().to_string()).color(theme::text_strong()),

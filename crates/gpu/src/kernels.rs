@@ -121,6 +121,8 @@ pub(crate) enum K {
     Blend,
     BoxH,
     BoxV,
+    BoxH2d,
+    BoxV2d,
     BlockAverage,
     BlockFill,
     Sharpen,
@@ -315,7 +317,7 @@ impl K {
         K::TrIris,
     ];
 
-    pub const ALL: [K; 200] = [
+    pub const ALL: [K; 202] = [
         K::Fill,
         K::Scale,
         K::ToVideoGamma,
@@ -343,6 +345,8 @@ impl K {
         K::Blend,
         K::BoxH,
         K::BoxV,
+        K::BoxH2d,
+        K::BoxV2d,
         K::BlockAverage,
         K::BlockFill,
         K::Sharpen,
@@ -532,7 +536,7 @@ impl K {
                 Sig::InPlace
             }
             CopyInto | Place | PlaceHard | PlaceSoft | HalfSize | Composite | Rotate | Mirror
-            | FlickerFilter | InterpolateFields | Blend | BoxH | BoxV | BlockAverage
+            | FlickerFilter | InterpolateFields | Blend | BoxH | BoxV | BoxH2d | BoxV2d | BlockAverage
             | BlockFill | Sharpen | AddGlow | Curves | FieldAlpha | FieldBoxH | FieldBoxV
             | PixelRows | PixelCells | PixelFill | LutFilter | EqualizeRows | EqualizeTotal
             | EqualizeApply | PictureInPicture | UnsharpMask | Overlay | AcesRrt | AcesOdt
@@ -594,6 +598,8 @@ impl K {
             Blend => "blend",
             BoxH => "box_h",
             BoxV => "box_v",
+            BoxH2d => "box_h_2d",
+            BoxV2d => "box_v_2d",
             BlockAverage => "block_average",
             BlockFill => "block_fill",
             Sharpen => "sharpen",

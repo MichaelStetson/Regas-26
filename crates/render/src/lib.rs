@@ -724,16 +724,13 @@ fn media_layer(
         .color
         .as_deref()
         .map(|p| Enter::of(p, space.as_deref()));
-    let read = |pool: &mut VideoPool, owner: u64, ask: Ask| {
-        let src = match pool.picture(owner, m.info, ask) {
-            Ok(Picture::Linear(src)) => src,
-            Ok(Picture::Decoded(f)) => {
-                Arc::new(bv_color::frame_to_linear_levels(&f, 1, m.video_levels))
-            }
-            Err(_) => return None,
+    let enter_pic = |pic: Picture| -> Arc<ImageRgbaF32> {
+        let src = match pic {
+            Picture::Linear(src) => src,
+            Picture::Decoded(f) => Arc::new(bv_color::frame_to_linear_levels(&f, 1, m.video_levels)),
         };
         let how = m.deinterlaced(src.height);
-        Some(if scene.video_gamma || enter.is_some() || how.is_some() {
+        if scene.video_gamma || enter.is_some() || how.is_some() {
             let mut img = (*src).clone();
             enter_chain(&mut img, scene.video_gamma, enter);
             // Interlaced media: whole frames, as the Deinterlace method
@@ -744,24 +741,33 @@ fn media_layer(
             Arc::new(img)
         } else {
             src
-        })
+        }
     };
-    let Some(mut src) = read(pool, owner, Ask::of(m, Want::Linear)) else {
+    let blend = Ask::blend(m, Want::Linear);
+    let Ok((first, second)) = pool.picture_with_blend(
+        owner,
+        m.info,
+        Ask::of(m, Want::Linear),
+        blend.map(|(a, _)| a.time),
+    ) else {
         return offline(scene, m);
     };
+    let mut src = enter_pic(first);
     // Frame Blend (the Resample mode): the media's next frame mixed in, as
     // far as the instant shown is on the way to it; Optical Flow: the
     // frame between made along what moves.
-    if let Some((ask, k)) = Ask::blend(m, Want::Linear)
-        && let Some(next) = read(pool, bv_media::blend_owner(owner), ask)
-        && (next.width, next.height) == (src.width, src.height)
-    {
-        let mut img = (*src).clone();
-        match m.blend {
-            Some((at, _)) if m.flow => img.data = flow::frame_between(owner, at, &src, &next, k),
-            _ => mix_into(&mut img, &next, k),
+    if let (Some((_, k)), Some(pic2)) = (blend, second) {
+        let next = enter_pic(pic2);
+        if (next.width, next.height) == (src.width, src.height) {
+            let mut img = (*src).clone();
+            match m.blend {
+                Some((at, _)) if m.flow => {
+                    img.data = flow::frame_between(owner, at, &src, &next, k);
+                }
+                _ => mix_into(&mut img, &next, k),
+            }
+            src = Arc::new(img);
         }
-        src = Arc::new(img);
     }
     // The media's effects work on its own picture; then the event's
     // Pan/Crop frames it, and the event's effects work on the framed

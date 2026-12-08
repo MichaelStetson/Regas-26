@@ -3585,22 +3585,27 @@ fn update_drag(view: &mut TimelineView, app: &mut BananaApp, l: &Layout, pos: Po
             let offsets = [flag, duration];
             let start = view.snap_with(app, before, t - *grab, &offsets, &movers, &origin);
             let kind = before.clip_track(*clip).map(|tr| tr.kind);
-            // Below the tracks: new tracks for the dragged event and the
-            // other picked ones, one for each track they are on, made when
-            // they are let go (their ghosts meanwhile), as VEGAS's.
+            // Below the tracks (or above the top video track): new tracks for
+            // the dragged event and the other picked ones, made when they are
+            // let go (their ghosts meanwhile).
             let below = l
                 .rows
                 .iter()
                 .map(|r| r.top + r.height)
                 .reduce(f32::max)
                 .is_some_and(|bottom| pos.y >= bottom);
+            let above = kind == Some(TrackKind::Video)
+                && l.rows
+                    .first()
+                    .is_some_and(|first| pos.y < first.top && pos.y >= l.ruler.top());
             let picked = app.picked();
-            view.new_track = (below && kind.is_some()).then(|| NewTrack {
+            view.new_track = ((below || above) && kind.is_some()).then(|| NewTrack {
                 clips: movers
                     .iter()
                     .copied()
                     .filter(|c| c == clip || picked.contains(c))
                     .collect(),
+                above,
             });
             let target = l
                 .row_at(pos.y)
@@ -3949,8 +3954,9 @@ fn finish_drag(view: &mut TimelineView, app: &mut BananaApp, l: &Layout, pointer
         view.snap_line = None;
         return;
     }
-    // Let go below the tracks: each track's events onto a new track of
-    // its kind, at the bottom in the same order (one undo with the move).
+    // Let go below the tracks (or above the top video track): each track's
+    // events onto a new track of its kind (at index 0 when dragged above,
+    // or at the bottom when dragged below; one undo with the move).
     if let Some(nt) = new_track
         && matches!(drag, Some(Drag::Move { .. }))
         && let Some(g) = view.gesture.as_ref()
@@ -3959,8 +3965,13 @@ fn finish_drag(view: &mut TimelineView, app: &mut BananaApp, l: &Layout, pointer
         app.history.preview(g, |p| {
             *p = dragged;
             for (kind, clips) in new_track_rows(p, &nt.clips) {
-                let t = p.add_track(kind);
-                let _ = p.move_track_to(t, p.tracks.len());
+                let t = if nt.above && kind == TrackKind::Video {
+                    p.insert_track_at(kind, 0)
+                } else {
+                    let t = p.add_track(kind);
+                    let _ = p.move_track_to(t, p.tracks.len());
+                    t
+                };
                 for c in clips {
                     if let Some(start) = p.clip(c).map(|c| c.start) {
                         let _ = p.move_clip(c, start, Some(t));
@@ -5053,7 +5064,14 @@ fn drop_media(
         Some(d) => d.pointer,
         None => pointer,
     };
-    let Some(pos) = pointer.filter(|p| l.lanes.contains(*p)) else {
+    // Allow dragging media/generators slightly above the top track (into the
+    // ruler/marker strip) to insert a new track at index 0 above the video.
+    let drop_zone = if drag.is_media() {
+        Rect::from_min_max(pos2(l.lanes.left(), l.ruler.top()), l.lanes.max)
+    } else {
+        l.lanes
+    };
+    let Some(pos) = pointer.filter(|p| drop_zone.contains(*p)) else {
         if app.media_drag.is_some() {
             view.snap_line = None;
         }
@@ -5193,15 +5211,17 @@ fn drop_media(
             .max(Tick::ZERO);
         let row = l.row_at(pos.y);
         let track = row.map(|r| r.track);
-        // Let go below the tracks: on new tracks, even when there are
-        // tracks it could go on, as VEGAS's.
+        // Let go below the tracks (or above the top track): on new tracks,
+        // even when there are tracks it could go on.
         let below =
             row.is_none() && pos.y >= l.rows.last().map_or(l.lanes.top(), |r| r.top + r.height);
+        let above =
+            row.is_none() && l.rows.first().is_some_and(|r| pos.y < r.top && pos.y >= l.ruler.top());
         // Same choice of tracks as `place_media`: the row under the mouse
         // for its kind (an adjustment track's too), otherwise the first
         // track of the other kind.
         let track_for = |kind: TrackKind| {
-            if below {
+            if below || (above && kind == TrackKind::Video) {
                 return None;
             }
             row.filter(|r| r.kind == kind).map(|r| r.track).or_else(|| {
@@ -5273,6 +5293,12 @@ fn drop_media(
                         track,
                         clip,
                         below,
+                    });
+                }
+                // Above the top track: onto a new video track at index 0.
+                drag if above => {
+                    app.on_new_top_tracks(|app| {
+                        place_dropped(app, drag, t, None, overlap, &new_events);
                     });
                 }
                 // Below the tracks: the same, onto new tracks.
@@ -5455,6 +5481,8 @@ pub(crate) enum Drop {
 pub(crate) struct NewTrack {
     /// The dragged event and the other picked ones.
     pub clips: Vec<ClipId>,
+    /// Dragged above the top track (creates a new top track at index 0).
+    pub above: bool,
 }
 
 /// The new tracks `clips` dragged below the tracks land on, top to
@@ -6848,10 +6876,14 @@ pub(crate) fn paint(
     if let Some(Drop::Ghosts(ghosts)) = &view.drop {
         paint_ghosts(&painter, &ctx, app, view, l, project, ghosts);
     }
-    // Events dragged below the tracks: where their new tracks will be, as
-    // VEGAS's ghosts (white outlines under the last track).
+    // Events dragged below the tracks (or above the top video track): where
+    // their new tracks will be, as white ghost outlines.
     if let (Some(nt), Some(Drag::Move { .. })) = (&view.new_track, &view.drag) {
-        let mut top = l.rows.last().map_or(l.lanes.top(), |r| r.top + r.height);
+        let mut top = if nt.above {
+            l.lanes.top()
+        } else {
+            l.rows.last().map_or(l.lanes.top(), |r| r.top + r.height)
+        };
         let lanes = painter.with_clip_rect(l.lanes);
         for (kind, clips) in new_track_rows(project, &nt.clips) {
             let h = super::track_height(kind, view.compact_tracks);

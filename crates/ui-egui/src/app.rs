@@ -651,11 +651,14 @@ pub(crate) struct OsDrag {
 pub(crate) struct DropTracks {
     video: Option<TrackId>,
     audio: Option<TrackId>,
+    /// Insert the new video track at the very top (index 0, above existing
+    /// video tracks) instead of the bottom.
+    above: bool,
 }
 
 impl DropTracks {
     /// The new track of `kind`, made at the bottom when there is none yet
-    /// (a video one above the new audio one).
+    /// (or at index 0 for video when `above` is set).
     pub(crate) fn track(&mut self, p: &mut Project, kind: TrackKind) -> TrackId {
         let made = match kind {
             TrackKind::Video => self.video,
@@ -664,12 +667,17 @@ impl DropTracks {
         if let Some(t) = made.filter(|&t| p.track(t).is_some()) {
             return t;
         }
-        let t = p.add_track(kind);
-        let at = match kind {
-            TrackKind::Video => self.audio.and_then(|a| p.track_index(a)),
-            TrackKind::Audio => None,
+        let t = if self.above && kind == TrackKind::Video {
+            p.insert_track_at(kind, 0)
+        } else {
+            let t = p.add_track(kind);
+            let at = match kind {
+                TrackKind::Video => self.audio.and_then(|a| p.track_index(a)),
+                TrackKind::Audio => None,
+            };
+            let _ = p.move_track_to(t, at.unwrap_or(p.tracks.len()));
+            t
         };
-        let _ = p.move_track_to(t, at.unwrap_or(p.tracks.len()));
         match kind {
             TrackKind::Video => self.video = Some(t),
             TrackKind::Audio => self.audio = Some(t),
@@ -2151,6 +2159,19 @@ impl BananaApp {
         r
     }
 
+    /// Media let go above the top track: what `f` places with no track given
+    /// lands on a new video track at index 0 (above all video tracks).
+    pub(crate) fn on_new_top_tracks<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        self.drop_tracks = Some(DropTracks {
+            video: None,
+            audio: None,
+            above: true,
+        });
+        let r = f(self);
+        self.drop_tracks = None;
+        r
+    }
+
     /// Coloca a mídia na timeline. `track` é a trilha onde ela foi solta (ou
     /// `None` para usar as primeiras trilhas). O vídeo vai para uma trilha de
     /// vídeo e o áudio para uma de áudio; trilhas que faltarem são criadas.
@@ -2384,11 +2405,96 @@ impl BananaApp {
         self.place_timeline(false);
     }
 
+    /// Whether `g` is a text overlay generator (`Titles & Text` or
+    /// `Credit Roll`) that should live on its own video track above video
+    /// clips rather than overwriting/crossfading with them.
+    fn is_text_generator(g: &Generator) -> bool {
+        matches!(
+            g,
+            Generator::Plugin(fx)
+                if fx.id == bv_engine::plugins::TITLES_ID || fx.id == "org.bananav.CreditRoll"
+        )
+    }
+
+    /// Whether every clip currently on `track` is a text overlay generator.
+    fn is_text_only_track(p: &Project, track: &bv_timeline::Track) -> bool {
+        track.kind == TrackKind::Video
+            && !track.adjustment
+            && track.clips.iter().all(|c| {
+                p.media(c.media).is_some_and(|m| match &m.source {
+                    bv_timeline::MediaSource::Generated(g) => Self::is_text_generator(g),
+                    _ => false,
+                })
+            })
+    }
+
+    /// Picks (or creates at index 0, above existing video tracks) a dedicated
+    /// `"Text"` video track so text overlays have their own level above video.
+    fn pick_text_track(
+        p: &mut Project,
+        at: Tick,
+        duration: Tick,
+        requested: Option<TrackId>,
+    ) -> TrackId {
+        let end = at + duration;
+        let overlaps = |t: &bv_timeline::Track| {
+            t.clips.iter().any(|c| c.start < end && c.end() > at)
+        };
+        // Respect an explicitly selected/dropped empty video (or adjustment)
+        // track, or an existing text-only track that has room at `[at, end)`.
+        if let Some(tid) = requested
+            && let Some(t) = p.track(tid)
+            && t.kind == TrackKind::Video
+            && (t.clips.is_empty() || (Self::is_text_only_track(p, t) && !overlaps(t)))
+        {
+            return tid;
+        }
+        // Look for an existing text-only (or empty) video track above the
+        // first video track that holds non-text video media.
+        let first_media_idx = p
+            .tracks
+            .iter()
+            .position(|t| t.kind == TrackKind::Video && !Self::is_text_only_track(p, t))
+            .unwrap_or(p.tracks.len());
+        if let Some(tid) = p.tracks[..first_media_idx]
+            .iter()
+            .rev()
+            .find(|t| Self::is_text_only_track(p, t) && !overlaps(t))
+            .map(|t| t.id)
+        {
+            return tid;
+        }
+        // Create a dedicated Text track at index 0 (above all video tracks).
+        let text_count = p
+            .tracks
+            .iter()
+            .filter(|t| t.kind == TrackKind::Video && t.name.starts_with("Text"))
+            .count();
+        let tid = p.insert_track_at(TrackKind::Video, 0);
+        if let Some(t) = p.tracks.iter_mut().find(|t| t.id == tid) {
+            t.name = if text_count == 0 {
+                "Text".into()
+            } else {
+                format!("Text {}", text_count + 1)
+            };
+        }
+        tid
+    }
+
     pub(crate) fn add_generator(&mut self, g: Generator, at: Tick, track: Option<TrackId>) {
+        let is_text = Self::is_text_generator(&g);
         let info = MediaInfo::generated(g, &self.project().settings);
+        let duration = self.settings.prefs.new_events().length(&info);
         self.as_one_undo(|app| {
+            let target = if is_text && app.drop_tracks.is_none() {
+                let tid = app.modify(|p| Self::pick_text_track(p, at, duration, track));
+                app.selected_track = Some(tid);
+                Some(tid)
+            } else {
+                track
+            };
             let id = app.modify(|p| p.add_media(info));
-            app.place_media(id, at, track);
+            app.place_media(id, at, target);
         });
     }
 

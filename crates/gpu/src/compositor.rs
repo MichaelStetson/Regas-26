@@ -41,7 +41,7 @@ fn entered(scene: &FrameScene<'_>, c: [f32; 4]) -> [f32; 4] {
 
 /// Bytes of free buffers kept for the next frames (the card's memory is
 /// shared with the screen and the decoders).
-const KEEP_FREE: u64 = 384 << 20;
+const KEEP_FREE: u64 = 512 << 20;
 
 /// How a finished frame comes back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1108,20 +1108,18 @@ impl Compositor {
         out
     }
 
-    /// The media's picture `ask` asks `owner`'s reader for, in the
-    /// composite's space; `None` when it cannot be read.
-    fn media_picture(
+    /// Converts a picture returned by `pool` into the composite's space,
+    /// returning `(img, shared)` where `shared` is true only when `img` is
+    /// cached in `self.uploaded` and must not be mutated in place.
+    #[allow(clippy::too_many_arguments)]
+    fn enter_picture(
         &mut self,
         enc: &mut wgpu::CommandEncoder,
         scene: &FrameScene<'_>,
         m: &MediaLayer<'_>,
-        pool: &mut VideoPool,
-        owner: u64,
-        ask: Ask,
-    ) -> Option<Img> {
-        // Under ACES, the picture's light enters its working space (decoded
-        // ones as they are converted); a media in a color space of its own
-        // (Media Properties) enters from its file's values, below.
+        owner: Option<u64>,
+        pic: Picture,
+    ) -> (Img, bool) {
         let space = scene
             .color
             .as_ref()
@@ -1131,44 +1129,33 @@ impl Compositor {
             .color
             .as_ref()
             .filter(|_| !scene.video_gamma && space.is_none());
-        let how = |img: &Img| m.deinterlaced(img.h);
-        // BananaV's own generators draw here, on the card, as their
-        // plug-ins draw them for the processor: in the values the project
-        // composites on (video's encoded values, or light).
-        let generated = self.own_generator(enc, m);
-        let own = generated.is_some();
-        let src = match generated {
-            Some(img) => {
-                if let Some(p) = light {
-                    self.enter_working_space(enc, &img, p);
-                }
-                img
-            }
-            None => match pool.picture(owner, m.info, ask) {
-                Ok(Picture::Decoded(f)) => {
-                    self.decoded(enc, &f, m.min_size, light.map(|p| p.input), m.video_levels)
-                }
-                Ok(Picture::Linear(img)) => {
-                    let up = self.upload(Some(owner), &img);
-                    match light {
-                        // On a copy: the upload is kept for the next frames.
-                        Some(p) => {
-                            let img = self.copy(enc, &up);
-                            self.enter_working_space(enc, &img, p);
-                            img
-                        }
-                        None => up,
+        let (src, mut shared) = match pic {
+            Picture::Decoded(f) => (
+                self.decoded(enc, &f, m.min_size, light.map(|p| p.input), m.video_levels),
+                false,
+            ),
+            Picture::Linear(img) => {
+                let up = self.upload(owner, &img);
+                match light {
+                    // On a copy: the upload is kept for the next frames.
+                    Some(p) => {
+                        let img = self.copy(enc, &up);
+                        self.enter_working_space(enc, &img, p);
+                        (img, false)
                     }
+                    None => (up, owner.is_some()),
                 }
-                Err(_) => return None,
-            },
+            }
         };
-        // 8-bit formats and the 2.222 compositing gamma work on the encoded
-        // values (on a copy: the picture may be kept for the next frame);
-        // under ACES those values enter its working space, or a media's
-        // file values through its color space's conversion.
-        let img = if (scene.video_gamma || space.is_some()) && !own {
-            let img = self.copy(enc, &src);
+        let img = if scene.video_gamma || space.is_some() {
+            // Decoded video frames are freshly allocated for this frame: run
+            // gamma/color conversion in place instead of copying 33 MB.
+            let img = if shared {
+                shared = false;
+                self.copy(enc, &src)
+            } else {
+                src
+            };
             self.kernel(
                 enc,
                 K::ToVideoGamma,
@@ -1185,11 +1172,10 @@ impl Compositor {
         } else {
             src
         };
-        // Interlaced media: whole frames, as the Deinterlace method says.
-        Some(match how(&img) {
-            Some(h) => self.deinterlace(enc, &img, h),
-            None => img,
-        })
+        match m.deinterlaced(img.h) {
+            Some(h) => (self.deinterlace(enc, &img, h), false),
+            None => (img, shared),
+        }
     }
 
     /// The media's picture placed in the frame, with its effects; the
@@ -1202,22 +1188,45 @@ impl Compositor {
         m: &MediaLayer<'_>,
         pool: &mut VideoPool,
     ) -> Img {
-        let Some(mut src) =
-            self.media_picture(enc, scene, m, pool, owner, Ask::of(m, Want::Decoded))
-        else {
-            return self.offline(scene, m);
+        let space = scene
+            .color
+            .as_ref()
+            .zip(m.info.color_space)
+            .and_then(|(p, s)| p.media_input(s));
+        let light = scene
+            .color
+            .as_ref()
+            .filter(|_| !scene.video_gamma && space.is_none());
+        let (src, mut shared) = if let Some(img) = self.own_generator(enc, m) {
+            if let Some(p) = light {
+                self.enter_working_space(enc, &img, p);
+            }
+            match m.deinterlaced(img.h) {
+                Some(h) => (self.deinterlace(enc, &img, h), false),
+                None => (img, false),
+            }
+        } else {
+            let blend = Ask::blend(m, Want::Decoded);
+            let Ok((first, second)) =
+                pool.picture_with_blend(owner, m.info, Ask::of(m, Want::Decoded), blend.map(|(a, _)| a.time))
+            else {
+                return self.offline(scene, m);
+            };
+            let (mut src, mut shared) = self.enter_picture(enc, scene, m, Some(owner), first);
+            // Frame Blend (the Resample mode): the media's next frame mixed in
+            // from the same reader, in place when `src` is not cached.
+            if let (Some((_, k)), Some(pic2)) = (blend, second) {
+                let (next, _) = self.enter_picture(enc, scene, m, None, pic2);
+                if (next.w, next.h) == (src.w, src.h) {
+                    if shared {
+                        src = self.copy(enc, &src);
+                        shared = false;
+                    }
+                    self.mix(enc, &next, &src, k);
+                }
+            }
+            (src, shared)
         };
-        // Frame Blend (the Resample mode): the media's next frame mixed in,
-        // as `bv_render`'s (on a copy: the picture may be kept).
-        if let Some((ask, k)) = Ask::blend(m, Want::Decoded)
-            && let Some(next) =
-                self.media_picture(enc, scene, m, pool, bv_media::blend_owner(owner), ask)
-            && (next.w, next.h) == (src.w, src.h)
-        {
-            let img = self.copy(enc, &src);
-            self.mix(enc, &next, &img, k);
-            src = img;
-        }
         // The media's effects work on its own picture, on pixels that
         // show; then the event's Pan/Crop frames it, and the event's
         // effects work on the framed picture (VEGAS's default: Pan/Crop
@@ -1227,6 +1236,7 @@ impl Compositor {
             (src, 1.0)
         } else {
             let mut src = self.reduce_for_display(enc, &src, &m.placement);
+            shared = false;
             let per_line = m.placement.picture_per_pixel(src.w, src.h).1;
             let fx_scale = (per_line as f32 * scene.scale).max(1e-4);
             for (k, e) in m.effects[..framed_at].iter().enumerate() {
@@ -1238,13 +1248,17 @@ impl Compositor {
             }
             (src, fx_scale)
         };
-        let mut img = self.place_box(
-            enc,
-            &src,
-            (scene.width, scene.height),
-            &m.placement,
-            m.quality,
-        );
+        let mut img = if !shared && Self::identity_place(&src, (scene.width, scene.height), &m.placement) {
+            src.clone()
+        } else {
+            self.place_box(
+                enc,
+                &src,
+                (scene.width, scene.height),
+                &m.placement,
+                m.quality,
+            )
+        };
         // Reduce Interlace Flicker: on the framed picture, before the
         // event's effects.
         if m.reduce_flicker {
@@ -1569,6 +1583,29 @@ impl Compositor {
         out
     }
 
+    /// True when `place` maps `src` 1:1 onto the entire `(w, h)` frame with
+    /// no scaling, offset, rotation, or crop — so `place_box` would be a no-op
+    /// copy.
+    fn identity_place(src: &Img, (w, h): (u32, u32), place: &Placement) -> bool {
+        if src.w != w || src.h != h || place.empty || place.to_box.is_some() {
+            return false;
+        }
+        if place.pixels((w, h)) != [0, 0, w as i32, h as i32] {
+            return false;
+        }
+        let (m, _) = place.in_picture([f64::from(src.w), f64::from(src.h)]);
+        (m[0] - 1.0).abs() < 1e-9
+            && m[1].abs() < 1e-9
+            && m[2].abs() < 1e-9
+            && m[3].abs() < 1e-9
+            && (m[4] - 1.0).abs() < 1e-9
+            && m[5].abs() < 1e-9
+            && place.limits[0] <= 0.0
+            && place.limits[1] <= 0.0
+            && place.limits[2] >= place.media[0]
+            && place.limits[3] >= place.media[1]
+    }
+
     /// `src`, a picture of the media, where a Pan/Crop places it on a `w` ×
     /// `h` frame (as `bv_render::place_box`).
     fn place_box(
@@ -1774,8 +1811,14 @@ impl Compositor {
             }
             let mut p = Params::sized(img.w, img.h).with_f(&[1.0 / (2 * r + 1) as f32]);
             p.j[0] = r as u32;
-            self.kernel(enc, K::BoxH, p, &[&a.buf, &b.buf], Grid::Lines(img.h));
-            self.kernel(enc, K::BoxV, p, &[&b.buf, &a.buf], Grid::Lines(img.w));
+            if r <= 24 {
+                let grid = Grid::Pixels(img.w, img.h);
+                self.kernel(enc, K::BoxH2d, p, &[&a.buf, &b.buf], grid);
+                self.kernel(enc, K::BoxV2d, p, &[&b.buf, &a.buf], grid);
+            } else {
+                self.kernel(enc, K::BoxH, p, &[&a.buf, &b.buf], Grid::Lines(img.h));
+                self.kernel(enc, K::BoxV, p, &[&b.buf, &a.buf], Grid::Lines(img.w));
+            }
         }
         a
     }

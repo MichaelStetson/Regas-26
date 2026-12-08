@@ -407,16 +407,27 @@ impl Painter {
         } else {
             (width, height)
         };
+        let now_scene = bv_timeline::scene::frame_scene(project, from, w, h);
+        let active_now: std::collections::HashSet<bv_timeline::ClipId> =
+            now_scene.media_layers().map(|(clip, _)| clip).collect();
         for s in starts {
             let scene = bv_timeline::scene::frame_scene(project, s, w, h);
-            // The events starting there (those playing on there are being
-            // read: asking their readers for a later picture would send
-            // them there and back).
-            let needs: Vec<Need<'_>> = scene
-                .media_layers()
-                .filter(|(clip, m)| m.clip.start == s && !pool.ready_at(clip.0, m.info.id, m.time))
-                .flat_map(|(clip, m)| bv_media::needs_of(clip.0, m, want))
-                .collect();
+            // Warm events that start or become visible at `s` (e.g. a lower
+            // track revealed by an upper clip's fade-out or end), leaving
+            // events already playing at `from` undisturbed. Keep already-warmed
+            // readers fresh with `touch` so they are never evicted or stolen
+            // before the playhead reaches them.
+            let mut needs: Vec<Need<'_>> = Vec::new();
+            for (clip, m) in scene.media_layers() {
+                if active_now.contains(&clip) {
+                    continue;
+                }
+                if pool.ready_at(clip.0, m.info.id, m.time) {
+                    pool.touch(clip.0, m.info.id);
+                } else {
+                    needs.extend(bv_media::needs_of(clip.0, m, want));
+                }
+            }
             if !needs.is_empty() {
                 pool.prefetch(&needs);
             }
@@ -660,13 +671,28 @@ impl Painter {
     }
 }
 
-/// Where `project`'s visible video events start in `(from, to]`, in order.
+/// Where `project`'s visible video events start or reveal lower tracks
+/// (clip fade-out starts and clip ends) in `(from, to]`, in order.
 fn starts_in(project: &Project, (from, to): (Tick, Tick)) -> Vec<Tick> {
-    let mut starts: Vec<Tick> = project
-        .visible_video_tracks()
-        .flat_map(|t| t.clips.iter().map(|c| c.start))
-        .filter(|&s| s > from && s <= to)
-        .collect();
+    let mut starts: Vec<Tick> = Vec::new();
+    for t in project.visible_video_tracks() {
+        for c in &t.clips {
+            if c.start > from && c.start <= to {
+                starts.push(c.start);
+            }
+            let (_, fade_out) = t.effective_fades(c, project.auto_crossfade);
+            if fade_out > Tick::ZERO {
+                let reveal = c.end() - fade_out;
+                if reveal > from && reveal <= to {
+                    starts.push(reveal);
+                }
+            }
+            let end = c.end();
+            if end > from && end <= to {
+                starts.push(end);
+            }
+        }
+    }
     starts.sort();
     starts.dedup();
     starts

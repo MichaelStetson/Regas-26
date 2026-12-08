@@ -606,6 +606,46 @@ fn box_v(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
+// 2D-parallel horizontal box filter of radius `j.x` (one invocation a pixel),
+// used for small-to-medium radii (e.g. Chroma Keyer mask blur) so the whole
+// GPU runs in parallel instead of one serial thread per row.
+@compute @workgroup_size(16, 16)
+fn box_h_2d(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = out_index(id);
+    if o < 0 {
+        return;
+    }
+    let w = i32(P.w);
+    let x = i32(id.x);
+    let r = i32(P.j.x);
+    let inv = pf(0u);
+    let base = id.y * P.w;
+    var acc = vec4<f32>(0.0);
+    for (var i = -r; i <= r; i++) {
+        acc += src[base + u32(box_edge(x + i, w))];
+    }
+    dst[o] = acc * inv;
+}
+
+// 2D-parallel vertical box filter of radius `j.x` (one invocation a pixel).
+@compute @workgroup_size(16, 16)
+fn box_v_2d(@builtin(global_invocation_id) id: vec3<u32>) {
+    let o = out_index(id);
+    if o < 0 {
+        return;
+    }
+    let h = i32(P.h);
+    let y = i32(id.y);
+    let r = i32(P.j.x);
+    let inv = pf(0u);
+    let x = id.x;
+    var acc = vec4<f32>(0.0);
+    for (var i = -r; i <= r; i++) {
+        acc += src[u32(box_edge(y + i, h)) * P.w + x];
+    }
+    dst[o] = acc * inv;
+}
+
 // Pixelate's first step: the average of each `i.x`-pixel block of the
 // image (`sw` × `sh`); `dst` holds one pixel a block.
 @compute @workgroup_size(16, 16)
