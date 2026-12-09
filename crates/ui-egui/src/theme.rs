@@ -115,47 +115,47 @@ const fn rgb(c: u32) -> Color32 {
     Color32::from_rgb((c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
 
-/// Neutral greys, as VEGAS's dark interface (its panels #282828, the bars
-/// between them #141414, the timeline #1E1E1E).
+/// Deep neutral charcoal greys matching VEGAS Pro 22's dark interface
+/// (panels #222222, deep wells #0E0E0E, timeline #181818, vibrant #1D8CF2 blue).
 const DARK: Palette = Palette {
     light: false,
-    banana: Color32::from_rgb(38, 152, 245),
-    banana_dim: Color32::from_rgb(24, 86, 148),
-    bg: rgb(0x1E1E1E),
-    panel: rgb(0x282828),
-    panel_dark: rgb(0x141414),
-    hover: rgb(0x3A3A3A),
-    separator: rgb(0x3C3C3C),
-    knob: rgb(0xBBBBBB),
-    track_video: rgb(0x292929),
-    track_audio: rgb(0x262927),
-    text: rgb(0xE6E6E6),
-    text_dim: rgb(0x9A9A9A),
-    text_disabled: rgb(0x5A5A5A),
+    banana: Color32::from_rgb(36, 150, 255),
+    banana_dim: Color32::from_rgb(20, 94, 168),
+    bg: rgb(0x181818),
+    panel: rgb(0x222222),
+    panel_dark: rgb(0x0E0E0E),
+    hover: rgb(0x323232),
+    separator: rgb(0x333333),
+    knob: rgb(0xC2C2C2),
+    track_video: rgb(0x1D1D1D),
+    track_audio: rgb(0x1B1E1C),
+    text: rgb(0xE8E8E8),
+    text_dim: rgb(0x9C9C9C),
+    text_disabled: rgb(0x585858),
     text_strong: rgb(0xFFFFFF),
     cursor: rgb(0xFFFFFF),
-    snap: rgb(0x5CC8FF),
-    loop_bar: rgb(0x6C8ED8),
-    loop_band: rgb(0x313131),
-    loop_band_hover: rgb(0x3B3B3B),
-    loop_strip: rgb(0x4B4B4B),
+    snap: rgb(0x4FC3FF),
+    loop_bar: rgb(0x5C8EE8),
+    loop_band: rgb(0x272727),
+    loop_band_hover: rgb(0x333333),
+    loop_strip: rgb(0x424242),
     loop_handle: rgb(0xF0C83C),
     loop_tint: Color32::from_rgba_premultiplied(20, 20, 20, 20),
-    loop_below: rgb(0x2B4D70),
+    loop_below: rgb(0x22466B),
     marker: rgb(0xF09A3E),
     region: rgb(0x5DC07A),
     error: rgb(0xFF7A6E),
-    header_selected: rgb(0x3E3E3E),
-    header_selected_focused: rgb(0x34465E),
-    tab_on: rgb(0x2C6E8F),
-    selection: rgb(0x3C8CDC),
-    check_border: rgb(0x8C8C8C),
-    faint_line: Color32::from_rgba_premultiplied(14, 14, 14, 14),
-    grid: rgb(0x505050),
-    widget: rgb(0x3C3C3C),
-    widget_hover: rgb(0x464646),
-    widget_open: rgb(0x2D2D2D),
-    widget_text: rgb(0xB4B4B4),
+    header_selected: rgb(0x333333),
+    header_selected_focused: rgb(0x264362),
+    tab_on: rgb(0x1B74CC),
+    selection: rgb(0x1D8CF2),
+    check_border: rgb(0x808080),
+    faint_line: Color32::from_rgba_premultiplied(12, 12, 12, 12),
+    grid: rgb(0x424242),
+    widget: rgb(0x2E2E2E),
+    widget_hover: rgb(0x3B3B3B),
+    widget_open: rgb(0x1C1C1C),
+    widget_text: rgb(0xD4D4D4),
 };
 
 const MEDIUM: Palette = Palette {
@@ -570,23 +570,29 @@ pub fn apply_kind(ctx: &egui::Context, kind: Interface) {
         w.noninteractive.weak_bg_fill = p.panel;
         w.inactive.weak_bg_fill = p.widget;
         w.inactive.bg_fill = p.widget;
+        w.inactive.bg_stroke = Stroke::new(1.0, p.separator);
         w.inactive.fg_stroke = Stroke::new(1.0, p.widget_text);
         w.hovered.weak_bg_fill = p.widget_hover;
         w.hovered.bg_fill = p.widget_hover;
-        w.hovered.bg_stroke = Stroke::new(1.0, p.banana_dim);
-        w.hovered.fg_stroke = Stroke::new(1.5, p.text_strong);
-        w.active.bg_fill = p.banana_dim;
-        w.active.weak_bg_fill = p.banana_dim;
-        w.active.fg_stroke = Stroke::new(2.0, p.text_strong);
+        w.hovered.bg_stroke = Stroke::new(1.0, p.selection);
+        w.hovered.fg_stroke = Stroke::new(1.2, p.text_strong);
+        w.active.bg_fill = p.selection;
+        w.active.weak_bg_fill = p.selection;
+        w.active.bg_stroke = Stroke::new(1.0, p.banana);
+        w.active.fg_stroke = Stroke::new(1.5, p.text_strong);
         w.open.weak_bg_fill = p.widget_open;
-        w.open.bg_fill = p.panel;
+        w.open.bg_fill = p.panel_dark;
+        w.open.bg_stroke = Stroke::new(1.0, p.selection);
         w.open.fg_stroke = Stroke::new(1.0, p.text);
         v.slider_trailing_fill = true;
-        let r = CornerRadius::same(3);
+        let r = CornerRadius::ZERO;
+        v.window_corner_radius = r;
+        v.menu_corner_radius = r;
         w.noninteractive.corner_radius = r;
         w.inactive.corner_radius = r;
         w.hovered.corner_radius = r;
         w.active.corner_radius = r;
+        w.open.corner_radius = r;
         style.visuals = v;
         style.spacing.item_spacing = egui::vec2(6.0, 4.0);
         style.spacing.slider_width = 140.0;

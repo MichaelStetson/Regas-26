@@ -25,7 +25,7 @@ use crate::colors::Channel;
 use crate::ofx::{Depth, Fx, Image, Props, for_rows, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.Pixelate";
+pub(crate) const ID: &CStr = c"org.regas.Pixelate";
 
 const HORIZONTAL: &CStr = c"horizontal";
 const VERTICAL: &CStr = c"vertical";

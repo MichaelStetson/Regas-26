@@ -28,7 +28,7 @@ use crate::accel::Values;
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.LutFilter";
+pub(crate) const ID: &CStr = c"org.regas.LutFilter";
 
 const NAME: &CStr = c"name";
 const FILE: &CStr = c"file";

@@ -268,7 +268,7 @@ fn mac_info_plist(bundle: &Path) {
     <key>CFBundleExecutable</key>
     <string>{name}</string>
     <key>CFBundleIdentifier</key>
-    <string>org.bananav.tests.vst3</string>
+    <string>org.regas.tests.vst3</string>
     <key>CFBundlePackageType</key>
     <string>BNDL</string>
 </dict>

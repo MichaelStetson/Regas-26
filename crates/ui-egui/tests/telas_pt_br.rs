@@ -123,7 +123,7 @@ fn banana_split_in_portuguese() {
         snap(&mut h, name);
     }
     assert!(h.state_mut().transition_plugin_for_review(
-        "org.bananav.bananasplit.TileFlip",
+        "org.regas.fx.TileFlip",
         None,
         true
     ));
@@ -877,7 +877,7 @@ fn mac_info_plist(bundle: &std::path::Path) {
     <key>CFBundleExecutable</key>
     <string>{name}</string>
     <key>CFBundleIdentifier</key>
-    <string>org.bananav.tests.vst3</string>
+    <string>org.regas.tests.vst3</string>
     <key>CFBundlePackageType</key>
     <string>BNDL</string>
 </dict>

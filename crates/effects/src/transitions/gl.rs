@@ -28,7 +28,7 @@ use crate::{Preset, PresetValue};
 mod presets;
 
 /// The plug-in's identifier.
-pub(crate) const ID: &CStr = c"org.bananav.GLTransition";
+pub(crate) const ID: &CStr = c"org.regas.GLTransition";
 
 /// Whether the code is a preset's (its number; 0: the user's own).
 const IS_PRESET: &CStr = c"IsPreset";

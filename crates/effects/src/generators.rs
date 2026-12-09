@@ -446,11 +446,11 @@ impl Kind {
 
     pub(crate) fn id(self) -> &'static CStr {
         match self {
-            Kind::Checkerboard => c"org.bananav.Checkerboard",
-            Kind::ColorGradient => c"org.bananav.ColorGradient",
-            Kind::NoiseTexture => c"org.bananav.NoiseTexture",
-            Kind::SolidColor => c"org.bananav.SolidColor",
-            Kind::TestPattern => c"org.bananav.TestPattern",
+            Kind::Checkerboard => c"org.regas.Checkerboard",
+            Kind::ColorGradient => c"org.regas.ColorGradient",
+            Kind::NoiseTexture => c"org.regas.NoiseTexture",
+            Kind::SolidColor => c"org.regas.SolidColor",
+            Kind::TestPattern => c"org.regas.TestPattern",
         }
     }
 
@@ -781,9 +781,9 @@ fn render(kind: Kind, fx: Fx, args: Props) -> OfxStatus {
     };
     let vals = Vals::of(kind.specs(), &|s| s.read(fx, time));
     let look = Look {
-        eight_bit: args.int(bv_ofx_sys::extensions::kBananaVImageEffectPropEightBit, 0) != 0,
+        eight_bit: args.int(bv_ofx_sys::extensions::kRegasImageEffectPropEightBit, 0) != 0,
         pixel_aspect: args.dbl_or(
-            bv_ofx_sys::extensions::kBananaVImageEffectPropMediaPixelAspect,
+            bv_ofx_sys::extensions::kRegasImageEffectPropMediaPixelAspect,
             1.0,
         ),
     };

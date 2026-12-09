@@ -84,7 +84,7 @@ fn captura_site() {
     // An event's effects window: Swirl after Vignette, its center's handle
     // on the preview.
     let mut app = demo();
-    assert!(app.plugin_effect_for_review("org.bananav.Swirl"));
+    assert!(app.plugin_effect_for_review("org.regas.Swirl"));
     let mut h = harness(app);
     h.state_mut().show_tab_named("Project Media");
     snap(&mut h, "efeito_janela");

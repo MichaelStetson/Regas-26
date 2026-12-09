@@ -9,7 +9,7 @@ use bv_ofx::{
     Animation, Binary, ClipSource, Context, Instance, Plugin, RenderRequest, Setup, Value,
 };
 
-const PIXELATE: &str = "org.bananav.Pixelate";
+const PIXELATE: &str = "org.regas.Pixelate";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

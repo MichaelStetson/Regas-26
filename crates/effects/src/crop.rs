@@ -29,7 +29,7 @@ use crate::accel::Values;
 use crate::ofx::{Draw, Fx, Props, for_rows, interact_props, is, redraw, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.Crop";
+pub(crate) const ID: &CStr = c"org.regas.Crop";
 
 const ANCHOR: &CStr = c"anchor";
 const X_CROP: &CStr = c"xCrop";

@@ -25,7 +25,7 @@
 
 use std::ffi::{CStr, c_char, c_int, c_void};
 
-use bv_ofx_sys::extensions::{kBananaVParamPropInteract, kBananaVParamPropInteractOpen};
+use bv_ofx_sys::extensions::{kRegasParamPropInteract, kRegasParamPropInteractOpen};
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
 
@@ -34,7 +34,7 @@ use crate::color_corrector::{self, WHEEL_SIZE, amount, exponent, gamma_curve, rg
 use crate::ofx::{Draw, Fx, Props, interact_props, is, redraw, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.ColorCorrectorSecondary";
+pub(crate) const ID: &CStr = c"org.regas.ColorCorrectorSecondary";
 
 const CHROMINANCE: &CStr = c"chrominance";
 const ROTATE: &CStr = c"rotateHue";
@@ -514,9 +514,9 @@ fn describe_in_context(fx: Fx) {
     );
     // Its wheel, the Color Corrector's, under its triangle at first, as
     // VEGAS's.
-    p.set_ptr(kBananaVParamPropInteract, chrominance_wheel as *mut c_void);
+    p.set_ptr(kRegasParamPropInteract, chrominance_wheel as *mut c_void);
     p.set_ints(kOfxParamPropInteractPreferedSize, &WHEEL_SIZE);
-    p.set_int(kBananaVParamPropInteractOpen, 0);
+    p.set_int(kRegasParamPropInteractOpen, 0);
     number(
         fx,
         ROTATE,

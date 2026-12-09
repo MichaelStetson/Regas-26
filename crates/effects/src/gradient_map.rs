@@ -23,7 +23,7 @@
 
 use std::ffi::{CStr, c_char, c_int, c_void};
 
-use bv_ofx_sys::extensions::kBananaVParamPropInteract;
+use bv_ofx_sys::extensions::kRegasParamPropInteract;
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
 
@@ -32,7 +32,7 @@ use crate::ofx::{Draw, Fx, Props, interact_props, is, redraw, suites};
 use crate::spline::{Piece, Point, Spline};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.GradientMap";
+pub(crate) const ID: &CStr = c"org.regas.GradientMap";
 
 const GRADIENT: &CStr = c"gradient";
 const STOPS: &CStr = c"stops";
@@ -335,7 +335,7 @@ fn describe_in_context(fx: Fx) {
     fx.define_clip(kOfxImageEffectSimpleSourceClipName, &comps);
     fx.define_clip(kOfxImageEffectOutputClipName, &comps);
     let g = fx.define_param(kOfxParamTypeGroup, GRADIENT, c"Gradient");
-    g.set_ptr(kBananaVParamPropInteract, editor as *mut c_void);
+    g.set_ptr(kRegasParamPropInteract, editor as *mut c_void);
     g.set_ints(kOfxParamPropInteractPreferedSize, &EDITOR_SIZE);
     g.set_str(
         kOfxParamPropHint,

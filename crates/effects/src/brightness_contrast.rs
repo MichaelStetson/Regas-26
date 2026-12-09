@@ -29,7 +29,7 @@
 //! Brightness are 15 ⁄ 255 and 235 ⁄ 255 (0.059 and 0.922 shown: the
 //! lines VEGAS drew start 15.0 levels up). Over the frame at the cursor
 //! (Current Frame), the whole event (Current Clip: the host measures it,
-//! BananaV's `kBananaVParamPropAnalysis` "Histogram") or each of its
+//! BananaV's `kRegasParamPropAnalysis` "Histogram") or each of its
 //! frames ("Histograms": Set for each Frame independently keys Brightness,
 //! Contrast and Contrast center at every frame, as VEGAS's).
 #![allow(unsafe_code)]
@@ -43,7 +43,7 @@ use crate::accel::Values;
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.BrightnessContrast";
+pub(crate) const ID: &CStr = c"org.regas.BrightnessContrast";
 
 /// The parameters.
 const BRIGHTNESS: &CStr = c"brightness";
@@ -85,7 +85,7 @@ impl Mode {
     }
 
     /// What Calculate asks the host to measure (BananaV's
-    /// `kBananaVParamPropAnalysis`): nothing for the frame at the cursor,
+    /// `kRegasParamPropAnalysis`): nothing for the frame at the cursor,
     /// which the plug-in measures itself.
     fn analysis(self) -> &'static CStr {
         match self {
@@ -404,7 +404,7 @@ fn render(fx: Fx, args: Props) -> OfxStatus {
 fn show(fx: Fx, time: f64) {
     let mode = Mode::of(fx.param(MODE).int_at(time));
     fx.param(CALCULATE).props().set_str(
-        bv_ofx_sys::extensions::kBananaVParamPropAnalysis,
+        bv_ofx_sys::extensions::kRegasParamPropAnalysis,
         mode.analysis(),
     );
 }
@@ -603,11 +603,11 @@ fn describe_in_context(fx: Fx) {
         c"Sets Brightness, Contrast and Contrast center so that the picture's range fills Minimum to Maximum Brightness.",
     );
     p.set_str(
-        bv_ofx_sys::extensions::kBananaVParamPropAnalysis,
+        bv_ofx_sys::extensions::kRegasParamPropAnalysis,
         Mode::Clip.analysis(),
     );
     p.set_str(
-        bv_ofx_sys::extensions::kBananaVParamPropAnalysisParam,
+        bv_ofx_sys::extensions::kRegasParamPropAnalysisParam,
         CLIP_LIGHT,
     );
     let p = fx.define_param(kOfxParamTypeString, CLIP_LIGHT, c"Clip Light");

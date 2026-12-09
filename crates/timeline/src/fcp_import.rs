@@ -42,7 +42,7 @@ pub(crate) fn track(kind: TrackKind, events: Vec<DocEvent>) -> DocTrack {
 }
 
 /// BananaV's Titles & Text plug-in (`bv_effects::TITLES_ID`).
-pub const TITLES_PLUGIN: &str = "org.bananav.TitlesText";
+pub const TITLES_PLUGIN: &str = "org.regas.TitlesText";
 
 /// A title saying `text`: BananaV's Titles & Text in 12 points (a
 /// twentieth of the frame's height and a bit), its other settings at

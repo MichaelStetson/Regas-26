@@ -132,7 +132,7 @@ impl PenAction {
 static REDRAW: AtomicBool = AtomicBool::new(false);
 
 /// The modifier keys held, as overlays hear them
-/// (`kBananaVInteractPropModifiers`).
+/// (`kRegasInteractPropModifiers`).
 static MODIFIERS: AtomicU32 = AtomicU32::new(0);
 
 /// Shift held, for [`set_modifiers`].
@@ -480,7 +480,7 @@ impl Interact {
         args.set_dbl(kOfxInteractPropPixelScale, &view.pixel_scale);
         args.set_dbl(kOfxInteractPropBackgroundColour, &view.background);
         args.set_int(
-            bv_ofx_sys::extensions::kBananaVInteractPropModifiers,
+            bv_ofx_sys::extensions::kRegasInteractPropModifiers,
             &[MODIFIERS.load(Ordering::Relaxed) as i32],
         );
         args

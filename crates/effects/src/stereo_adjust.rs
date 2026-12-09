@@ -35,7 +35,7 @@ use crate::accel::{Plan, Values};
 use crate::kit::Buf;
 use crate::ofx::{Fx, Props, is, suites};
 
-pub(crate) const ID: &CStr = c"org.bananav.Stereoscopic3DAdjust";
+pub(crate) const ID: &CStr = c"org.regas.Stereoscopic3DAdjust";
 
 const HORIZONTAL: &CStr = c"Horizontal";
 const CORRECTIONS: &CStr = c"AdjustmentsGroup";

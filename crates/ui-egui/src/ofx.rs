@@ -1229,7 +1229,7 @@ pub fn params(
 }
 
 /// What effect `after` — `before` with an analysis's result arrived in
-/// `names` (BananaV's `kBananaVParamPropAnalysisParam`) — sets in turn:
+/// `names` (BananaV's `kRegasParamPropAnalysisParam`) — sets in turn:
 /// its editor's instance (made for the moment when its window is closed)
 /// hears of the result as of the user's edit, and the values it changes
 /// come back, for the same edit.
@@ -1263,7 +1263,7 @@ pub(crate) fn response(
 }
 
 /// Motion a push button asked the host to analyze (BananaV's
-/// `kBananaVParamPropAnalysis`): the effect, the parameter the result goes
+/// `kRegasParamPropAnalysis`): the effect, the parameter the result goes
 /// to, and how hard to look.
 #[derive(Clone, Debug)]
 pub(crate) struct AnalysisAsk {
@@ -1278,7 +1278,7 @@ pub(crate) struct AnalysisAsk {
 }
 
 /// An event length a push button asked for (BananaV's
-/// `kBananaVParamPropEventLength`): the effect, and the rate its event's
+/// `kRegasParamPropEventLength`): the effect, and the rate its event's
 /// media is played at.
 #[derive(Clone, Debug)]
 pub(crate) struct LengthAsk {
@@ -1288,7 +1288,7 @@ pub(crate) struct LengthAsk {
 
 /// Settings a push button asked to give the other events of its event's
 /// track that the same plug-in makes (BananaV's
-/// `kBananaVParamPropTransfer`): whose settings they are, the settings,
+/// `kRegasParamPropTransfer`): whose settings they are, the settings,
 /// and the parameters each of the others keeps.
 #[derive(Clone, Debug)]
 pub(crate) struct TransferAsk {
@@ -1330,13 +1330,13 @@ const PAGE_H: f32 = 136.0;
 const SWITCH_IN: f32 = 32.0;
 
 /// A push button shown with its label (one with a picture sits among
-/// controls, BananaV's `kBananaVParamPropIcon`).
+/// controls, BananaV's `kRegasParamPropIcon`).
 fn is_button(info: &ParamInfo) -> bool {
     info.ty == ParamType::PushButton && info.icon.is_empty()
 }
 
 /// The picture a plug-in names for a button or an option (BananaV's
-/// `kBananaVParamPropIcon`, `kBananaVParamPropOptionIcons`).
+/// `kRegasParamPropIcon`, `kRegasParamPropOptionIcons`).
 fn icon_named(name: &str) -> Option<crate::icons::Icon> {
     use crate::icons::Icon;
     Some(match name {
@@ -1789,7 +1789,7 @@ impl<'a> Rows<'a> {
     }
 
     /// The rich text right after the line of controls `run`, drawn as a
-    /// page under it (BananaV's `kBananaVParamPropRichText`): its bar.
+    /// page under it (BananaV's `kRegasParamPropRichText`): its bar.
     fn page_after(&self, run: &[&ParamInfo]) -> Option<&'a ParamInfo> {
         let last = run.last()?;
         let siblings = self.shown(&last.parent);
@@ -3552,7 +3552,7 @@ fn paint_marks(painter: &egui::Painter, marks: &[Mark], to_screen: impl Fn([f64;
     }
 }
 
-/// [`params`]' rich text (BananaV's `kBananaVParamPropRichText`): a text
+/// [`params`]' rich text (BananaV's `kRegasParamPropRichText`): a text
 /// parameter's runs follow its text as it is typed, and a parameter a part
 /// may set, changed while part of the text is selected, sets that part (a
 /// run) instead of the whole.

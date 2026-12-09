@@ -26,7 +26,7 @@ use crate::accel::{Plan, Values};
 use crate::kit::Buf;
 use crate::ofx::{Draw, Fx, Props, interact_props, is, near_handle, redraw, suites};
 
-pub(crate) const ID: &CStr = c"org.bananav.SmartZoom";
+pub(crate) const ID: &CStr = c"org.regas.SmartZoom";
 
 const CUTOUT: &CStr = c"LocationAndZoom";
 const NOISE: &CStr = c"Noise";

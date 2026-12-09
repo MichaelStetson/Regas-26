@@ -24,7 +24,7 @@ fn plugin() -> &'static Arc<Plugin> {
             plugins
         })
         .iter()
-        .find(|p| p.info.identifier == "org.bananav.Levels")
+        .find(|p| p.info.identifier == "org.regas.Levels")
         .expect("Levels")
 }
 
@@ -113,7 +113,7 @@ fn levels_describes_itself_as_vegas_does() {
     );
     let gamma = &filter.params[5];
     assert_eq!((gamma.min[0], gamma.max[0]), (0.45, 5.0));
-    let names: Vec<&str> = bv_effects::presets("org.bananav.Levels")
+    let names: Vec<&str> = bv_effects::presets("org.regas.Levels")
         .into_iter()
         .map(|p| p.name)
         .collect();

@@ -26,7 +26,7 @@ fn curves_plugin() -> &'static Arc<Plugin> {
             plugins
         })
         .iter()
-        .find(|p| p.info.identifier == "org.bananav.ColorCurves")
+        .find(|p| p.info.identifier == "org.regas.ColorCurves")
         .expect("Color Curves")
 }
 
@@ -160,7 +160,7 @@ fn the_presets_bend_the_picture_as_vegass() {
     let inst = instance();
     let src = ramp(256);
     let preset = |name: &str| {
-        let p = bv_effects::presets("org.bananav.ColorCurves")
+        let p = bv_effects::presets("org.regas.ColorCurves")
             .into_iter()
             .find(|p| p.name == name)
             .expect(name);

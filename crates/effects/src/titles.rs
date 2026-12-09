@@ -6,7 +6,7 @@
 //! blurred); its letters spaced (tracking, after the font's own kerning,
 //! [`crate::kerning`]) and its lines too; parts of the text selected set
 //! in a font, size, bold or italic of their own (its [`Run`]s, which the
-//! host writes: BananaV's `kBananaVParamPropRichText`). On the
+//! host writes: BananaV's `kRegasParamPropRichText`). On the
 //! preview its box can be dragged to move it and its corners to scale it;
 //! the anchor shows as an empty square.
 //!
@@ -36,7 +36,7 @@ use crate::text::Coverage;
 use crate::title_animations::{self, Animation, draw, scene};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.TitlesText";
+pub(crate) const ID: &CStr = c"org.regas.TitlesText";
 const _: () = assert!(ID.to_bytes().len() == crate::TITLES_ID.len());
 
 const TEXT: &CStr = c"text";
@@ -1244,7 +1244,7 @@ fn describe_in_context(fx: Fx) {
         let p = fx.define_param(kOfxParamTypeRGBA, name, label);
         p.set_dbls(kOfxParamPropDefault, &v);
         p.set_str(kOfxParamPropHint, hint);
-        p.set_str(bv_ofx_sys::extensions::kBananaVParamPropColorModel, c"RGB");
+        p.set_str(bv_ofx_sys::extensions::kRegasParamPropColorModel, c"RGB");
         if let Some(parent) = parent {
             p.set_str(kOfxParamPropParent, parent);
         }
@@ -1298,7 +1298,7 @@ fn describe_in_context(fx: Fx) {
     p.set_dbl(kOfxParamPropIncrement, 1.0);
     p.set_int(kOfxParamPropAnimates, 0);
     p.set_dbls(
-        bv_ofx_sys::extensions::kBananaVParamPropSuggested,
+        bv_ofx_sys::extensions::kRegasParamPropSuggested,
         &[
             8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 36.0, 48.0,
             72.0,
@@ -1308,7 +1308,7 @@ fn describe_in_context(fx: Fx) {
     let p = toggle(BOLD, c"Bold", None, d.bold, c"The family's bold face.");
     p.set_str(kOfxPropShortLabel, c"B");
     p.set_str(
-        bv_ofx_sys::extensions::kBananaVParamPropButtonStyle,
+        bv_ofx_sys::extensions::kRegasParamPropButtonStyle,
         c"bold",
     );
     p.set_int(kOfxParamPropAnimates, 0);
@@ -1322,7 +1322,7 @@ fn describe_in_context(fx: Fx) {
     );
     p.set_str(kOfxPropShortLabel, c"I");
     p.set_str(
-        bv_ofx_sys::extensions::kBananaVParamPropButtonStyle,
+        bv_ofx_sys::extensions::kRegasParamPropButtonStyle,
         c"italic",
     );
     p.set_int(kOfxParamPropAnimates, 0);
@@ -1335,7 +1335,7 @@ fn describe_in_context(fx: Fx) {
         c"How the lines line up in the text's box.",
     );
     p.set_strs(
-        bv_ofx_sys::extensions::kBananaVParamPropOptionIcons,
+        bv_ofx_sys::extensions::kRegasParamPropOptionIcons,
         &[c"alignLeft", c"alignCenter", c"alignRight"],
     );
     on_one_line(p);
@@ -1348,9 +1348,9 @@ fn describe_in_context(fx: Fx) {
         kOfxParamPropHint,
         c"The other Titles & Text events of this track take this one's look (font, size, colors, place…), keeping their own text.",
     );
-    p.set_str(bv_ofx_sys::extensions::kBananaVParamPropIcon, c"transfer");
+    p.set_str(bv_ofx_sys::extensions::kRegasParamPropIcon, c"transfer");
     p.set_str(
-        bv_ofx_sys::extensions::kBananaVParamPropTransfer,
+        bv_ofx_sys::extensions::kRegasParamPropTransfer,
         c"text styles",
     );
     let p = fx.define_param(kOfxParamTypeString, TEXT, c"Text");
@@ -1362,7 +1362,7 @@ fn describe_in_context(fx: Fx) {
     p.set_int(kOfxParamPropAnimates, 1);
     // Part of it selected, the font, size, bold and italic set it alone.
     p.set_str(
-        bv_ofx_sys::extensions::kBananaVParamPropRichText,
+        bv_ofx_sys::extensions::kRegasParamPropRichText,
         c"styles font size bold italic",
     );
     let p = fx.define_param(kOfxParamTypeString, STYLES, c"Styles");

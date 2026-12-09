@@ -33,7 +33,7 @@ use crate::accel::Values;
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.WhiteBalance";
+pub(crate) const ID: &CStr = c"org.regas.WhiteBalance";
 
 const NEUTRAL: &CStr = c"neutral";
 const TEMPERATURE: &CStr = c"temperature";
@@ -470,7 +470,7 @@ fn describe_in_context(fx: Fx) {
     let p = fx.define_param(kOfxParamTypeRGB, NEUTRAL, c"Select neutral color");
     p.set_dbls(kOfxParamPropDefault, &gray);
     // VEGAS shows it in Lab.
-    p.set_str(bv_ofx_sys::extensions::kBananaVParamPropColorModel, c"Lab");
+    p.set_str(bv_ofx_sys::extensions::kRegasParamPropColorModel, c"Lab");
     p.set_str(
         kOfxParamPropHint,
         c"A color of the picture that should be gray: pick it with the eyedropper.",

@@ -20,7 +20,7 @@ use crate::accel::Values;
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.HslAdjust";
+pub(crate) const ID: &CStr = c"org.regas.HslAdjust";
 
 const HUE: &CStr = c"hue";
 const SATURATION: &CStr = c"saturation";

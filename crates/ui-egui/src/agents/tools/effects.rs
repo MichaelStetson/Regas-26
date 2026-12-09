@@ -1264,7 +1264,7 @@ pub(super) fn tools() -> Vec<Tool> {
             description: "Places media a generator makes (an id from list_available_effects with kind generator: titles and text, solid color, gradients, patterns, credits…) on a video track at `at` (the cursor if not given), with its parameters (`values`, as set_effect takes them; e.g. Titles & Text's \"text\").",
             properties: || {
                 json!({
-                    "generator": arg("string", "The generator's id (Titles & Text: org.bananav.TitlesText)."),
+                    "generator": arg("string", "The generator's id (Titles & Text: org.regas.TitlesText)."),
                     "values": arg("object", "{\"parameter name\": value}."),
                     "track": arg("integer", "The video track (index)."),
                     "at": arg("number", "Where it starts (seconds)."),

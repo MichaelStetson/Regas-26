@@ -11,31 +11,31 @@ use bv_engine::plugins::{PresetValue, own_presets, register_own};
 use bv_timeline::{PluginFx, PluginParam, PluginValue};
 
 const IDS: [&str; 25] = [
-    "org.bananav.LinearWipe",
-    "org.bananav.ClockWipe",
-    "org.bananav.Iris",
-    "org.bananav.BarnDoor",
-    "org.bananav.VenetianBlinds",
-    "org.bananav.StarWipe",
-    "org.bananav.Push",
-    "org.bananav.Slide",
-    "org.bananav.Squeeze",
-    "org.bananav.Split",
-    "org.bananav.Swap",
-    "org.bananav.Zoom",
-    "org.bananav.Spiral",
-    "org.bananav.Flash",
-    "org.bananav.Dissolve",
-    "org.bananav.CrossEffect",
-    "org.bananav.Portals",
-    "org.bananav.Blinds3D",
-    "org.bananav.Cascade3D",
-    "org.bananav.FlyInOut3D",
-    "org.bananav.Shuffle3D",
-    "org.bananav.PageLoop",
-    "org.bananav.PagePeel",
-    "org.bananav.PageRoll",
-    "org.bananav.GradientWipe",
+    "org.regas.LinearWipe",
+    "org.regas.ClockWipe",
+    "org.regas.Iris",
+    "org.regas.BarnDoor",
+    "org.regas.VenetianBlinds",
+    "org.regas.StarWipe",
+    "org.regas.Push",
+    "org.regas.Slide",
+    "org.regas.Squeeze",
+    "org.regas.Split",
+    "org.regas.Swap",
+    "org.regas.Zoom",
+    "org.regas.Spiral",
+    "org.regas.Flash",
+    "org.regas.Dissolve",
+    "org.regas.CrossEffect",
+    "org.regas.Portals",
+    "org.regas.Blinds3D",
+    "org.regas.Cascade3D",
+    "org.regas.FlyInOut3D",
+    "org.regas.Shuffle3D",
+    "org.regas.PageLoop",
+    "org.regas.PagePeel",
+    "org.regas.PageRoll",
+    "org.regas.GradientWipe",
 ];
 
 #[test]
@@ -48,7 +48,7 @@ fn transitions_contact_sheet() {
 #[test]
 #[ignore = "renders a contact sheet for visual review"]
 fn gl_transitions_contact_sheet() {
-    let rows = sheet(&["org.bananav.GLTransition"], "gl_transicoes_folha.ppm");
+    let rows = sheet(&["org.regas.GLTransition"], "gl_transicoes_folha.ppm");
     assert_eq!(rows, 66, "a preset for each GL transition, and Custom's");
 }
 

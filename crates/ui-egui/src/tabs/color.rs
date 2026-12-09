@@ -1,6 +1,6 @@
 //! Color Grading (View › Window › Color Grading, Alt+G): VEGAS's panel,
 //! editing the Color Grading effect (BananaV's own plug-in
-//! `org.bananav.ColorGrading`: the first in the chain, added by the first
+//! `org.regas.ColorGrading`: the first in the chain, added by the first
 //! change) at an FX level — the event picked, its track, its media or the
 //! video output —, laid out as VEGAS 23's screenshots show it. Its header
 //! names the level (a menu of them) and what it grades and holds Bypass
@@ -37,7 +37,7 @@ use bv_engine::ColorGradingPicker as Picker;
 use bv_engine::color_grading as cg;
 
 /// The Color Grading effect's identifier.
-pub(crate) const ID: &str = "org.bananav.ColorGrading";
+pub(crate) const ID: &str = "org.regas.ColorGrading";
 
 /// Where the panel grades.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -613,7 +613,7 @@ fn header(ui: &mut egui::Ui, app: &mut BananaApp, cx: Option<&Cx>) {
         if ui.button(tr("Bézier Mask")).clicked() {
             let mut chain = cx.chain.clone();
             chain.push(Effect::plugin(PluginFx {
-                id: "org.bananav.BezierMasking".into(),
+                id: "org.regas.BezierMasking".into(),
                 version: [1, 0],
                 name: "Bézier Masking".into(),
                 params: Default::default(),
@@ -625,7 +625,7 @@ fn header(ui: &mut egui::Ui, app: &mut BananaApp, cx: Option<&Cx>) {
         if ui.button(tr("Broadcast Colors")).clicked() {
             let mut chain = cx.chain.clone();
             chain.push(Effect::plugin(PluginFx {
-                id: "org.bananav.BroadcastColors".into(),
+                id: "org.regas.BroadcastColors".into(),
                 version: [1, 0],
                 name: "Broadcast Colors".into(),
                 params: Default::default(),
@@ -1361,7 +1361,7 @@ fn lut_entries(camera: bool) -> Vec<(String, String, bool)> {
         entries.push((tr("Samsung Log to Linear").into(), String::new(), false));
         entries.push((tr("Samsung Log to REC.709").into(), String::new(), false));
     } else {
-        for (name, values) in crate::presets::builtin_plugin("org.bananav.LutFilter") {
+        for (name, values) in crate::presets::builtin_plugin("org.regas.LutFilter") {
             if let Some(bv_timeline::PluginParam {
                 value: bv_timeline::PluginValue::Text(f),
                 ..

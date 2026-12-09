@@ -1,5 +1,5 @@
 //! The analyses an effect's button asks for (BananaV's
-//! `kBananaVParamPropAnalysis`, `ofx::AnalysisAsk`: Video Stabilization's
+//! `kRegasParamPropAnalysis`, `ofx::AnalysisAsk`: Video Stabilization's
 //! Analyze Motion, Brightness and Contrast's Current Clip…) on the
 //! interface's side: started in the engine on the effect's event or media,
 //! their progress in the status bar with Cancel, and what was found kept
@@ -156,7 +156,7 @@ impl BananaApp {
         let Some(info) = bv_ofx::registry()
             .known()
             .into_iter()
-            .find(|i| i.identifier == "org.bananav.DualFishEyeStitching")
+            .find(|i| i.identifier == "org.regas.DualFishEyeStitching")
         else {
             return false;
         };
@@ -189,7 +189,7 @@ impl BananaApp {
         let Some(info) = bv_ofx::registry()
             .known()
             .into_iter()
-            .find(|i| i.identifier == "org.bananav.VideoStabilization")
+            .find(|i| i.identifier == "org.regas.VideoStabilization")
         else {
             return false;
         };
@@ -229,7 +229,7 @@ impl BananaApp {
         let Some(info) = bv_ofx::registry()
             .known()
             .into_iter()
-            .find(|i| i.identifier == "org.bananav.VideoStabilization")
+            .find(|i| i.identifier == "org.regas.VideoStabilization")
         else {
             return false;
         };
@@ -286,7 +286,7 @@ impl BananaApp {
                 .position(|e| {
                     e.plugin
                         .as_deref()
-                        .is_some_and(|f| f.id == "org.bananav.VideoStabilization")
+                        .is_some_and(|f| f.id == "org.regas.VideoStabilization")
                 })
                 .map(|i| (c.id, i))
         }) else {
@@ -330,7 +330,7 @@ impl BananaApp {
         let key = bv_engine::plugins::EffectKey {
             owner: FxOwner::Event(id),
             index,
-            id: "org.bananav.VideoStabilization".into(),
+            id: "org.regas.VideoStabilization".into(),
         };
         // The cursor three frames into the event.
         if let Some(start) = self.project().clip(id).map(|c| c.start) {

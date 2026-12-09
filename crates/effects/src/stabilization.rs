@@ -1,10 +1,10 @@
 //! Video Stabilization, as VEGAS's: its panel — User View's Basic,
 //! Professional and Expert controls, which groups show and which grey out
 //! before and after an analysis, as VEGAS's rules say —, its analysis
-//! through the host (BananaV's `kBananaVParamPropAnalysis` "Motion": each
+//! through the host (BananaV's `kRegasParamPropAnalysis` "Motion": each
 //! frame's move to the next, kept as text in the hidden Motion Data, the
 //! analysis's area, grid, tracker and resolution the Expert view's, named
-//! by `kBananaVParamPropAnalysisRegion`, `…Grid`, `…Follow` and
+//! by `kRegasParamPropAnalysisRegion`, `…Grid`, `…Follow` and
 //! `…Reduction`), and its math: each move's six numbers (shift, angle,
 //! scales, shear — as many as Motion Compensation keeps) smoothed by a
 //! Blackman window Smoothing seconds long, its ends mirrored, or held at
@@ -36,7 +36,7 @@ use crate::accel::{Plan, Values};
 use crate::kit::Buf;
 use crate::ofx::{Clicks, Draw, Fx, Props, interact_props, is, redraw, suites};
 
-pub(crate) const ID: &CStr = c"org.bananav.VideoStabilization";
+pub(crate) const ID: &CStr = c"org.regas.VideoStabilization";
 
 const HAS_MOTION: &CStr = c"hasMotionData";
 pub(crate) const VIEWS: &CStr = c"views";
@@ -1492,19 +1492,19 @@ impl Def<'_> {
 /// An analyzing button: what the host analyzes and how.
 fn analyzing(p: Props) {
     use bv_ofx_sys::extensions as x;
-    p.set_str(x::kBananaVParamPropAnalysis, c"Motion");
-    p.set_str(x::kBananaVParamPropAnalysisParam, MOTION);
-    p.set_str(x::kBananaVParamPropAnalysisMethod, PRESETS);
+    p.set_str(x::kRegasParamPropAnalysis, c"Motion");
+    p.set_str(x::kRegasParamPropAnalysisParam, MOTION);
+    p.set_str(x::kRegasParamPropAnalysisMethod, PRESETS);
     p.set_str(
-        x::kBananaVParamPropAnalysisRegion,
+        x::kRegasParamPropAnalysisRegion,
         c"location xScale yScale",
     );
     p.set_str(
-        x::kBananaVParamPropAnalysisGrid,
+        x::kRegasParamPropAnalysisGrid,
         c"numGridsX numGridsY pointsPerGridCell",
     );
-    p.set_str(x::kBananaVParamPropAnalysisFollow, TRACKER_TYPE);
-    p.set_str(x::kBananaVParamPropAnalysisReduction, RESOLUTION);
+    p.set_str(x::kRegasParamPropAnalysisFollow, TRACKER_TYPE);
+    p.set_str(x::kRegasParamPropAnalysisReduction, RESOLUTION);
 }
 
 fn describe_in_context(fx: Fx) {

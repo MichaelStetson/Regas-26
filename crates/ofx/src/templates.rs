@@ -4,8 +4,8 @@
 use std::ffi::CStr;
 
 use bv_ofx_sys::extensions::{
-    kBananaVParamPropColorModel, kBananaVParamPropInteract, kBananaVParamPropInteractOpen,
-    kBananaVParamPropLogarithmic,
+    kRegasParamPropColorModel, kRegasParamPropInteract, kRegasParamPropInteractOpen,
+    kRegasParamPropLogarithmic,
 };
 use bv_ofx_sys::names::*;
 
@@ -25,7 +25,7 @@ pub fn host() -> PropSet {
     let s = PropSet::new(SetKind::Host);
     s.define_int(kOfxPropAPIVersion, None, &[1, 4]);
     s.define_str(kOfxPropType, Some(1), &[kOfxTypeImageEffectHost]);
-    s.define_str(kOfxPropName, Some(1), &[c"org.bananav.BananaV"]);
+    s.define_str(kOfxPropName, Some(1), &[c"org.regas.BananaV"]);
     s.define_str(kOfxPropLabel, Some(1), &[c"Regas"]);
     s.define_int(kOfxPropVersion, None, &[0, 1, 0]);
     s.define_str(kOfxPropVersionLabel, Some(1), &[c"0.1.0"]);
@@ -287,12 +287,12 @@ pub fn param_descriptor(ty: ParamType, name: &CStr) -> PropSet {
         s.define_int(kOfxParamPropHasHostOverlayHandle, Some(1), &[0]);
         s.define_ptr(kOfxParamPropInteractV1, Some(1));
         // Its own interface drawn with the draw suite (BananaV's extension).
-        s.define_ptr(kBananaVParamPropInteract, Some(1));
-        s.define_int(kBananaVParamPropInteractOpen, Some(1), &[1]);
+        s.define_ptr(kRegasParamPropInteract, Some(1));
+        s.define_int(kRegasParamPropInteractOpen, Some(1), &[1]);
         // The model its color picker shows at first (BananaV's extension).
-        s.define_str(kBananaVParamPropColorModel, Some(1), &[c""]);
+        s.define_str(kRegasParamPropColorModel, Some(1), &[c""]);
         // Its slider logarithmic (BananaV's extension).
-        s.define_int(kBananaVParamPropLogarithmic, Some(1), &[0]);
+        s.define_int(kRegasParamPropLogarithmic, Some(1), &[0]);
         s.define_dbl(kOfxParamPropInteractSize, Some(2), &[0.0, 0.0]);
         s.define_dbl(kOfxParamPropInteractSizeAspect, Some(1), &[1.0]);
         s.define_int(kOfxParamPropInteractMinimumSize, Some(2), &[10, 10]);

@@ -27,7 +27,7 @@ fn plugin() -> &'static Arc<Plugin> {
             plugins
         })
         .iter()
-        .find(|p| p.info.identifier == "org.bananav.bananasplit.Lightning")
+        .find(|p| p.info.identifier == "org.regas.fx.Lightning")
         .expect("Lightning")
 }
 

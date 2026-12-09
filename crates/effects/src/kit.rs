@@ -166,7 +166,7 @@ pub(crate) fn define_generator(fx: Fx, specs: &[Spec]) {
                 match spec {
                     Spec::Choice(..) | Spec::Toggle(..) => p.set_int(kOfxParamPropAnimates, 1),
                     Spec::Color(..) | Spec::Rgb(..) => {
-                        p.set_str(bv_ofx_sys::extensions::kBananaVParamPropColorModel, c"RGB")
+                        p.set_str(bv_ofx_sys::extensions::kRegasParamPropColorModel, c"RGB")
                     }
                     _ => {}
                 }
@@ -277,14 +277,14 @@ pub(crate) fn define(fx: Fx, spec: Spec) -> Option<Props> {
             let p = fx.define_param(kOfxParamTypeRGB, name, label);
             p.set_dbls(kOfxParamPropDefault, &default);
             p.set_str(kOfxParamPropHint, hint);
-            p.set_str(bv_ofx_sys::extensions::kBananaVParamPropColorModel, c"RGB");
+            p.set_str(bv_ofx_sys::extensions::kRegasParamPropColorModel, c"RGB");
             p
         }
         Spec::Color(name, label, default, hint) => {
             let p = fx.define_param(kOfxParamTypeRGBA, name, label);
             p.set_dbls(kOfxParamPropDefault, &default);
             p.set_str(kOfxParamPropHint, hint);
-            p.set_str(bv_ofx_sys::extensions::kBananaVParamPropColorModel, c"RGB");
+            p.set_str(bv_ofx_sys::extensions::kRegasParamPropColorModel, c"RGB");
             p
         }
     };

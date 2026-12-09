@@ -1,7 +1,7 @@
 //! Stabilize, as VEGAS's older stabilizer (its media effect): its panel —
 //! Pan smoothing, Stabilization amount, Rolling shutter correction and
 //! Apply —, its three presets and its rules: Apply asks the host for the
-//! picture's motion (BananaV's `kBananaVParamPropAnalysis` "Motion", kept
+//! picture's motion (BananaV's `kRegasParamPropAnalysis` "Motion", kept
 //! in the hidden M20 data) and the values it was applied with are kept
 //! apart, so changing a setting greys nothing out but turns Apply on with
 //! VEGAS's message until it is applied again. The math is BananaV's own:
@@ -32,7 +32,7 @@ use crate::stabilization::{
 };
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.Stabilize";
+pub(crate) const ID: &CStr = c"org.regas.Stabilize";
 
 const HAS_M10: &CStr = c"hasM10StabData";
 const M10: &CStr = c"m10StabData";
@@ -413,8 +413,8 @@ fn describe_in_context(fx: Fx) {
     p.set_int(kOfxParamPropAnimates, 0);
     let p = fx.define_param(kOfxParamTypePushButton, APPLY, c"Apply");
     use bv_ofx_sys::extensions as x;
-    p.set_str(x::kBananaVParamPropAnalysis, c"Motion");
-    p.set_str(x::kBananaVParamPropAnalysisParam, M20);
+    p.set_str(x::kRegasParamPropAnalysis, c"Motion");
+    p.set_str(x::kRegasParamPropAnalysisParam, M20);
     let p = fx.define_param(kOfxParamTypePage, CONTROLS, c"");
     p.set_strs(kOfxParamPropPageChild, &[PAN, AMOUNT, SHUTTER, APPLY]);
 }

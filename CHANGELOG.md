@@ -55,6 +55,10 @@ downloads, and each release's notes say how to install it.
   semi-planar straight into the GPU `yuv_to_linear` shader (eliminating CPU
   byte-by-byte Cb/Cr deinterleaving and cutting decode copies for both preview
   and 4K60 renders).
+- **Sharper Dark Pro NLE UI & Welcome Screen**: deeper neutral charcoal panels,
+  jet-black wells, vibrant electric-blue accents, crisp squared controls (`0px`
+  corners across windows, buttons, menus, and dropdowns), and a redesigned
+  single-header cobalt-blue Welcome screen.
 
 ## 0.4.0 — 2026-11-26
 

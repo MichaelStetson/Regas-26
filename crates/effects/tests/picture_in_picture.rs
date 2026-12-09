@@ -11,7 +11,7 @@ use bv_ofx::{
     RenderRequest, Setup, Value, View,
 };
 
-const PIP: &str = "org.bananav.PictureInPicture";
+const PIP: &str = "org.regas.PictureInPicture";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

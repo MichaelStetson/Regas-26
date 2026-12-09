@@ -15,7 +15,7 @@ fn id(fx: &bv_banana::fx::Fx) -> String {
 
 /// Moving clouds.
 fn clouds(p: &mut Project, preset: Option<&str>) -> bv_timeline::MediaId {
-    let fx = own_fx("org.bananav.bananasplit.Clouds", preset, &[])
+    let fx = own_fx("org.regas.fx.Clouds", preset, &[])
         .plugin
         .expect("a plug-in");
     let media = MediaInfo::generated(Generator::Plugin(fx), &p.settings.clone());

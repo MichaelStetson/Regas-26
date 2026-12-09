@@ -12,7 +12,7 @@ use bv_ofx::{
     RenderRequest, Setup, Value, View,
 };
 
-const SECONDARY: &str = "org.bananav.ColorCorrectorSecondary";
+const SECONDARY: &str = "org.regas.ColorCorrectorSecondary";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

@@ -22,7 +22,7 @@ use crate::accel::Values;
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.ColorCurves";
+pub(crate) const ID: &CStr = c"org.regas.ColorCurves";
 
 /// The parameters.
 pub(crate) const CURVES: &CStr = c"curves";

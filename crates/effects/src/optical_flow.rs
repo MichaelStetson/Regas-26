@@ -2,7 +2,7 @@
 //! Motion (the frames between the media's made along the optical flow,
 //! Playback Rate animatable, Blend or Nearest Frame, Show Optical Flow
 //! Field, and Adjust Event Length, which asks the host through BananaV's
-//! `kBananaVParamPropEventLength`), Motion Blur (VEGAS's panel and math,
+//! `kRegasParamPropEventLength`), Motion Blur (VEGAS's panel and math,
 //! `motion_blur.rs`: the moving areas within Motion Threshold's range
 //! blurred along the frame's mean motion, with its visualizations) and
 //! the Warp Flow transition (the
@@ -21,9 +21,9 @@ use bv_track::flow::{Flow, FlowQuality, dense_flow};
 use crate::kit::Buf;
 use crate::ofx::{Fx, Props, is, suites};
 
-pub(crate) const SLOW_ID: &CStr = c"org.bananav.SlowMotion";
-pub(crate) const BLUR_ID: &CStr = c"org.bananav.MotionBlur";
-pub(crate) const WARP_ID: &CStr = c"org.bananav.WarpFlow";
+pub(crate) const SLOW_ID: &CStr = c"org.regas.SlowMotion";
+pub(crate) const BLUR_ID: &CStr = c"org.regas.MotionBlur";
+pub(crate) const WARP_ID: &CStr = c"org.regas.WarpFlow";
 const _: () = assert!(WARP_ID.to_bytes().len() == crate::WARP_FLOW_ID.len());
 
 const QUALITY: &CStr = c"quality";
@@ -402,7 +402,7 @@ fn slow_params(fx: Fx) {
         kOfxParamPropHint,
         c"Changes the event's length to make up for the Playback Rate's change.",
     );
-    p.set_str(bv_ofx_sys::extensions::kBananaVParamPropEventLength, RATE);
+    p.set_str(bv_ofx_sys::extensions::kRegasParamPropEventLength, RATE);
 }
 
 fn slow_render(fx: Fx, args: Props) -> OfxStatus {

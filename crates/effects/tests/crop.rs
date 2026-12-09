@@ -25,7 +25,7 @@ fn crop() -> &'static Arc<Plugin> {
             plugins
         })
         .iter()
-        .find(|p| p.info.identifier == "org.bananav.Crop")
+        .find(|p| p.info.identifier == "org.regas.Crop")
         .expect("Crop")
 }
 
@@ -138,7 +138,7 @@ fn crop_describes_itself_as_vegas_does() {
     let inst = instance(640, 360);
     assert_eq!(value(&inst, "location"), [0.5, 0.5]);
     // VEGAS's four presets.
-    let names: Vec<_> = bv_effects::presets("org.bananav.Crop")
+    let names: Vec<_> = bv_effects::presets("org.regas.Crop")
         .iter()
         .map(|p| p.name)
         .collect();
@@ -206,7 +206,7 @@ fn vegass_presets_keep_its_halves() {
         ([32, 30], [32, 5]),
         ([32, 5], [32, 30]),
     ];
-    for (p, (kept, gone)) in bv_effects::presets("org.bananav.Crop").iter().zip(pixels) {
+    for (p, (kept, gone)) in bv_effects::presets("org.regas.Crop").iter().zip(pixels) {
         for (name, v) in &p.values {
             let bv_effects::PresetValue::Num(v) = v else {
                 panic!("{v:?}")

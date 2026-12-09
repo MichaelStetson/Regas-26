@@ -8,7 +8,7 @@
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 
-use bv_ofx_sys::extensions::kBananaVParamPropInteract;
+use bv_ofx_sys::extensions::kRegasParamPropInteract;
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
 
@@ -125,7 +125,7 @@ pub(crate) fn destroyed(fx: Fx) {
 pub(crate) fn define_page(fx: Fx, rest: &[Spec]) {
     let g = fx.define_param(kOfxParamTypeGroup, GROUP, c"Control Points");
     g.set_int(kOfxParamPropGroupOpen, 1);
-    g.set_ptr(kBananaVParamPropInteract, points_box as *mut c_void);
+    g.set_ptr(kRegasParamPropInteract, points_box as *mut c_void);
     g.set_ints(kOfxParamPropInteractPreferedSize, &BOX);
     for (i, (name, label, hint)) in BAR.iter().enumerate() {
         let b = fx.define_param(kOfxParamTypePushButton, name, label);

@@ -86,13 +86,13 @@ fn the_test_plugins_describe_themselves() {
     assert_eq!(
         ids,
         [
-            "org.bananav.test.Invert",
-            "org.bananav.test.Gradient",
-            "org.bananav.test.Wipe",
-            "org.bananav.test.Echo"
+            "org.regas.test.Invert",
+            "org.regas.test.Gradient",
+            "org.regas.test.Wipe",
+            "org.regas.test.Echo"
         ]
     );
-    let invert = &plugin("org.bananav.test.Invert").info;
+    let invert = &plugin("org.regas.test.Invert").info;
     assert_eq!(invert.label, "Invert (test)");
     assert_eq!(invert.grouping, "BananaV Tests");
     assert_eq!(invert.version, [1, 2]);
@@ -130,14 +130,14 @@ fn the_test_plugins_describe_themselves() {
         p("curve").default,
         Value::Curves(vec![bv_core::curve::IDENTITY.to_vec()])
     );
-    let wipe = &plugin("org.bananav.test.Wipe").info;
+    let wipe = &plugin("org.regas.test.Wipe").info;
     assert_eq!(wipe.contexts, [Context::Transition]);
 }
 
 #[test]
 fn an_instance_inverts_its_source_over_time() {
     let inst = Instance::new(
-        plugin("org.bananav.test.Invert"),
+        plugin("org.regas.test.Invert"),
         Context::Filter,
         &setup(8.0, 4.0),
     )
@@ -182,7 +182,7 @@ fn an_instance_inverts_its_source_over_time() {
 #[test]
 fn changes_go_both_ways() {
     let inst = Instance::new(
-        plugin("org.bananav.test.Invert"),
+        plugin("org.regas.test.Invert"),
         Context::Filter,
         &setup(4.0, 4.0),
     )
@@ -216,7 +216,7 @@ fn changes_go_both_ways() {
 #[test]
 fn nothing_to_do_is_an_identity_and_almost_nothing_a_message() {
     let inst = Instance::new(
-        plugin("org.bananav.test.Invert"),
+        plugin("org.regas.test.Invert"),
         Context::Filter,
         &setup(2.0, 2.0),
     )
@@ -242,7 +242,7 @@ fn nothing_to_do_is_an_identity_and_almost_nothing_a_message() {
 #[test]
 fn channels_tint_and_alpha() {
     let inst = Instance::new(
-        plugin("org.bananav.test.Invert"),
+        plugin("org.regas.test.Invert"),
         Context::General,
         &setup(1.0, 1.0),
     )
@@ -270,7 +270,7 @@ fn channels_tint_and_alpha() {
 #[test]
 fn a_generator_in_bytes() {
     let inst = Instance::new(
-        plugin("org.bananav.test.Gradient"),
+        plugin("org.regas.test.Gradient"),
         Context::Generator,
         &setup(4.0, 8.0),
     )
@@ -286,7 +286,7 @@ fn a_generator_in_bytes() {
 #[test]
 fn a_transition_wipes() {
     let inst = Instance::new(
-        plugin("org.bananav.test.Wipe"),
+        plugin("org.regas.test.Wipe"),
         Context::Transition,
         &setup(8.0, 2.0),
     )
@@ -305,7 +305,7 @@ fn a_transition_wipes() {
 #[test]
 fn an_overlay_draws_its_cross_and_the_pen_moves_the_center() {
     let inst = Instance::new(
-        plugin("org.bananav.test.Invert"),
+        plugin("org.regas.test.Invert"),
         Context::Filter,
         &setup(200.0, 100.0),
     )
@@ -363,7 +363,7 @@ fn an_overlay_draws_its_cross_and_the_pen_moves_the_center() {
 
 #[test]
 fn a_plugin_made_in_the_next_context_when_one_fails() {
-    let echo = plugin("org.bananav.test.Echo");
+    let echo = plugin("org.regas.test.Echo");
     assert_eq!(echo.info.contexts, [Context::Filter, Context::General]);
     assert!(Instance::new(echo, Context::Filter, &setup(4.0, 4.0)).is_err());
     let inst =
@@ -376,7 +376,7 @@ fn a_plugin_made_in_the_next_context_when_one_fails() {
 #[test]
 fn a_plugin_without_its_source_fails_without_crashing() {
     let inst = Instance::new(
-        plugin("org.bananav.test.Invert"),
+        plugin("org.regas.test.Invert"),
         Context::Filter,
         &setup(2.0, 2.0),
     )
@@ -404,7 +404,7 @@ impl ClipSource for Broken {
 #[test]
 fn a_source_that_fails_as_its_picture_is_fetched_fails_the_render_only() {
     let inst = Instance::new(
-        plugin("org.bananav.test.Invert"),
+        plugin("org.regas.test.Invert"),
         Context::Filter,
         &setup(2.0, 2.0),
     )
@@ -527,7 +527,7 @@ fn a_plug_in_is_tried_in_a_process_of_its_own() {
     let out = dir.join("pictures");
     std::fs::create_dir_all(&out).unwrap();
     let trial = scanner(&[]).try_plugin(&binary, 0, &out);
-    assert_eq!(trial.identifier, "org.bananav.test.Invert");
+    assert_eq!(trial.identifier, "org.regas.test.Invert");
     assert!(trial.passed(), "{:?}", trial.steps);
     let steps: Vec<_> = trial.steps.iter().map(|s| s.what.as_str()).collect();
     assert_eq!(
@@ -681,7 +681,7 @@ fn plug_ins_rendering_with_cuda_get_their_pictures_on_the_card() {
     };
     let invert = plugins
         .iter()
-        .find(|p| p.info.identifier == "org.bananav.test.CudaInvert")
+        .find(|p| p.info.identifier == "org.regas.test.CudaInvert")
         .expect("CudaInvert");
     let inst = Instance::new(invert, Context::Filter, &setup(w as f64, h as f64)).expect("made");
     assert!(inst.renders_with_cuda());
@@ -742,7 +742,7 @@ fn plug_ins_rendering_with_cuda_get_their_pictures_on_the_card() {
     // One that only renders with CUDA goes through the card.
     let only = plugins
         .iter()
-        .find(|p| p.info.identifier == "org.bananav.test.CudaOnlyInvert")
+        .find(|p| p.info.identifier == "org.regas.test.CudaOnlyInvert")
         .expect("CudaOnlyInvert");
     let inst = Instance::new(only, Context::Filter, &setup(w as f64, h as f64)).expect("made");
     let drawn = inst
@@ -771,7 +771,7 @@ fn a_plug_in_loads_alone_and_hears_it_is_done_with_once() {
         None,
     );
     let echo = bin.plugin(3).expect("Echo loads alone");
-    assert_eq!(echo.info.identifier, "org.bananav.test.Echo");
+    assert_eq!(echo.info.identifier, "org.regas.test.Echo");
     assert!(bin.plugin(4).is_err(), "there are four");
     let before = bv_ofx_testplug::ECHO_UNLOADS.load(Ordering::Relaxed);
     echo.unload();

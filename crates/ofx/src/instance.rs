@@ -57,7 +57,7 @@ pub struct RenderRequest {
     /// Frames come in order (rendering a file).
     pub sequential: bool,
     /// The frame's place on the timeline, as its ruler shows it (seconds),
-    /// for plug-ins that show it (`kBananaVImageEffectPropTimelineTime`).
+    /// for plug-ins that show it (`kRegasImageEffectPropTimelineTime`).
     pub timeline: Option<f64>,
 }
 
@@ -109,10 +109,10 @@ pub struct Instance {
     param_interacts: Mutex<HashMap<String, Option<Interact>>>,
     created: bool,
     /// Its renders are for a project of 8-bit pictures
-    /// (`kBananaVImageEffectPropEightBit`).
+    /// (`kRegasImageEffectPropEightBit`).
     eight_bit: std::sync::atomic::AtomicBool,
     /// The shape of its generated media's pixels, as an `f64`'s bits
-    /// (`kBananaVImageEffectPropMediaPixelAspect`).
+    /// (`kRegasImageEffectPropMediaPixelAspect`).
     media_pixel_aspect: std::sync::atomic::AtomicU64,
 }
 
@@ -292,14 +292,14 @@ impl Instance {
     }
 
     /// Tells the instance whether its renders are for a project of 8-bit
-    /// pictures (`kBananaVImageEffectPropEightBit`).
+    /// pictures (`kRegasImageEffectPropEightBit`).
     pub fn set_eight_bit(&self, on: bool) {
         self.eight_bit
             .store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// Tells a generator's instance its media's pixels' shape, width over
-    /// height (`kBananaVImageEffectPropMediaPixelAspect`).
+    /// height (`kRegasImageEffectPropMediaPixelAspect`).
     pub fn set_media_pixel_aspect(&self, aspect: f64) {
         let aspect = if aspect.is_finite() && aspect > 0.0 {
             aspect
@@ -522,18 +522,18 @@ impl Instance {
         args.set_int(kOfxImageEffectPropRenderQualityDraft, &[req.draft as i32]);
         if let Some(t) = req.timeline {
             args.set_dbl(
-                bv_ofx_sys::extensions::kBananaVImageEffectPropTimelineTime,
+                bv_ofx_sys::extensions::kRegasImageEffectPropTimelineTime,
                 &[t],
             );
         }
         args.set_int(
-            bv_ofx_sys::extensions::kBananaVImageEffectPropEightBit,
+            bv_ofx_sys::extensions::kRegasImageEffectPropEightBit,
             &[i32::from(
                 self.eight_bit.load(std::sync::atomic::Ordering::Relaxed),
             )],
         );
         args.set_dbl(
-            bv_ofx_sys::extensions::kBananaVImageEffectPropMediaPixelAspect,
+            bv_ofx_sys::extensions::kRegasImageEffectPropMediaPixelAspect,
             &[f64::from_bits(
                 self.media_pixel_aspect
                     .load(std::sync::atomic::Ordering::Relaxed),
@@ -933,7 +933,7 @@ impl Instance {
             .params
             .get(name)?
             .props
-            .ptr(bv_ofx_sys::extensions::kBananaVParamPropInteract, 0)
+            .ptr(bv_ofx_sys::extensions::kRegasParamPropInteract, 0)
             .filter(|p| !p.is_null())?;
         // SAFETY: the plug-in gave it as its interface's entry point.
         Some(unsafe { std::mem::transmute::<*mut c_void, bv_ofx_sys::OfxPluginEntryPoint>(p) })

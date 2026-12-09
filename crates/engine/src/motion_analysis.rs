@@ -1,5 +1,5 @@
 //! Video Stabilization's Analyze Motion (BananaV's
-//! `kBananaVParamPropAnalysis` "Motion"): the picture an event's or a
+//! `kRegasParamPropAnalysis` "Motion"): the picture an event's or a
 //! media's effects get — the event alone, framed by its Pan/Crop, or the
 //! media alone, without effects — drawn frame after frame in the
 //! background, and its motion from each frame to the next found by
@@ -23,7 +23,7 @@ use bv_timeline::{Project, TrackKind};
 use crate::accel::Painter;
 use crate::plugins::Purpose;
 
-/// What an analysis looks for (BananaV's `kBananaVParamPropAnalysis`).
+/// What an analysis looks for (BananaV's `kRegasParamPropAnalysis`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AnalysisKind {
     /// The picture's shift, turn and scale from each frame to the next.

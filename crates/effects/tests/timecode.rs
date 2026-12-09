@@ -9,7 +9,7 @@ use bv_ofx::{
     Animation, Binary, ClipSource, Context, Instance, Plugin, RenderRequest, Setup, Value,
 };
 
-const TIMECODE: &str = "org.bananav.Timecode";
+const TIMECODE: &str = "org.regas.Timecode";
 const NTSC: f64 = 30000.0 / 1001.0;
 
 fn plugin() -> &'static Arc<Plugin> {

@@ -374,7 +374,7 @@ fn is_time_invariant_generator(fx: &PluginFx) -> bool {
         return false;
     }
     match fx.id.as_str() {
-        "org.bananav.TitlesText" => match fx.params.get("animationName").map(|p| &p.value) {
+        "org.regas.TitlesText" => match fx.params.get("animationName").map(|p| &p.value) {
             None => true,
             Some(PluginValue::Text(name)) => {
                 let n = name.trim();
@@ -382,11 +382,11 @@ fn is_time_invariant_generator(fx: &PluginFx) -> bool {
             }
             Some(_) => false,
         },
-        "org.bananav.Checkerboard"
-        | "org.bananav.ColorGradient"
-        | "org.bananav.NoiseTexture"
-        | "org.bananav.SolidColor"
-        | "org.bananav.TestPattern" => true,
+        "org.regas.Checkerboard"
+        | "org.regas.ColorGradient"
+        | "org.regas.NoiseTexture"
+        | "org.regas.SolidColor"
+        | "org.regas.TestPattern" => true,
         _ => false,
     }
 }
@@ -606,7 +606,7 @@ mod tests {
     #[test]
     fn static_titles_generator_is_time_invariant() {
         let mut fx = PluginFx {
-            id: "org.bananav.TitlesText".into(),
+            id: "org.regas.TitlesText".into(),
             version: [2, 0],
             name: "Titles & Text".into(),
             params: BTreeMap::new(),

@@ -28,7 +28,7 @@
 //!
 //! The wheels are parameters of two numbers, the angle and the magnitude,
 //! with an interface of their own drawn with the draw suite
-//! (`kBananaVParamPropInteract`, BananaV's): in another host they are the
+//! (`kRegasParamPropInteract`, BananaV's): in another host they are the
 //! two numbers. An eyedropper waits for a click on the preview, which the
 //! overlay takes: it notes where (a parameter), and the plug-in, told of
 //! it, reads its picture there.
@@ -37,7 +37,7 @@
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::time::Instant;
 
-use bv_ofx_sys::extensions::kBananaVParamPropInteract;
+use bv_ofx_sys::extensions::kRegasParamPropInteract;
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
 
@@ -45,7 +45,7 @@ use crate::accel::Values;
 use crate::ofx::{Clicks, Draw, Fx, Props, interact_props, is, redraw, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.ColorCorrector";
+pub(crate) const ID: &CStr = c"org.regas.ColorCorrector";
 
 /// The wheels, from the dark parts up.
 pub(crate) const WHEELS: [&CStr; 3] = [c"low", c"mid", c"high"];
@@ -407,7 +407,7 @@ fn describe_in_context(fx: Fx) {
         p.set_str(kOfxParamPropHint, WHEEL_HINTS[k]);
         // Its wheel, where the host draws with the draw suite (others
         // refuse the property and show the two numbers).
-        p.set_ptr(kBananaVParamPropInteract, entries[k] as *mut c_void);
+        p.set_ptr(kRegasParamPropInteract, entries[k] as *mut c_void);
         p.set_ints(kOfxParamPropInteractPreferedSize, &WHEEL_SIZE);
     }
     number(

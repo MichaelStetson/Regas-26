@@ -35,7 +35,7 @@ use crate::accel::Values;
 use crate::ofx::{Draw, Fx, Image, Props, for_rows, interact_props, is, redraw, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.PictureInPicture";
+pub(crate) const ID: &CStr = c"org.regas.PictureInPicture";
 
 const LOCATION: &CStr = c"location";
 const ANGLE: &CStr = c"angle";
@@ -659,7 +659,7 @@ fn describe_in_context(fx: Fx) {
         p.set_dbl(kOfxParamPropIncrement, 0.01);
         p.set_int(kOfxParamPropDigits, 3);
         // VEGAS's sliders: 1 in the middle (BananaV's extension).
-        p.set_int(bv_ofx_sys::extensions::kBananaVParamPropLogarithmic, 1);
+        p.set_int(bv_ofx_sys::extensions::kRegasParamPropLogarithmic, 1);
         p.set_str(kOfxParamPropHint, hint);
     };
     scale(

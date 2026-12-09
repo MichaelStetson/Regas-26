@@ -26,7 +26,7 @@ use crate::kit::{Buf, Grid};
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.Mirror";
+pub(crate) const ID: &CStr = c"org.regas.Mirror";
 
 /// The parameters (BananaV's earlier Mirror's names, so its projects
 /// open).
@@ -372,7 +372,7 @@ fn describe_in_context(fx: Fx) {
         c"What shows where the reflected picture does not reach.",
     );
     // VEGAS's picker opens in RGB here.
-    p.set_str(bv_ofx_sys::extensions::kBananaVParamPropColorModel, c"RGB");
+    p.set_str(bv_ofx_sys::extensions::kRegasParamPropColorModel, c"RGB");
 }
 
 /// The factory presets: VEGAS's, in its list's order.

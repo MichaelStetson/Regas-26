@@ -25,7 +25,7 @@ use crate::accel::Values;
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.Levels";
+pub(crate) const ID: &CStr = c"org.regas.Levels";
 
 /// The parameters (BananaV's earlier Levels' names, so its projects open).
 const CHANNEL: &CStr = c"channel";

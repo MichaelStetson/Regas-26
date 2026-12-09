@@ -11,7 +11,7 @@ use bv_ofx::{
     Value,
 };
 
-const HSL: &str = "org.bananav.HslAdjust";
+const HSL: &str = "org.regas.HslAdjust";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

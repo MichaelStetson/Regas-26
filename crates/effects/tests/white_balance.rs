@@ -13,7 +13,7 @@ use bv_ofx::{
     Value,
 };
 
-const WB: &str = "org.bananav.WhiteBalance";
+const WB: &str = "org.regas.WhiteBalance";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

@@ -29,7 +29,7 @@ use crate::accel::Values;
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.AddNoise";
+pub(crate) const ID: &CStr = c"org.regas.AddNoise";
 
 const LEVEL: &CStr = c"level";
 const MONOCHROMATIC: &CStr = c"monochromatic";

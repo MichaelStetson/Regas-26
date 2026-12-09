@@ -5491,7 +5491,7 @@ fn captura_plugin_ofx() {
     let clip = h.state().clip_for_review().expect("the selected event");
     assert_eq!(
         clip.transition_fx.map(|fx| fx.id).as_deref(),
-        Some("org.bananav.test.Wipe")
+        Some("org.regas.test.Wipe")
     );
     // Its settings in Properties (its progress is the host's: not shown).
     h.state_mut().show_tab_named("Properties");
@@ -5721,7 +5721,7 @@ fn captura_cadeia_longa() {
     app.load_demo();
     let own = |id: &str, name: &str| {
         Effect::plugin(PluginFx {
-            id: format!("org.bananav.{id}"),
+            id: format!("org.regas.{id}"),
             version: [1, 0],
             name: name.into(),
             params: Default::default(),
@@ -7018,7 +7018,7 @@ fn captura_gl_transition_custom() {
             app,
         );
     settle(&mut h);
-    let id = "org.bananav.GLTransition";
+    let id = "org.regas.GLTransition";
     assert!(h.state_mut().transition_plugin_for_review(id, None, true));
     settle(&mut h);
     assert!(
@@ -7264,7 +7264,7 @@ fn captura_paineis_de_geradores() {
 }
 
 /// The settings windows of the compositors `BV_COMPOSITORS` names with a
-/// preset each ("org.bananav.HeightMap/Deep Water;…"): a ramp guiding the
+/// preset each ("org.regas.HeightMap/Deep Water;…"): a ramp guiding the
 /// demo's video through each, by a track's Custom compositing.
 #[test]
 #[ignore = "renders images for visual review"]
@@ -7296,8 +7296,8 @@ fn captura_paineis_de_compositores() {
 }
 
 /// The settings of BananaV's own transitions `BV_TRANSITIONS` names, with a
-/// preset each when given ("org.bananav.Iris/Circle, Out, White Border;
-/// org.bananav.Dissolve"): the demo's first crossfade given it, its FX
+/// preset each when given ("org.regas.Iris/Circle, Out, White Border;
+/// org.regas.Dissolve"): the demo's first crossfade given it, its FX
 /// window open, `target/telas/painel_<transition>.png`.
 #[test]
 #[ignore = "renders images for visual review"]
@@ -7354,13 +7354,13 @@ fn file_name(name: &str) -> String {
 #[ignore]
 fn captura_alcas_padrao() {
     for (id, name) in [
-        ("org.bananav.Spherize", "alca_spherize"),
-        ("org.bananav.Swirl", "alca_swirl"),
-        ("org.bananav.RadialBlur", "alca_radial_blur"),
-        ("org.bananav.LensFlare", "alca_lens_flare"),
-        ("org.bananav.OffsetWrap", "alca_offset_wrap"),
-        ("org.bananav.BumpMap", "alca_bump_map"),
-        ("org.bananav.LensCorrection", "alca_lens_correction"),
+        ("org.regas.Spherize", "alca_spherize"),
+        ("org.regas.Swirl", "alca_swirl"),
+        ("org.regas.RadialBlur", "alca_radial_blur"),
+        ("org.regas.LensFlare", "alca_lens_flare"),
+        ("org.regas.OffsetWrap", "alca_offset_wrap"),
+        ("org.regas.BumpMap", "alca_bump_map"),
+        ("org.regas.LensCorrection", "alca_lens_correction"),
     ] {
         let mut app = new_app();
         app.load_demo();
@@ -7378,7 +7378,7 @@ fn captura_alcas_padrao() {
             );
         settle(&mut h);
         snap(&mut h, name);
-        if id == "org.bananav.Spherize" {
+        if id == "org.regas.Spherize" {
             // The handle in the preview's middle, dragged a quarter of the
             // way right and up.
             drag(
@@ -7406,7 +7406,7 @@ fn captura_raio() {
     let mut app = new_app();
     app.load_demo();
     app.welcome_for_review("closed");
-    assert!(app.plugin_effect_for_review("org.bananav.bananasplit.Lightning"));
+    assert!(app.plugin_effect_for_review("org.regas.fx.Lightning"));
     let mut h = Harness::builder()
         .with_size(egui::vec2(1600.0, 960.0))
         .with_pixels_per_point(1.0)
@@ -7983,7 +7983,7 @@ fn mac_info_plist(bundle: &std::path::Path) {
     <key>CFBundleExecutable</key>
     <string>{name}</string>
     <key>CFBundleIdentifier</key>
-    <string>org.bananav.tests.vst3</string>
+    <string>org.regas.tests.vst3</string>
     <key>CFBundlePackageType</key>
     <string>BNDL</string>
 </dict>

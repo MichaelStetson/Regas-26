@@ -18,7 +18,7 @@
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::path::{Path, PathBuf};
 
-use bv_ofx_sys::extensions::kBananaVParamPropInteract;
+use bv_ofx_sys::extensions::kRegasParamPropInteract;
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
 
@@ -27,7 +27,7 @@ use crate::ofx::{Draw, Fx, Props, for_rows, interact_props, is, suites};
 use crate::titles::{self, Picture};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.CreditRoll";
+pub(crate) const ID: &CStr = c"org.regas.CreditRoll";
 
 const TEXT: &CStr = c"text";
 const EFFECT: &CStr = c"effect";
@@ -905,7 +905,7 @@ fn describe_in_context(fx: Fx) {
     // The margins, with VEGAS's box: the frame, the credits' part of it
     // and the handles that drag the margins.
     let g = fx.define_param(kOfxParamTypeGroup, POSITION, c"Position");
-    g.set_ptr(kBananaVParamPropInteract, position_interface as *mut c_void);
+    g.set_ptr(kRegasParamPropInteract, position_interface as *mut c_void);
     g.set_ints(kOfxParamPropInteractPreferedSize, &POSITION_SIZE);
     number(
         LEFT,
@@ -1114,7 +1114,7 @@ fn describe_in_context(fx: Fx) {
     ] {
         let p = fx.define_param(kOfxParamTypePage, name, label);
         p.set_strs(kOfxParamPropPageChild, children);
-        p.set_int(bv_ofx_sys::extensions::kBananaVParamPropTab, 1);
+        p.set_int(bv_ofx_sys::extensions::kRegasParamPropTab, 1);
     }
 }
 
@@ -1159,7 +1159,7 @@ fn render(fx: Fx, args: Props) -> OfxStatus {
         .collect();
     // The background premultiplied: in an 8-bit project each byte cut, as
     // VEGAS's.
-    let eight_bit = args.int(bv_ofx_sys::extensions::kBananaVImageEffectPropEightBit, 0) != 0;
+    let eight_bit = args.int(bv_ofx_sys::extensions::kRegasImageEffectPropEightBit, 0) != 0;
     let back = {
         let a = s.background[3].clamp(0.0, 1.0);
         let c = |v: f64| {

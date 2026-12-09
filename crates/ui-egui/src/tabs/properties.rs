@@ -1035,7 +1035,7 @@ mod tests {
             ],
         };
         let fx = PluginFx {
-            id: "org.bananav.Sepia".into(),
+            id: "org.regas.Sepia".into(),
             version: [1, 0],
             name: "Sepia".into(),
             params: [("blendingStrength".to_string(), strength)]

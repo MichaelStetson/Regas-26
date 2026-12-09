@@ -164,8 +164,8 @@ impl Kind {
 
     pub(crate) fn id(self) -> &'static CStr {
         match self {
-            Kind::DisplacementMap => c"org.bananav.DisplacementMap",
-            Kind::HeightMap => c"org.bananav.HeightMap",
+            Kind::DisplacementMap => c"org.regas.DisplacementMap",
+            Kind::HeightMap => c"org.regas.HeightMap",
         }
     }
 

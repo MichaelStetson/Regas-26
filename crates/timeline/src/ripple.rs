@@ -1290,7 +1290,7 @@ mod tests {
         let a = p.insert_media(m, Tick::ZERO, Some(v), None).unwrap()[0];
         let _ = p.trim_end(a, s(10));
         let warp = crate::fx::PluginFx {
-            id: "org.bananav.WarpFlow".into(),
+            id: "org.regas.WarpFlow".into(),
             version: [1, 0],
             name: "Warp Flow".into(),
             params: Default::default(),

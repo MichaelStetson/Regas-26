@@ -983,18 +983,18 @@ fn titles_out(fx: &PluginFx, rate: FrameRate) -> Option<DocEffect> {
 /// has no twin for).
 pub(crate) fn generator_out(fx: &PluginFx, rate: FrameRate) -> Option<DocEffect> {
     match fx.id.as_str() {
-        "org.bananav.ColorGradient" => Some(native_doc(COLOR_GRADIENT_CLASS, "", fx, &|t| {
+        "org.regas.ColorGradient" => Some(native_doc(COLOR_GRADIENT_CLASS, "", fx, &|t| {
             gradient_record(fx, t)
         })),
-        "org.bananav.CreditRoll" => {
+        "org.regas.CreditRoll" => {
             let record = credit_record(fx);
             Some(native_doc(CREDIT_ROLL_CLASS, "", fx, &|_| record.clone()))
         }
-        "org.bananav.TitlesText" => titles_out(fx, rate),
-        "org.bananav.SolidColor"
-        | "org.bananav.Checkerboard"
-        | "org.bananav.TestPattern"
-        | "org.bananav.NoiseTexture" => ofx_out(fx, rate),
+        "org.regas.TitlesText" => titles_out(fx, rate),
+        "org.regas.SolidColor"
+        | "org.regas.Checkerboard"
+        | "org.regas.TestPattern"
+        | "org.regas.NoiseTexture" => ofx_out(fx, rate),
         _ => None,
     }
 }

@@ -18,7 +18,7 @@
 //! box), interpolated between keyframes. Each mask's Tracking › Start
 //! has the host follow its box from the cursor and keyframe its Location
 //! (with its Angle, and its Width and Height, as Mode says;
-//! `kBananaVParamPropMaskTracking`).
+//! `kRegasParamPropMaskTracking`).
 #![allow(unsafe_code)]
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
@@ -32,7 +32,7 @@ use crate::kit::{Buf, for_chunks};
 use crate::ofx::{Clicks, Draw, Fx, HANDLE_REACH, Props, interact_props, is, redraw, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.BezierMasking";
+pub(crate) const ID: &CStr = c"org.regas.BezierMasking";
 
 /// How many masks the plug-in has, and their sections' names.
 pub(crate) const MASKS: usize = 5;
@@ -1004,7 +1004,7 @@ fn describe_in_context(fx: Fx) {
             format!("{s} {}", name(base, n).to_string_lossy())
         });
         if let Ok(spec) = CString::new(spec) {
-            p.set_str(bv_ofx_sys::extensions::kBananaVParamPropMaskTracking, &spec);
+            p.set_str(bv_ofx_sys::extensions::kRegasParamPropMaskTracking, &spec);
         }
         choice(
             &name("precision", n),

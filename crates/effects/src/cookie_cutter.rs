@@ -25,7 +25,7 @@ use crate::accel::{Cookie, Values};
 use crate::ofx::{Draw, Fx, Props, for_rows, interact_props, is, near_handle, redraw, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.CookieCutter";
+pub(crate) const ID: &CStr = c"org.regas.CookieCutter";
 
 pub(crate) const COLOR: &CStr = c"color";
 pub(crate) const SHAPE: &CStr = c"shape";

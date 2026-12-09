@@ -26,7 +26,7 @@ use crate::accel::Values;
 use crate::grading::{self, Grade, HslCurve, Knot, LutStep, LutTable, Params, Wheel};
 use crate::ofx::{Fx, Props, is, suites};
 
-pub(crate) const ID: &CStr = c"org.bananav.ColorGrading";
+pub(crate) const ID: &CStr = c"org.regas.ColorGrading";
 
 /// The Color Wheels' and the RL Color Wheels' names (each wheel's
 /// parameters are its name and R, G, B, Y, U or V).

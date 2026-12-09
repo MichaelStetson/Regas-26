@@ -1053,7 +1053,7 @@ mod tests {
             .unwrap()
             .effects
             .push(Effect::plugin(bv_timeline::PluginFx {
-                id: "org.bananav.test.Invert".into(),
+                id: "org.regas.test.Invert".into(),
                 version: [1, 2],
                 name: "Invert (test)".into(),
                 params: Default::default(),

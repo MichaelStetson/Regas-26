@@ -28,7 +28,7 @@ use crate::ofx::{Draw, Fx, Props, for_rows, interact_props, is, redraw, suites};
 use crate::picture_in_picture::sample;
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.BlackBarFill";
+pub(crate) const ID: &CStr = c"org.regas.BlackBarFill";
 
 const FOREGROUND: &CStr = c"foreground";
 const FG_LOCATION: &CStr = c"fgLocation";

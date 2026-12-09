@@ -31,9 +31,9 @@ use crate::accel::{Plan, Values};
 use crate::kit::Buf;
 use crate::ofx::{Fx, Props, is, suites};
 
-pub(crate) const SMOOTHEN_ID: &CStr = c"org.bananav.AiSmoothen";
-pub(crate) const SHARPEN_ID: &CStr = c"org.bananav.AiSharpen";
-pub(crate) const DEHAZE_ID: &CStr = c"org.bananav.AiDehaze";
+pub(crate) const SMOOTHEN_ID: &CStr = c"org.regas.AiSmoothen";
+pub(crate) const SHARPEN_ID: &CStr = c"org.regas.AiSharpen";
+pub(crate) const DEHAZE_ID: &CStr = c"org.regas.AiDehaze";
 
 const DETAILS: &CStr = c"Details";
 const STRENGTH: &CStr = c"Strength";

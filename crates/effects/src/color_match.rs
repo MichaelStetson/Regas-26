@@ -8,7 +8,7 @@
 //! (Reinhard's transfer, as VEGAS works it out), Strength of the way;
 //! VEGAS's presets are source images' means and spreads. The images come
 //! from the host when one of their buttons is pushed — BananaV's
-//! `kBananaVParamPropPicture`: the frame the Trimmer shows, a file, the
+//! `kRegasParamPropPicture`: the frame the Trimmer shows, a file, the
 //! Video Preview's frame (the target's: the picture at the cursor before
 //! this effect) — on the optional clips `SourceImage` and `TargetImage`,
 //! which other hosts may connect instead (then read at each frame).
@@ -17,7 +17,7 @@
 use std::ffi::{CStr, c_char, c_int, c_void};
 
 use bv_ofx_sys::extensions::{
-    kBananaVParamPropInteract, kBananaVParamPropPicture, kBananaVParamPropPictureClip,
+    kRegasParamPropInteract, kRegasParamPropPicture, kRegasParamPropPictureClip,
 };
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
@@ -26,7 +26,7 @@ use crate::kit::Buf;
 use crate::ofx::{Draw, Fx, Props, interact_props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.ColorMatch";
+pub(crate) const ID: &CStr = c"org.regas.ColorMatch";
 
 const MATCH: &CStr = c"matchBrightness";
 const STRENGTH: &CStr = c"strength";
@@ -742,14 +742,14 @@ fn describe_in_context(fx: Fx) {
                 Which::Target => c"A sample of the picture, as it is before this effect: its size, and a mosaic of it under it.",
             },
         );
-        p.set_ptr(kBananaVParamPropInteract, entry as *mut c_void);
+        p.set_ptr(kRegasParamPropInteract, entry as *mut c_void);
         p.set_ints(kOfxParamPropInteractPreferedSize, &MOSAIC_SIZE);
         let buttons = w.buttons();
         for (i, (name, label, picture, hint)) in buttons.iter().enumerate() {
             let p = fx.define_param(kOfxParamTypePushButton, name, label);
             p.set_str(kOfxParamPropHint, hint);
-            p.set_str(kBananaVParamPropPicture, picture);
-            p.set_str(kBananaVParamPropPictureClip, w.clip());
+            p.set_str(kRegasParamPropPicture, picture);
+            p.set_str(kRegasParamPropPictureClip, w.clip());
             if i + 1 < buttons.len() {
                 p.set_int(kOfxParamPropLayoutHint, kOfxParamPropLayoutHintNoNewLine);
             }
@@ -763,7 +763,7 @@ fn describe_in_context(fx: Fx) {
         kOfxParamPropHint,
         c"The target image with its colors matched: a mosaic of it under it.",
     );
-    p.set_ptr(kBananaVParamPropInteract, result_mosaic as *mut c_void);
+    p.set_ptr(kRegasParamPropInteract, result_mosaic as *mut c_void);
     p.set_ints(kOfxParamPropInteractPreferedSize, &MOSAIC_SIZE);
     for w in Which::BOTH {
         let p = fx.define_param(kOfxParamTypeString, w.look(), w.label());

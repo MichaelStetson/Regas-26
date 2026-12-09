@@ -11,9 +11,9 @@
 //! `BV_PLAY_SECONDS=8`, `BV_PLAY_WARM=10` (seconds the graphics card's
 //! kernels get to compile first), `BV_GPU=off`, `BV_DECODING=off` change
 //! it.
-//! Heavier frames: `BV_PLAY_EFFECTS=org.bananav.GaussianBlur,org.bananav.Glow`
+//! Heavier frames: `BV_PLAY_EFFECTS=org.regas.GaussianBlur,org.regas.Glow`
 //! stacks those effects on the events, `BV_PLAY_TRANSITION=dissolve` (or a
-//! transition's id, `org.bananav.Push`) plays a transition between two
+//! transition's id, `org.regas.Push`) plays a transition between two
 //! events of the file all along, and `BV_PLAY_ANIMATE=1` zooms and turns
 //! the picture with a Pan/Crop animation. `BV_PLAY_SPEED=4` speeds the
 //! events up, `BV_PLAY_RATE=2` the playback.

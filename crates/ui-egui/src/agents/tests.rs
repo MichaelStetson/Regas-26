@@ -205,7 +205,7 @@ fn the_tools_set_effects_and_see_frames() {
         .find_map(|e| {
             e["id"]
                 .as_str()
-                .filter(|i| i.starts_with("org.bananav."))
+                .filter(|i| i.starts_with("org.regas."))
                 .map(str::to_string)
         })
         .expect("one of Regas's blurs");
@@ -294,7 +294,7 @@ fn the_tools_set_effects_and_see_frames() {
     let title = ok(
         &mut h,
         "add_generated_media",
-        json!({"generator": "org.bananav.TitlesText", "track": 0, "at": 0.0, "length": 3.0, "values": {"text": "Hello"}}),
+        json!({"generator": "org.regas.TitlesText", "track": 0, "at": 0.0, "length": 3.0, "values": {"text": "Hello"}}),
     );
     let t = title["events"][0]["id"]
         .as_u64()

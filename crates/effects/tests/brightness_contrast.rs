@@ -27,7 +27,7 @@ fn plugin() -> &'static Arc<Plugin> {
             plugins
         })
         .iter()
-        .find(|p| p.info.identifier == "org.bananav.BrightnessContrast")
+        .find(|p| p.info.identifier == "org.regas.BrightnessContrast")
         .expect("Brightness and Contrast")
 }
 

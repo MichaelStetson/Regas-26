@@ -12,7 +12,7 @@ use bv_ofx::{
     Value,
 };
 
-const LUT: &str = "org.bananav.LutFilter";
+const LUT: &str = "org.regas.LutFilter";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

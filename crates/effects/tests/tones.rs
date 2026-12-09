@@ -100,7 +100,7 @@ fn preset_names(id: &str) -> Vec<&'static str> {
 
 #[test]
 fn black_and_white_takes_each_color_to_its_average() {
-    let id = "org.bananav.BlackAndWhite";
+    let id = "org.regas.BlackAndWhite";
     assert_eq!(labels(id), ["Blend amount"]);
     assert_eq!(
         preset_names(id),
@@ -122,7 +122,7 @@ fn black_and_white_takes_each_color_to_its_average() {
 
 #[test]
 fn invert_mixes_each_channel_with_its_opposite() {
-    let id = "org.bananav.Invert";
+    let id = "org.regas.Invert";
     assert_eq!(labels(id), ["Blend amount"]);
     assert_eq!(
         preset_names(id),
@@ -139,7 +139,7 @@ fn invert_mixes_each_channel_with_its_opposite() {
 
 #[test]
 fn sepia_takes_the_color_away_then_tints() {
-    let id = "org.bananav.Sepia";
+    let id = "org.regas.Sepia";
     assert_eq!(
         labels(id),
         ["Color", "Blending strength", "Blending falloff"]

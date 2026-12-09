@@ -7,7 +7,7 @@ use std::sync::{Arc, OnceLock};
 
 use bv_ofx::{Animation, Binary, ChangeReason, Context, Instance, Plugin, Setup, Value};
 
-const CREDIT_ROLL: &str = "org.bananav.CreditRoll";
+const CREDIT_ROLL: &str = "org.regas.CreditRoll";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

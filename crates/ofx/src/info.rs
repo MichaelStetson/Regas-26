@@ -246,7 +246,7 @@ pub struct ParamInfo {
     pub open: bool,
     /// A page's parameters.
     pub children: Vec<String>,
-    /// A page shown as a tab (BananaV's extension, `kBananaVParamPropTab`).
+    /// A page shown as a tab (BananaV's extension, `kRegasParamPropTab`).
     #[serde(default)]
     pub tab: bool,
     /// The parametric curves' count and range.
@@ -258,7 +258,7 @@ pub struct ParamInfo {
     pub curve_colours: Vec<[f64; 3]>,
     /// The size (width, height, in screen pixels) of its own interface
     /// drawn with the draw suite, when it has one (BananaV's extension,
-    /// `kBananaVParamPropInteract`).
+    /// `kRegasParamPropInteract`).
     #[serde(default)]
     pub interact: Option<[f64; 2]>,
     /// That interface waits closed under its triangle at first.
@@ -277,7 +277,7 @@ pub struct ParamInfo {
     #[serde(default)]
     pub layout_hint: i32,
     /// The picture a push button asks the host for and the clip it
-    /// arrives on (BananaV's extension, `kBananaVParamPropPicture`; empty:
+    /// arrives on (BananaV's extension, `kRegasParamPropPicture`; empty:
     /// none).
     #[serde(default)]
     pub picture: String,
@@ -285,7 +285,7 @@ pub struct ParamInfo {
     pub picture_clip: String,
     /// What a push button asks the host to analyze, the parameter the
     /// result goes to and the one saying how hard to look (BananaV's
-    /// extension, `kBananaVParamPropAnalysis`; empty: none).
+    /// extension, `kRegasParamPropAnalysis`; empty: none).
     #[serde(default)]
     pub analysis: String,
     #[serde(default)]
@@ -297,12 +297,12 @@ pub struct ParamInfo {
     #[serde(default)]
     pub analysis_layout: String,
     /// The parameters of the analysis's own work (BananaV's
-    /// `kBananaVParamPropAnalysisTuning`, apart by spaces; empty: none).
+    /// `kRegasParamPropAnalysisTuning`, apart by spaces; empty: none).
     #[serde(default)]
     pub analysis_tuning: String,
     /// The area analyzed, the grid its features spread over, how they are
     /// followed and how many times the frames are halved (BananaV's
-    /// `kBananaVParamPropAnalysisRegion`, `…Grid`, `…Follow` and
+    /// `kRegasParamPropAnalysisRegion`, `…Grid`, `…Follow` and
     /// `…Reduction`; empty: none).
     #[serde(default)]
     pub analysis_region: String,
@@ -313,17 +313,17 @@ pub struct ParamInfo {
     #[serde(default)]
     pub analysis_reduction: String,
     /// A text whose parts the host styles: the runs' parameter, then the
-    /// parameters a part may set (BananaV's `kBananaVParamPropRichText`;
+    /// parameters a part may set (BananaV's `kRegasParamPropRichText`;
     /// empty: none).
     #[serde(default)]
     pub rich_text: String,
     /// A mask a push button has the host track, and the parameters it
-    /// keyframes and reads (BananaV's `kBananaVParamPropMaskTracking`;
+    /// keyframes and reads (BananaV's `kRegasParamPropMaskTracking`;
     /// empty: none).
     #[serde(default)]
     pub mask_tracking: String,
     /// The rate parameter a push button lengthens its event by (BananaV's
-    /// `kBananaVParamPropEventLength`; empty: none).
+    /// `kRegasParamPropEventLength`; empty: none).
     #[serde(default)]
     pub event_length: String,
     /// A file path's file is one to write, which need not exist yet
@@ -332,23 +332,23 @@ pub struct ParamInfo {
     #[serde(default)]
     pub file_to_write: bool,
     /// How a boolean button's label is written, "bold" or "italic"
-    /// (BananaV's `kBananaVParamPropButtonStyle`; empty: plain).
+    /// (BananaV's `kRegasParamPropButtonStyle`; empty: plain).
     #[serde(default)]
     pub button_style: String,
     /// A choice's options as toggle buttons with these pictures (BananaV's
-    /// `kBananaVParamPropOptionIcons`; empty: a list).
+    /// `kRegasParamPropOptionIcons`; empty: a list).
     #[serde(default)]
     pub option_icons: Vec<String>,
     /// Values offered in a list beside a number's box (BananaV's
-    /// `kBananaVParamPropSuggested`; empty: none).
+    /// `kRegasParamPropSuggested`; empty: none).
     #[serde(default)]
     pub suggested: Vec<f64>,
-    /// A push button's picture (BananaV's `kBananaVParamPropIcon`; empty:
+    /// A push button's picture (BananaV's `kRegasParamPropIcon`; empty:
     /// a button with its label).
     #[serde(default)]
     pub icon: String,
     /// The parameters the other events keep when a push button gives them
-    /// this one's settings (BananaV's `kBananaVParamPropTransfer`; empty:
+    /// this one's settings (BananaV's `kRegasParamPropTransfer`; empty:
     /// it does not).
     #[serde(default)]
     pub transfer: String,
@@ -386,7 +386,7 @@ impl ParamInfo {
             increment: props.dbl(kOfxParamPropIncrement, 0).unwrap_or(1.0),
             open: props.flag(kOfxParamPropGroupOpen).unwrap_or(true),
             children: props.strs(kOfxParamPropPageChild),
-            tab: props.int(bv_ofx_sys::extensions::kBananaVParamPropTab, 0) == Some(1),
+            tab: props.int(bv_ofx_sys::extensions::kRegasParamPropTab, 0) == Some(1),
             curves: props
                 .int(kOfxParamPropParametricDimension, 0)
                 .unwrap_or(1)
@@ -401,40 +401,40 @@ impl ParamInfo {
                 .0
                 .to_vec(),
             interact: props
-                .ptr(bv_ofx_sys::extensions::kBananaVParamPropInteract, 0)
+                .ptr(bv_ofx_sys::extensions::kRegasParamPropInteract, 0)
                 .filter(|p| !p.is_null())
                 .map(|_| {
                     let size = props.ints(kOfxParamPropInteractPreferedSize);
                     let at = |i: usize| size.get(i).copied().unwrap_or(10).max(1) as f64;
                     [at(0), at(1)]
                 }),
-            interact_closed: props.int(bv_ofx_sys::extensions::kBananaVParamPropInteractOpen, 0)
+            interact_closed: props.int(bv_ofx_sys::extensions::kRegasParamPropInteractOpen, 0)
                 == Some(0),
-            color_model: s(bv_ofx_sys::extensions::kBananaVParamPropColorModel),
-            logarithmic: props.int(bv_ofx_sys::extensions::kBananaVParamPropLogarithmic, 0)
+            color_model: s(bv_ofx_sys::extensions::kRegasParamPropColorModel),
+            logarithmic: props.int(bv_ofx_sys::extensions::kRegasParamPropLogarithmic, 0)
                 == Some(1),
             layout_hint: props.int(kOfxParamPropLayoutHint, 0).unwrap_or(0),
-            picture: s(bv_ofx_sys::extensions::kBananaVParamPropPicture),
-            picture_clip: s(bv_ofx_sys::extensions::kBananaVParamPropPictureClip),
-            analysis: s(bv_ofx_sys::extensions::kBananaVParamPropAnalysis),
-            analysis_param: s(bv_ofx_sys::extensions::kBananaVParamPropAnalysisParam),
-            analysis_method: s(bv_ofx_sys::extensions::kBananaVParamPropAnalysisMethod),
-            analysis_exclude: s(bv_ofx_sys::extensions::kBananaVParamPropAnalysisExclude),
-            analysis_layout: s(bv_ofx_sys::extensions::kBananaVParamPropAnalysisLayout),
-            analysis_tuning: s(bv_ofx_sys::extensions::kBananaVParamPropAnalysisTuning),
-            analysis_region: s(bv_ofx_sys::extensions::kBananaVParamPropAnalysisRegion),
-            analysis_grid: s(bv_ofx_sys::extensions::kBananaVParamPropAnalysisGrid),
-            analysis_follow: s(bv_ofx_sys::extensions::kBananaVParamPropAnalysisFollow),
-            analysis_reduction: s(bv_ofx_sys::extensions::kBananaVParamPropAnalysisReduction),
-            rich_text: s(bv_ofx_sys::extensions::kBananaVParamPropRichText),
-            mask_tracking: s(bv_ofx_sys::extensions::kBananaVParamPropMaskTracking),
-            event_length: s(bv_ofx_sys::extensions::kBananaVParamPropEventLength),
+            picture: s(bv_ofx_sys::extensions::kRegasParamPropPicture),
+            picture_clip: s(bv_ofx_sys::extensions::kRegasParamPropPictureClip),
+            analysis: s(bv_ofx_sys::extensions::kRegasParamPropAnalysis),
+            analysis_param: s(bv_ofx_sys::extensions::kRegasParamPropAnalysisParam),
+            analysis_method: s(bv_ofx_sys::extensions::kRegasParamPropAnalysisMethod),
+            analysis_exclude: s(bv_ofx_sys::extensions::kRegasParamPropAnalysisExclude),
+            analysis_layout: s(bv_ofx_sys::extensions::kRegasParamPropAnalysisLayout),
+            analysis_tuning: s(bv_ofx_sys::extensions::kRegasParamPropAnalysisTuning),
+            analysis_region: s(bv_ofx_sys::extensions::kRegasParamPropAnalysisRegion),
+            analysis_grid: s(bv_ofx_sys::extensions::kRegasParamPropAnalysisGrid),
+            analysis_follow: s(bv_ofx_sys::extensions::kRegasParamPropAnalysisFollow),
+            analysis_reduction: s(bv_ofx_sys::extensions::kRegasParamPropAnalysisReduction),
+            rich_text: s(bv_ofx_sys::extensions::kRegasParamPropRichText),
+            mask_tracking: s(bv_ofx_sys::extensions::kRegasParamPropMaskTracking),
+            event_length: s(bv_ofx_sys::extensions::kRegasParamPropEventLength),
             file_to_write: props.int(kOfxParamPropStringFilePathExists, 0) == Some(0),
-            button_style: s(bv_ofx_sys::extensions::kBananaVParamPropButtonStyle),
-            option_icons: props.strs(bv_ofx_sys::extensions::kBananaVParamPropOptionIcons),
-            suggested: props.dbls(bv_ofx_sys::extensions::kBananaVParamPropSuggested),
-            icon: s(bv_ofx_sys::extensions::kBananaVParamPropIcon),
-            transfer: s(bv_ofx_sys::extensions::kBananaVParamPropTransfer),
+            button_style: s(bv_ofx_sys::extensions::kRegasParamPropButtonStyle),
+            option_icons: props.strs(bv_ofx_sys::extensions::kRegasParamPropOptionIcons),
+            suggested: props.dbls(bv_ofx_sys::extensions::kRegasParamPropSuggested),
+            icon: s(bv_ofx_sys::extensions::kRegasParamPropIcon),
+            transfer: s(bv_ofx_sys::extensions::kRegasParamPropTransfer),
         }
     }
 }

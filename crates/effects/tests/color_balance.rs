@@ -11,7 +11,7 @@ use bv_ofx::{
     Value,
 };
 
-const BALANCE: &str = "org.bananav.ColorBalance";
+const BALANCE: &str = "org.regas.ColorBalance";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

@@ -29,7 +29,7 @@ use crate::accel::{Plan, Values};
 use crate::kit::{Buf, Spec, Vals, define};
 use crate::ofx::{Clicks, Draw, Fx, Props, interact_props, is, redraw, suites};
 
-pub(crate) const ID: &CStr = c"org.bananav.MeshWarp";
+pub(crate) const ID: &CStr = c"org.regas.MeshWarp";
 
 const MESH: &CStr = c"mesh";
 const DIRECTION: &CStr = c"meshPointRefersTo";
@@ -1171,7 +1171,7 @@ unsafe extern "C" fn overlay(
         let Some(drag) = state.drag.as_mut() else {
             return kOfxStatReplyDefault;
         };
-        let shift = args.int(bv_ofx_sys::extensions::kBananaVInteractPropModifiers, 0) & 1 != 0;
+        let shift = args.int(bv_ofx_sys::extensions::kRegasInteractPropModifiers, 0) & 1 != 0;
         if let Some(m) = dragged(&s.mesh, drag, pen, shift) {
             write(fx, time, &m);
         }

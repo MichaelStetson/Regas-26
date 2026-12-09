@@ -27,55 +27,55 @@ pub mod extensions {
     /// The host shows it `kOfxParamPropInteractPreferedSize` big, under the
     /// parameter's own controls; it draws and takes the pen in screen
     /// pixels, x to the right and y up from its bottom left corner.
-    pub const kBananaVParamPropInteract: &CStr = c"BananaVParamPropInteract";
+    pub const kRegasParamPropInteract: &CStr = c"BananaVParamPropInteract";
 
     /// Whether that interface shows at first (1, the default: a color
     /// wheel) or waits under its triangle (0: a light's box), an integer.
-    pub const kBananaVParamPropInteractOpen: &CStr = c"BananaVParamPropInteractOpen";
+    pub const kRegasParamPropInteractOpen: &CStr = c"BananaVParamPropInteractOpen";
 
     /// On a page (`kOfxParamTypePage`): the host shows it as a tab, its
     /// children under it, the other tab pages beside it and the
     /// parameters no tab page holds above them all, an integer (1: a tab).
-    pub const kBananaVParamPropTab: &CStr = c"BananaVParamPropTab";
+    pub const kRegasParamPropTab: &CStr = c"BananaVParamPropTab";
 
     /// Among an overlay's actions' arguments: the keyboard's modifier keys
     /// held, an integer — 1 Shift, 2 Control, 4 Alt (OpenFX's pen actions
     /// say none; Mesh Warp's Shift keeps a drag to a point's neighbors).
-    pub const kBananaVInteractPropModifiers: &CStr = c"BananaVInteractPropModifiers";
+    pub const kRegasInteractPropModifiers: &CStr = c"BananaVInteractPropModifiers";
 
     /// The model a color parameter's picker shows at first: "HSV" (the
     /// default), "HSL", "RGB" or "Lab", a string.
-    pub const kBananaVParamPropColorModel: &CStr = c"BananaVParamPropColorModel";
+    pub const kRegasParamPropColorModel: &CStr = c"BananaVParamPropColorModel";
 
     /// A number's slider runs logarithmically over its display range (both
     /// ends above 0), as VEGAS's scales' do: the range's geometric middle
     /// sits in its middle. An integer, 0 (the default) or 1.
-    pub const kBananaVParamPropLogarithmic: &CStr = c"BananaVParamPropLogarithmic";
+    pub const kRegasParamPropLogarithmic: &CStr = c"BananaVParamPropLogarithmic";
 
     /// The frame's place on the host's timeline, as its ruler shows it, in
     /// seconds: a double among a render action's arguments. An event's
     /// effect counts its own time from the event's start; this is the
     /// project's (what a timecode burned into the picture shows).
-    pub const kBananaVImageEffectPropTimelineTime: &CStr = c"BananaVImageEffectPropTimelineTime";
+    pub const kRegasImageEffectPropTimelineTime: &CStr = c"BananaVImageEffectPropTimelineTime";
 
     /// The project's pictures hold 8 bits a channel: an integer among a
     /// render action's arguments, 1 then (0 or missing: floating point).
     /// A generator then works each pixel out as an 8-bit editor's would,
     /// its bytes rounded or cut where its math says, and writes those
     /// bytes' values into the host's floating-point picture.
-    pub const kBananaVImageEffectPropEightBit: &CStr = c"BananaVImageEffectPropEightBit";
+    pub const kRegasImageEffectPropEightBit: &CStr = c"BananaVImageEffectPropEightBit";
 
     /// The shape of a generated media's pixels (their width over their
     /// height), a double among a render action's arguments (missing:
     /// square). The host draws generators in square pixels, its frame's
     /// size in pixels; a generator whose patterns stand square on screen
     /// (Checkerboard's Square) shapes them with this.
-    pub const kBananaVImageEffectPropMediaPixelAspect: &CStr =
+    pub const kRegasImageEffectPropMediaPixelAspect: &CStr =
         c"BananaVImageEffectPropMediaPixelAspect";
 
     /// The picture a push button asks the host for, a string: when the
     /// button is pushed, the host connects that picture to the clip
-    /// `kBananaVParamPropPictureClip` names (an optional one of the
+    /// `kRegasParamPropPictureClip` names (an optional one of the
     /// effect's) before it tells the plug-in of the push, so its
     /// instance-changed action reads it there. "Preview": the frame the
     /// host's video preview shows; "Input": the effect's own input at the
@@ -83,16 +83,16 @@ pub mod extensions {
     /// the user picks; "Clipboard": a picture on the system's clipboard;
     /// "Screen": a part of the screen the user picks. A host that cannot
     /// give one greys the button out.
-    pub const kBananaVParamPropPicture: &CStr = c"BananaVParamPropPicture";
+    pub const kRegasParamPropPicture: &CStr = c"BananaVParamPropPicture";
 
     /// The clip a push button's picture arrives on, a string.
-    pub const kBananaVParamPropPictureClip: &CStr = c"BananaVParamPropPictureClip";
+    pub const kRegasParamPropPictureClip: &CStr = c"BananaVParamPropPictureClip";
 
     /// What a push button asks the host to analyze, a string: "Motion",
     /// the motion of the effect's input from each frame to the next, over
     /// its event (or its media, for a media's effect). The host works it
     /// out in the background and writes it into the string parameter
-    /// `kBananaVParamPropAnalysisParam` names, a line a frame after a
+    /// `kRegasParamPropAnalysisParam` names, a line a frame after a
     /// first `bvmotion 2 <count>` line: the shift across and down as parts
     /// of the frame's width, the turn in radians, the scale, then the
     /// move's linear part about the frame's middle (`a b c d`: x′ = a x +
@@ -109,50 +109,50 @@ pub mod extensions {
     /// <levels>` line, then a line a frame, its time before its red, green
     /// and blue counts. A plug-in may set it as its settings change
     /// (empty: the button asks for nothing).
-    pub const kBananaVParamPropAnalysis: &CStr = c"BananaVParamPropAnalysis";
+    pub const kRegasParamPropAnalysis: &CStr = c"BananaVParamPropAnalysis";
 
     /// The string parameter an analysis's result goes to.
-    pub const kBananaVParamPropAnalysisParam: &CStr = c"BananaVParamPropAnalysisParam";
+    pub const kRegasParamPropAnalysisParam: &CStr = c"BananaVParamPropAnalysisParam";
 
     /// A choice parameter saying how hard to look: its first option fast,
     /// the others accurate (optional).
-    pub const kBananaVParamPropAnalysisMethod: &CStr = c"BananaVParamPropAnalysisMethod";
+    pub const kRegasParamPropAnalysisMethod: &CStr = c"BananaVParamPropAnalysisMethod";
 
     /// For "Rotation" (an equirectangular picture's turns, a rotation
     /// vector a line, radians): a choice parameter leaving poles out of
     /// the analysis (none, the north, the south, both), and one saying how
     /// a stereoscopic picture holds its eyes (none, top and bottom, side by
     /// side: the first eye's picture is analyzed). Both optional.
-    pub const kBananaVParamPropAnalysisExclude: &CStr = c"BananaVParamPropAnalysisExclude";
+    pub const kRegasParamPropAnalysisExclude: &CStr = c"BananaVParamPropAnalysisExclude";
 
     /// For "Motion": the integer parameters setting the analysis's own
     /// work, their names apart by spaces — the frames' width, how many
     /// features are followed, the steps of each follow (optional; else
     /// the method's).
-    pub const kBananaVParamPropAnalysisTuning: &CStr = c"BananaVParamPropAnalysisTuning";
-    pub const kBananaVParamPropAnalysisLayout: &CStr = c"BananaVParamPropAnalysisLayout";
+    pub const kRegasParamPropAnalysisTuning: &CStr = c"BananaVParamPropAnalysisTuning";
+    pub const kRegasParamPropAnalysisLayout: &CStr = c"BananaVParamPropAnalysisLayout";
 
     /// For "Motion": the area analyzed — a two-dimensional double
     /// parameter of its middle (parts of the frame, rows up) and two
     /// double ones of its width and height (parts of the frame), their
     /// names apart by spaces (optional; else the whole frame but a
     /// margin).
-    pub const kBananaVParamPropAnalysisRegion: &CStr = c"BananaVParamPropAnalysisRegion";
+    pub const kRegasParamPropAnalysisRegion: &CStr = c"BananaVParamPropAnalysisRegion";
 
     /// For "Motion": the integer parameters of a grid of the frame's
     /// cells the features are spread over — its columns, its rows and
     /// each cell's most —, their names apart by spaces (optional).
-    pub const kBananaVParamPropAnalysisGrid: &CStr = c"BananaVParamPropAnalysisGrid";
+    pub const kRegasParamPropAnalysisGrid: &CStr = c"BananaVParamPropAnalysisGrid";
 
     /// For "Motion": a choice parameter saying how features are followed —
     /// Lucas–Kanade, the least sum of absolute differences, or the second
     /// refined by the first (optional).
-    pub const kBananaVParamPropAnalysisFollow: &CStr = c"BananaVParamPropAnalysisFollow";
+    pub const kRegasParamPropAnalysisFollow: &CStr = c"BananaVParamPropAnalysisFollow";
 
     /// For "Motion": a choice parameter saying how many times the frames
     /// are halved for the analysis — not, once, twice (optional; else the
     /// tuning's width or the method's).
-    pub const kBananaVParamPropAnalysisReduction: &CStr = c"BananaVParamPropAnalysisReduction";
+    pub const kRegasParamPropAnalysisReduction: &CStr = c"BananaVParamPropAnalysisReduction";
 
     /// On a multi-line string parameter: the host styles parts of its
     /// text, a string of names apart by spaces — first a hidden string
@@ -166,7 +166,7 @@ pub mod extensions {
     /// runs along with it. The host draws it as a page: its name and clock
     /// on a line, then the line of controls before it (its bar), then the
     /// text across the whole width, dark on white, in its font and size.
-    pub const kBananaVParamPropRichText: &CStr = c"BananaVParamPropRichText";
+    pub const kRegasParamPropRichText: &CStr = c"BananaVParamPropRichText";
 
     /// On a push button: the host follows one of the effect's masks from
     /// the cursor through its event's picture and keyframes it, a string
@@ -176,40 +176,40 @@ pub mod extensions {
     /// precision (Normal, High), mode (Location; Rotation & Location; Size,
     /// Rotation & Location), direction (Forward, Backward, Both) and
     /// keyframe interval (frames).
-    pub const kBananaVParamPropMaskTracking: &CStr = c"BananaVParamPropMaskTracking";
+    pub const kRegasParamPropMaskTracking: &CStr = c"BananaVParamPropMaskTracking";
 
     /// On a push button: the host makes the effect's event as long as the
     /// rest of its media needs played at the rate the double parameter
     /// this names holds, a string (Slow Motion's Adjust Event Length).
-    pub const kBananaVParamPropEventLength: &CStr = c"BananaVParamPropEventLength";
+    pub const kRegasParamPropEventLength: &CStr = c"BananaVParamPropEventLength";
 
     /// On a boolean shown as a button on a line of controls (its short
     /// label in it): how that label is written, a string — "bold" or
     /// "italic", as a word processor's toggles.
-    pub const kBananaVParamPropButtonStyle: &CStr = c"BananaVParamPropButtonStyle";
+    pub const kRegasParamPropButtonStyle: &CStr = c"BananaVParamPropButtonStyle";
 
     /// On a choice: the host shows its options as a row of toggle buttons
     /// with these pictures instead of a list, a string per option — names
     /// the host knows ("alignLeft", "alignCenter", "alignRight"); the
     /// options' labels are the buttons' tooltips.
-    pub const kBananaVParamPropOptionIcons: &CStr = c"BananaVParamPropOptionIcons";
+    pub const kRegasParamPropOptionIcons: &CStr = c"BananaVParamPropOptionIcons";
 
     /// On a double or an integer: values the host offers in a list beside
     /// its box, doubles (a font's sizes); the box shows a whole number
     /// without decimals.
-    pub const kBananaVParamPropSuggested: &CStr = c"BananaVParamPropSuggested";
+    pub const kRegasParamPropSuggested: &CStr = c"BananaVParamPropSuggested";
 
     /// On a push button: the host shows it as a small button with this
     /// picture, a string naming one it knows ("transfer"), its label as
     /// the tooltip; on a line of controls it stands at the line's end.
-    pub const kBananaVParamPropIcon: &CStr = c"BananaVParamPropIcon";
+    pub const kRegasParamPropIcon: &CStr = c"BananaVParamPropIcon";
 
     /// On a push button of a generator: the host gives the other events
     /// of its event's track that the same plug-in makes this one's
     /// settings, each keeping its own values of the parameters this names,
     /// a string of names apart by spaces (Titles & Text's Transfer Text
     /// Properties: their own text).
-    pub const kBananaVParamPropTransfer: &CStr = c"BananaVParamPropTransfer";
+    pub const kRegasParamPropTransfer: &CStr = c"BananaVParamPropTransfer";
 }
 
 /// What every OFX function returns: `names::kOfxStatOK` and the others.

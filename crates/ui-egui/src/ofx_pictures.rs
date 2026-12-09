@@ -1,5 +1,5 @@
 //! Pictures BananaV hands a plug-in when one of its push buttons asks for
-//! one (BananaV's `kBananaVParamPropPicture`, see `bv_ofx_sys::extensions`):
+//! one (BananaV's `kRegasParamPropPicture`, see `bv_ofx_sys::extensions`):
 //! the Video Preview's frame, the effect's own input at the cursor, the
 //! Trimmer's frame or a picture file the user picks — as effects get their
 //! pictures (`bv_engine::frame_picture`, `file_picture`). The clipboard's

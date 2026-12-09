@@ -111,8 +111,8 @@ fn px(img: &ImageRgbaF32, x: u32, y: u32) -> [f32; 4] {
     img.pixel(x, y)
 }
 
-const COOKIE: &str = "org.bananav.CookieCutter";
-const LAYER: &str = "org.bananav.LayerDimensionality";
+const COOKIE: &str = "org.regas.CookieCutter";
+const LAYER: &str = "org.regas.LayerDimensionality";
 
 #[test]
 fn cookie_cutter_describes_itself_as_vegas_does() {

@@ -22,7 +22,7 @@
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::time::Instant;
 
-use bv_ofx_sys::extensions::{kBananaVParamPropInteract, kBananaVParamPropInteractOpen};
+use bv_ofx_sys::extensions::{kRegasParamPropInteract, kRegasParamPropInteractOpen};
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
 
@@ -32,7 +32,7 @@ use crate::ofx::{
 };
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.LayerDimensionality";
+pub(crate) const ID: &CStr = c"org.regas.LayerDimensionality";
 
 pub(crate) const SHADOW: &CStr = c"shadow";
 pub(crate) const SHADOW_TYPE: &CStr = c"shadowType";
@@ -605,10 +605,10 @@ fn describe_in_context(fx: Fx) {
         c"Where the light is: across and up over the frame (its edges at -3 and 3), and how high.",
     );
     // Its box and slider, where the host draws with the draw suite.
-    p.set_ptr(kBananaVParamPropInteract, light_interface as *mut c_void);
+    p.set_ptr(kRegasParamPropInteract, light_interface as *mut c_void);
     p.set_ints(kOfxParamPropInteractPreferedSize, &LIGHT_SIZE);
     // Closed under its triangle at first, as VEGAS's.
-    p.set_int(kBananaVParamPropInteractOpen, 0);
+    p.set_int(kRegasParamPropInteractOpen, 0);
 }
 
 // Rendering.

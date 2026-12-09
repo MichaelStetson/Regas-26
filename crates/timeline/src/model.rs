@@ -335,14 +335,14 @@ impl Generator {
         };
         Some(match *self {
             Generator::SolidColor { rgba } if rgba[3] > 0.0 => plugin(
-                "org.bananav.SolidColor",
+                "org.regas.SolidColor",
                 [1, 0],
                 "Solid Color",
                 vec![("color", color(rgba))],
             ),
             // Its list's SMPTE bars (NTSC).
             Generator::ColorBars => plugin(
-                "org.bananav.TestPattern",
+                "org.regas.TestPattern",
                 [2, 1],
                 "Test Pattern",
                 vec![("testPatternType", num(&[5.0]))],
@@ -351,7 +351,7 @@ impl Generator {
             Generator::Checkerboard { size } => {
                 let w = tidy(f64::from(size.max(1)) / f64::from(width.max(1)));
                 plugin(
-                    "org.bananav.Checkerboard",
+                    "org.regas.Checkerboard",
                     [2, 1],
                     "Checkerboard",
                     vec![
@@ -376,7 +376,7 @@ impl Generator {
                 let lo = tidy(ends.iter().copied().fold(f64::MAX, f64::min));
                 let hi = tidy(ends.iter().copied().fold(f64::MIN, f64::max));
                 plugin(
-                    "org.bananav.ColorGradient",
+                    "org.regas.ColorGradient",
                     [2, 0],
                     "Color Gradient",
                     vec![
@@ -2825,7 +2825,16 @@ impl Project {
     }
 
     pub fn from_json(s: &str) -> Result<Project, serde_json::Error> {
-        let mut p: Project = serde_json::from_str(s)?;
+        let normalized;
+        let input = if s.contains("org.bananav.") {
+            normalized = s
+                .replace("org.bananav.bananasplit.", "org.regas.fx.")
+                .replace("org.bananav.", "org.regas.");
+            normalized.as_str()
+        } else {
+            s
+        };
+        let mut p: Project = serde_json::from_str(input)?;
         for t in &mut p.tracks {
             t.sort();
         }
@@ -3119,7 +3128,7 @@ mod generator_upgrade_tests {
         };
         // Color Bars: Test Pattern's SMPTE bars, and its name.
         let fx = plugin(bars).expect("bars");
-        assert_eq!(fx.id, "org.bananav.TestPattern");
+        assert_eq!(fx.id, "org.regas.TestPattern");
         assert_eq!(num(&fx, "testPatternType"), [5.0]);
         assert_eq!(q.media(bars).unwrap().name, "Test Pattern");
         // A solid color keeps its color; an empty event and a tone stay.
@@ -3134,7 +3143,7 @@ mod generator_upgrade_tests {
         assert_eq!(num(&fx, "tileDimensionsWidth"), [96.0 / width]);
         // Across the frame, from its left edge to its right one.
         let fx = plugin(ramp).expect("ramp");
-        assert_eq!(fx.id, "org.bananav.ColorGradient");
+        assert_eq!(fx.id, "org.regas.ColorGradient");
         assert_eq!(num(&fx, "distance1"), [-0.5]);
         assert_eq!(num(&fx, "distance2"), [0.5]);
         assert_eq!(num(&fx, "color2"), [0.0, 0.0, 1.0, 1.0]);

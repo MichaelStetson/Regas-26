@@ -1,5 +1,5 @@
 //! A mask's own tracking (Bézier Masking's Tracking › Start; BananaV's
-//! `kBananaVParamPropMaskTracking` on the button), as VEGAS's Help
+//! `kRegasParamPropMaskTracking` on the button), as VEGAS's Help
 //! describes it ("Motion tracking a mask"): from the cursor the mask's
 //! box is followed through the event's own picture — forward, backward or
 //! both ways, at Normal or High Precision — by the engine's tracker, and

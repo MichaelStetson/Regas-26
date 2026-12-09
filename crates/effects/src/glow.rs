@@ -24,7 +24,7 @@ use crate::kit::{Buf, Grid};
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.Glow";
+pub(crate) const ID: &CStr = c"org.regas.Glow";
 
 /// The parameters (BananaV's earlier Glow's names, so its projects open).
 const GLOW: &CStr = c"glowPercent";

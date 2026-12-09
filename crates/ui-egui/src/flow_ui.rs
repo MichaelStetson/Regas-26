@@ -1,5 +1,5 @@
 //! Slow Motion's Adjust Event Length on the interface's side (BananaV's
-//! `kBananaVParamPropEventLength`, `ofx::LengthAsk`): the effect's event
+//! `kRegasParamPropEventLength`, `ofx::LengthAsk`): the effect's event
 //! made as long as the rest of its media needs at the effect's playback
 //! rate, so no frame is cut off (one undo step).
 

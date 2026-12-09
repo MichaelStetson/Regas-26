@@ -10,7 +10,7 @@ use bv_ofx::{
     RenderRequest, Setup, Value, View,
 };
 
-const FILL: &str = "org.bananav.BlackBarFill";
+const FILL: &str = "org.regas.BlackBarFill";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

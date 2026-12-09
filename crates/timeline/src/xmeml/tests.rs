@@ -827,7 +827,7 @@ fn a_project_comes_back_as_it_went() {
     // As BananaV's Solid Color draws it.
     assert!(matches!(
         shows(rs[0]),
-        MediaSource::Generated(Generator::Plugin(fx)) if fx.id == "org.bananav.SolidColor"
+        MediaSource::Generated(Generator::Plugin(fx)) if fx.id == "org.regas.SolidColor"
     ));
     let marks: Vec<(i64, &str)> = back
         .markers

@@ -27,7 +27,7 @@ use crate::kit::Buf;
 use crate::ofx::{Fx, Image, Props, for_rows, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.UnsharpMask";
+pub(crate) const ID: &CStr = c"org.regas.UnsharpMask";
 
 const AMOUNT: &CStr = c"amount";
 const RADIUS: &CStr = c"radius";

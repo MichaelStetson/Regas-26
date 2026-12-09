@@ -2210,7 +2210,7 @@ mod tests {
         assert_eq!(app.compositor_target(), Some((v, false)));
         assert!(app.compositor_window.is_none());
         let fx = bv_timeline::PluginFx {
-            id: "org.bananav.HeightMap".into(),
+            id: "org.regas.HeightMap".into(),
             version: [1, 0],
             name: "Height Map".into(),
             params: Default::default(),
@@ -2218,7 +2218,7 @@ mod tests {
         app.apply_compositor(v, false, fx);
         let t = app.project().track(v).unwrap();
         assert_eq!(t.composite_mode, bv_timeline::CompositeMode::Custom);
-        assert_eq!(t.compositor.as_ref().unwrap().id, "org.bananav.HeightMap");
+        assert_eq!(t.compositor.as_ref().unwrap().id, "org.regas.HeightMap");
         assert!(app.compositor_pick.is_none());
         assert!(app.compositor_window.is_some());
         // Back to Source Alpha and to Custom: the compositor is kept.

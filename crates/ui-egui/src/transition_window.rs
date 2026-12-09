@@ -21,7 +21,7 @@ impl BananaApp {
     /// 3D Fly In/Out, its FX window open when `open`. Whether there was
     /// one.
     pub fn transition_for_review(&mut self, open: bool) -> bool {
-        self.transition_plugin_for_review("org.bananav.FlyInOut3D", None, open)
+        self.transition_plugin_for_review("org.regas.FlyInOut3D", None, open)
     }
 
     /// For review: the first crossfade of the first video track given the

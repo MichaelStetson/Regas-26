@@ -20,7 +20,7 @@ use crate::kit::{Buf, Grid};
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.GaussianBlur";
+pub(crate) const ID: &CStr = c"org.regas.GaussianBlur";
 
 /// The parameters (BananaV's earlier Gaussian Blur's names, so its
 /// projects open).

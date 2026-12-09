@@ -17,7 +17,7 @@ use crate::kit::{Buf, Grid};
 use crate::ofx::{Fx, Props, is, suites};
 use crate::stabilization_360::{Turn, turned};
 
-pub(crate) const ID: &CStr = c"org.bananav.SceneRotation";
+pub(crate) const ID: &CStr = c"org.regas.SceneRotation";
 
 const ANGLES: [&CStr; 3] = [c"xAngle", c"yAngle", c"zAngle"];
 const STEREO: &CStr = c"stereo";

@@ -46,31 +46,31 @@ fn dimensions(ty: bv_ofx::ParamType) -> Option<usize> {
 const NATIVE_TRANSITIONS: [(&str, &str); 7] = [
     (
         "5856937C-3603-4378-83CF-889423820F39",
-        "org.bananav.Portals",
+        "org.regas.Portals",
     ),
     (
         "BF8EF6DA-4ED5-4F9C-B549-919490F88B2F",
-        "org.bananav.VenetianBlinds",
+        "org.regas.VenetianBlinds",
     ),
     (
         "F4D82040-D40F-44AD-BB24-6AAB29DC21F1",
-        "org.bananav.Cascade3D",
+        "org.regas.Cascade3D",
     ),
     (
         "573FA5A1-F314-4539-9BB1-77FA92D4E7CD",
-        "org.bananav.FlyInOut3D",
+        "org.regas.FlyInOut3D",
     ),
     (
         "E38B2B4A-BA99-4F67-B533-1997297850DD",
-        "org.bananav.Shuffle3D",
+        "org.regas.Shuffle3D",
     ),
     (
         "C843A552-AAEB-411C-8481-CF4C52A336E3",
-        "org.bananav.Blinds3D",
+        "org.regas.Blinds3D",
     ),
     (
         "E97A8331-D099-440D-AAC5-9B7CC856AE9F",
-        "org.bananav.GradientWipe",
+        "org.regas.GradientWipe",
     ),
 ];
 
@@ -138,7 +138,7 @@ fn native_settings(id: &str, d: &[u8]) -> Vec<(&'static str, Vec<f64>)> {
         let w = |name: &'static str, at: usize| (name, whole(at).map(|v| vec![v]));
         let f = |name: &'static str, at: usize| (name, long(at).map(|v| vec![v]));
         match id {
-            "org.bananav.Portals" => {
+            "org.regas.Portals" => {
                 let channel = |at: usize| {
                     bytes(at, 4)
                         .and_then(|b| b.try_into().ok())
@@ -156,23 +156,23 @@ fn native_settings(id: &str, d: &[u8]) -> Vec<(&'static str, Vec<f64>)> {
                     ("borderColor", color),
                 ]
             }
-            "org.bananav.VenetianBlinds" => {
+            "org.regas.VenetianBlinds" => {
                 vec![f("blinds", 0), f("angle", 8), f("feather", 16)]
             }
-            "org.bananav.Cascade3D" => vec![
+            "org.regas.Cascade3D" => vec![
                 w("divisions", 0),
                 w("direction", 4),
                 f("twist", 8),
                 f("specularLight", 16),
             ],
-            "org.bananav.Blinds3D" => vec![
+            "org.regas.Blinds3D" => vec![
                 w("divisions", 0),
                 w("extraSpins", 4),
                 f("stagger", 8),
                 f("specularLight", 16),
                 w("direction", 24),
             ],
-            "org.bananav.FlyInOut3D" => vec![
+            "org.regas.FlyInOut3D" => vec![
                 f("farX", 0),
                 f("farY", 8),
                 f("farZ", 16),
@@ -182,8 +182,8 @@ fn native_settings(id: &str, d: &[u8]) -> Vec<(&'static str, Vec<f64>)> {
                 f("specularLight", 48),
                 w("direction", 56),
             ],
-            "org.bananav.Shuffle3D" => vec![f("specularLight", 0)],
-            "org.bananav.GradientWipe" => vec![f("thresholdBlend", 40)],
+            "org.regas.Shuffle3D" => vec![f("specularLight", 0)],
+            "org.regas.GradientWipe" => vec![f("thresholdBlend", 40)],
             _ => Vec::new(),
         }
     };
@@ -240,13 +240,13 @@ fn effect_in(e: &DocEffect, rate: FrameRate) -> Option<Effect> {
     if let Some(class) = &e.native {
         if class.eq_ignore_ascii_case(crate::veg_generators::COLOR_GRADIENT_CLASS) {
             return own_generator(
-                "org.bananav.ColorGradient",
+                "org.regas.ColorGradient",
                 crate::veg_generators::gradient_in(&e.native_data, &e.native_keys, rate)?,
             );
         }
         if class.eq_ignore_ascii_case(crate::veg_generators::CREDIT_ROLL_CLASS) {
             return own_generator(
-                "org.bananav.CreditRoll",
+                "org.regas.CreditRoll",
                 crate::veg_generators::credit_in(&e.native_data)?,
             );
         }
@@ -257,14 +257,14 @@ fn effect_in(e: &DocEffect, rate: FrameRate) -> Option<Effect> {
     // Titles & Text: its rich text and settings as BananaV's.
     if short.eq_ignore_ascii_case("titlesandtext") {
         return own_generator(
-            "org.bananav.TitlesText",
+            "org.regas.TitlesText",
             crate::veg_generators::titles_in(e, rate),
         );
     }
     let names = [short, short.strip_suffix("Transition").unwrap_or(short)];
     let same = |i: &&std::sync::Arc<bv_ofx::PluginInfo>| {
         let last = i.identifier.rsplit('.').next().unwrap_or_default();
-        i.identifier.starts_with("org.bananav.")
+        i.identifier.starts_with("org.regas.")
             && names
                 .iter()
                 .any(|n| plain(&i.label) == plain(n) || plain(last) == plain(n))
@@ -399,9 +399,9 @@ fn effect_out(e: &Effect, rate: FrameRate) -> Option<DocEffect> {
     let known = bv_ofx::registry().known();
     let info = known.iter().find(|i| i.identifier == fx.id);
     let plugin = match (fx.id.as_str(), info) {
-        ("org.bananav.WarpFlow", _) => "de.magix:WarpFlowTransition".to_string(),
-        ("org.bananav.GLTransition", _) => "de.magix:glTransition".to_string(),
-        (id, Some(i)) if id.starts_with("org.bananav.") => {
+        ("org.regas.WarpFlow", _) => "de.magix:WarpFlowTransition".to_string(),
+        ("org.regas.GLTransition", _) => "de.magix:glTransition".to_string(),
+        (id, Some(i)) if id.starts_with("org.regas.") => {
             format!("{VEG_PLUGINS}{}", plain(&i.label))
         }
         _ => fx.id.clone(),

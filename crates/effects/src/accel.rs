@@ -918,7 +918,7 @@ pub fn reads_other_frames(id: &str, values: Values<'_>) -> bool {
 }
 
 /// GL Transition's identifier.
-pub const GL_TRANSITION_ID: &str = "org.bananav.GLTransition";
+pub const GL_TRANSITION_ID: &str = "org.regas.GLTransition";
 
 /// GL Transition's kernel on the card with `values` at `progress` over
 /// pictures `w` × `h`: its WGSL (after WGSL's prelude; entry point
@@ -934,9 +934,9 @@ pub fn gl_transition_card(
 }
 
 /// Motion Blur's, Slow Motion's and Warp Flow's identifiers.
-const BLUR_ID: &str = "org.bananav.MotionBlur";
-const SLOW_ID: &str = "org.bananav.SlowMotion";
-pub const WARP_FLOW_ID: &str = "org.bananav.WarpFlow";
+const BLUR_ID: &str = "org.regas.MotionBlur";
+const SLOW_ID: &str = "org.regas.SlowMotion";
+pub const WARP_FLOW_ID: &str = "org.regas.WarpFlow";
 
 /// A frame made between two pictures along the motion back from the
 /// second to the first (`optical_flow`'s `made_between`): the flow's

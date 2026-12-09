@@ -1408,7 +1408,7 @@ impl BananaApp {
     /// keyframes area open and View › Show OFX Effect Envelopes (Beta) on
     /// (screen tests).
     pub fn ofx_envelopes_for_review(&mut self) -> bool {
-        let id = "org.bananav.BrightnessContrast".to_string();
+        let id = "org.regas.BrightnessContrast".to_string();
         let made = self.modify(|p| {
             let t = p.tracks.iter().find(|t| t.kind == TrackKind::Video)?.id;
             let rate = p.settings.frame_rate;

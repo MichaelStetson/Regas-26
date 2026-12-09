@@ -9,7 +9,7 @@ use bv_ofx::{
     Animation, Binary, ClipSource, Context, Instance, Plugin, RenderRequest, Setup, Value,
 };
 
-const UNSHARP: &str = "org.bananav.UnsharpMask";
+const UNSHARP: &str = "org.regas.UnsharpMask";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

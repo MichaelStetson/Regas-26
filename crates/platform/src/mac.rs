@@ -706,7 +706,7 @@ unsafe extern "C" {
 
 const ROLES_ALL: u32 = 0xFFFF_FFFF;
 
-/// The type the system gives files ending in `.ext` ("org.bananav.project"
+/// The type the system gives files ending in `.ext` ("org.regas.project"
 /// once BananaV.app is known to it).
 fn content_type(ext: &str) -> Option<Owned> {
     let tag = cf::string(ext);
@@ -720,7 +720,7 @@ fn content_type(ext: &str) -> Option<Owned> {
     }
 }
 
-/// BananaV's bundle identifier ("org.bananav.BananaV"), when it runs from
+/// BananaV's bundle identifier ("org.regas.BananaV"), when it runs from
 /// its application bundle.
 fn own_identifier() -> Option<String> {
     bv_apple::Bundle::main()?.identifier()

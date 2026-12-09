@@ -18,7 +18,7 @@ use crate::accel::Values;
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.BlackAndWhite";
+pub(crate) const ID: &CStr = c"org.regas.BlackAndWhite";
 
 /// The parameter (BananaV's earlier Black and White's name, so its
 /// projects open).

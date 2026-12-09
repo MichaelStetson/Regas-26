@@ -26,7 +26,7 @@ use crate::accel::Values;
 use crate::ofx::{Fx, Props, for_rows, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.Border";
+pub(crate) const ID: &CStr = c"org.regas.Border";
 
 const TYPE: &CStr = c"type";
 const SIZE: &CStr = c"size";
@@ -390,7 +390,7 @@ fn describe_in_context(fx: Fx) {
         kOfxParamPropHint,
         c"The border's color; its alpha lets what is under it show.",
     );
-    p.set_str(bv_ofx_sys::extensions::kBananaVParamPropColorModel, c"RGB");
+    p.set_str(bv_ofx_sys::extensions::kRegasParamPropColorModel, c"RGB");
 }
 
 fn render(fx: Fx, args: Props) -> OfxStatus {

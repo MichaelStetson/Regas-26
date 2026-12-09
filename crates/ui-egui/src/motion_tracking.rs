@@ -45,9 +45,9 @@ pub(crate) struct MotionWindow {
 }
 
 /// The location parameter names of BananaV's Bézier Masking's first mask.
-const BEZIER_ID: &str = "org.bananav.BezierMasking";
+const BEZIER_ID: &str = "org.regas.BezierMasking";
 /// BananaV's Picture In Picture.
-const PIP_ID: &str = "org.bananav.PictureInPicture";
+const PIP_ID: &str = "org.regas.PictureInPicture";
 
 impl BananaApp {
     /// Tools › Video › Motion Tracking: the window on the picked video

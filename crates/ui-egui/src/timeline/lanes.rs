@@ -5920,7 +5920,7 @@ impl BananaApp {
     pub fn fade_transitions_for_review(&mut self) {
         self.sync_offset_for_review();
         let push = bv_timeline::PluginFx {
-            id: "org.bananav.Push".into(),
+            id: "org.regas.Push".into(),
             version: [1, 0],
             name: "Push".into(),
             params: Default::default(),
@@ -7133,7 +7133,7 @@ mod drop_tests {
         };
         let (sunset, checker) = (at(&app, s(4)), at(&app, s(10)));
         let fx = bv_timeline::PluginFx {
-            id: "org.bananav.Push".into(),
+            id: "org.regas.Push".into(),
             version: [1, 0],
             name: "Push".into(),
             params: Default::default(),

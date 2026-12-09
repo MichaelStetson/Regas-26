@@ -6,7 +6,7 @@ use std::ffi::{c_char, c_void};
 use std::time::Instant;
 
 use bv_effects::host::{Clicks, Draw, Fx as Host, Props, interact_props, is, near_handle, redraw};
-use bv_ofx_sys::extensions::kBananaVInteractPropModifiers;
+use bv_ofx_sys::extensions::kRegasInteractPropModifiers;
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
 
@@ -521,7 +521,7 @@ pub(crate) fn main(
         return kOfxStatOK;
     }
     let pen: [f64; 2] = args.dbls(kOfxInteractPropPenPosition);
-    let keys = args.int(kBananaVInteractPropModifiers, 0);
+    let keys = args.int(kRegasInteractPropModifiers, 0);
     if is(action, kOfxInteractActionPenDown) {
         // The last drawn is over the others.
         let near = grips(fx, &v, s)

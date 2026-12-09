@@ -1,10 +1,10 @@
 //! 360° Video Stabilization, as VEGAS's: its panel — Stereoscopy, Analyze
 //! Motion Data, Clear Motion Data, Exclude Views and Smoothing (a window
 //! in frames) — and its work: Analyze Motion Data has the host find each
-//! frame's turn to the next (BananaV's `kBananaVParamPropAnalysis`
+//! frame's turn to the next (BananaV's `kRegasParamPropAnalysis`
 //! "Rotation": a rotation vector a line, radians), over the picture of one
 //! eye when Stereoscopy says the frame holds two, leaving out the poles
-//! Exclude Views names (`kBananaVParamPropAnalysisExclude` reading the
+//! Exclude Views names (`kRegasParamPropAnalysisExclude` reading the
 //! hidden Excluded the plug-in keeps in the host's order); the turns are
 //! smoothed by Video Stabilization's Blackman window Smoothing frames long
 //! (its ends mirrored), and each
@@ -23,7 +23,7 @@ use crate::accel::{Plan, Values};
 use crate::kit::{Buf, Grid};
 use crate::ofx::{Fx, Props, is, suites};
 
-pub(crate) const ID: &CStr = c"org.bananav.VideoStabilization360";
+pub(crate) const ID: &CStr = c"org.regas.VideoStabilization360";
 
 const STEREO: &CStr = c"stereo";
 const ANALYZE: &CStr = c"analyze";
@@ -373,10 +373,10 @@ fn describe_in_context(fx: Fx) {
         kOfxParamPropHint,
         c"The analysis is performed to determine the motion data.",
     );
-    p.set_str(x::kBananaVParamPropAnalysis, c"Rotation");
-    p.set_str(x::kBananaVParamPropAnalysisParam, MOTION);
-    p.set_str(x::kBananaVParamPropAnalysisExclude, EXCLUDED);
-    p.set_str(x::kBananaVParamPropAnalysisLayout, STEREO);
+    p.set_str(x::kRegasParamPropAnalysis, c"Rotation");
+    p.set_str(x::kRegasParamPropAnalysisParam, MOTION);
+    p.set_str(x::kRegasParamPropAnalysisExclude, EXCLUDED);
+    p.set_str(x::kRegasParamPropAnalysisLayout, STEREO);
     let p = fx.define_param(kOfxParamTypePushButton, CLEAR, c"Clear Motion Data");
     p.set_str(
         kOfxParamPropHint,

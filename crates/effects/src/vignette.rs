@@ -28,7 +28,7 @@ use crate::ofx::{Fx, Props, is, suites};
 use crate::spatial::TIE;
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.Vignette";
+pub(crate) const ID: &CStr = c"org.regas.Vignette";
 
 /// The parameters (BananaV's earlier Vignette's names, so its projects
 /// open).
@@ -326,7 +326,7 @@ fn describe_in_context(fx: Fx) {
         c"The vignette's color; its alpha says how much it covers.",
     );
     // VEGAS's picker opens in RGB here.
-    p.set_str(bv_ofx_sys::extensions::kBananaVParamPropColorModel, c"RGB");
+    p.set_str(bv_ofx_sys::extensions::kRegasParamPropColorModel, c"RGB");
     let p = fx.define_param(kOfxParamTypeBoolean, INVERT, c"Invert");
     p.set_int(kOfxParamPropDefault, 0);
     // It animates, as VEGAS's does (with its clock).

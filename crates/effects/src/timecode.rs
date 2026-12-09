@@ -16,7 +16,7 @@
 //! Frames shows three decimals, and numbers take the interface's decimal
 //! separator, as VEGAS's take the computer's.
 //!
-//! The time comes from BananaV's host (`kBananaVImageEffectPropTimelineTime`:
+//! The time comes from BananaV's host (`kRegasImageEffectPropTimelineTime`:
 //! an event's effect counts its own time from the event's start); other
 //! hosts' time is their project's already.
 #![allow(unsafe_code)]
@@ -24,7 +24,7 @@
 use std::ffi::{CStr, c_char, c_int, c_void};
 
 use bv_core::{FrameRate, Tick, timecode};
-use bv_ofx_sys::extensions::kBananaVImageEffectPropTimelineTime;
+use bv_ofx_sys::extensions::kRegasImageEffectPropTimelineTime;
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
 
@@ -33,7 +33,7 @@ use crate::ofx::{Fx, Props, for_rows, is, suites};
 use crate::text::{self, Coverage};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.Timecode";
+pub(crate) const ID: &CStr = c"org.regas.Timecode";
 
 const FORMAT: &CStr = c"format";
 const HORIZONTAL: &CStr = c"horizontal";
@@ -399,7 +399,7 @@ fn render(fx: Fx, args: Props) -> OfxStatus {
     let rate = if rate > 0.0 { rate } else { 30.0 };
     // The frame's time on the ruler: BananaV's host says it; others' time
     // is their project's.
-    let seconds = args.dbl_or(kBananaVImageEffectPropTimelineTime, f64::NAN);
+    let seconds = args.dbl_or(kRegasImageEffectPropTimelineTime, f64::NAN);
     let seconds = if seconds.is_finite() {
         seconds
     } else {

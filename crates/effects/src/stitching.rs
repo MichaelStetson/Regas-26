@@ -29,7 +29,7 @@ use crate::kit::Buf;
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.DualFishEyeStitching";
+pub(crate) const ID: &CStr = c"org.regas.DualFishEyeStitching";
 
 const FOV: &CStr = c"fov";
 const LEFT: &CStr = c"orientLeft";

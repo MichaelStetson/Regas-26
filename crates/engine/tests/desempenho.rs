@@ -344,8 +344,8 @@ fn playing_through_a_transition() {
         .is_some();
     let mut kinds = vec![
         ("crossfade", None),
-        ("Linear Wipe", Some(("org.bananav.LinearWipe", [1, 0]))),
-        ("GL Transition", Some(("org.bananav.GLTransition", [2, 0]))),
+        ("Linear Wipe", Some(("org.regas.LinearWipe", [1, 0]))),
+        ("GL Transition", Some(("org.regas.GLTransition", [2, 0]))),
     ];
     if third_party {
         kinds.push((
@@ -597,7 +597,7 @@ fn playing_transitions_between_events_with_effects() {
     let base = crossfade_project();
     let ids: Vec<bv_timeline::ClipId> = base.tracks[0].clips.iter().map(|c| c.id).collect();
     let list = std::env::var("BV_TRANSITIONS")
-        .unwrap_or_else(|_| "org.bananav.Push,org.bananav.CrossEffect".into());
+        .unwrap_or_else(|_| "org.regas.Push,org.regas.CrossEffect".into());
     let mut transitions: Vec<Option<String>> = vec![None];
     transitions.extend(list.split(',').map(|s| Some(s.trim().to_string())));
     let only_effects = std::env::var_os("BV_EFFECTS").is_some();
@@ -627,8 +627,8 @@ fn playing_transitions_between_events_with_effects() {
                 let c = p.clip_mut(id).unwrap();
                 if effects {
                     c.effects = vec![
-                        Effect::plugin(fx("org.bananav.Border")),
-                        Effect::plugin(fx("org.bananav.GaussianBlur")),
+                        Effect::plugin(fx("org.regas.Border")),
+                        Effect::plugin(fx("org.regas.GaussianBlur")),
                     ];
                 }
             }

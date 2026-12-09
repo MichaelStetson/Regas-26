@@ -10,7 +10,7 @@ use bv_effects::host::{
     Fx as Host, Image, Param as HostParam, Props, for_chunks, is, put_pixel, read_pixel, rgba_row,
     set_host, suites,
 };
-use bv_ofx_sys::extensions::{kBananaVParamPropLogarithmic, kBananaVParamPropMaskTracking};
+use bv_ofx_sys::extensions::{kRegasParamPropLogarithmic, kRegasParamPropMaskTracking};
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
 
@@ -22,7 +22,7 @@ use crate::overlay;
 pub const BINARY: &str = "Regas FX";
 
 /// The identifiers of the pack's plug-ins start with it.
-pub const ID_PREFIX: &str = "org.bananav.bananasplit.";
+pub const ID_PREFIX: &str = "org.regas.fx.";
 
 /// The pack's grouping, before each group's own name.
 pub const GROUPING: &str = "Regas FX";
@@ -470,7 +470,7 @@ fn define(host: Host, p: &Param) -> Props {
             d.set_int(kOfxParamPropDigits, digits(show[0], show[1]));
             // Scales and sizes whose ends are far apart.
             if show[0] > 0.0 && show[1] / show[0] >= 50.0 {
-                d.set_int(kBananaVParamPropLogarithmic, 1);
+                d.set_int(kRegasParamPropLogarithmic, 1);
             }
             d
         }
@@ -522,7 +522,7 @@ fn define(host: Host, p: &Param) -> Props {
         }
         Shape::Button(spec) => {
             let d = host.define_param(kOfxParamTypePushButton, &name, &label);
-            d.set_str(kBananaVParamPropMaskTracking, &c(spec));
+            d.set_str(kRegasParamPropMaskTracking, &c(spec));
             d
         }
         Shape::Section(_) | Shape::End => host.define_param(kOfxParamTypeGroup, &name, &label),

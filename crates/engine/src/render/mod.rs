@@ -1507,7 +1507,7 @@ mod tests {
         let e = p.insert_media(bars, Tick::ZERO, Some(v), None).unwrap()[0];
         let _ = p.trim_end(e, Tick::from_seconds(1));
         p.clip_mut(e).unwrap().effects = vec![bv_timeline::Effect::plugin(bv_timeline::PluginFx {
-            id: "org.bananav.Timecode".into(),
+            id: "org.regas.Timecode".into(),
             version: [1, 0],
             name: "Timecode".into(),
             params: Default::default(),

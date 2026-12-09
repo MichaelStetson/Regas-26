@@ -1285,7 +1285,7 @@ impl BananaApp {
     pub fn effect_drag_for_review(&mut self) {
         self.media_drag = Some(crate::app::MediaDrag::Effect(bv_timeline::Effect::plugin(
             bv_timeline::PluginFx {
-                id: "org.bananav.BrightnessContrast".into(),
+                id: "org.regas.BrightnessContrast".into(),
                 version: [1, 0],
                 name: "Brightness and Contrast".into(),
                 params: Default::default(),

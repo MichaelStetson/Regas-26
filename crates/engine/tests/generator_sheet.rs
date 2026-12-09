@@ -12,11 +12,11 @@ use bv_engine::plugins::{PresetValue, own_presets, register_own};
 use bv_timeline::{Generator, MediaInfo, PluginFx, PluginParam, PluginValue, ProjectSettings};
 
 const IDS: [&str; 5] = [
-    "org.bananav.Checkerboard",
-    "org.bananav.ColorGradient",
-    "org.bananav.NoiseTexture",
-    "org.bananav.TestPattern",
-    "org.bananav.CreditRoll",
+    "org.regas.Checkerboard",
+    "org.regas.ColorGradient",
+    "org.regas.NoiseTexture",
+    "org.regas.TestPattern",
+    "org.regas.CreditRoll",
 ];
 
 /// A preset's picture, `w` × `h`, as 8-bit RGB over a checkerboard where

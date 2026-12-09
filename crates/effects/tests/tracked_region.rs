@@ -22,7 +22,7 @@ fn values(v: &[(&str, &[f64])]) -> Vec<(String, Value)> {
 fn a_picture_in_picture_gives_its_picture() {
     // Half the frame, in its middle: from a quarter to three quarters.
     let v = values(&[("location", &[0.5, 0.5]), ("scaleX", &[0.5])]);
-    let q = tracked_region("org.bananav.PictureInPicture", Values(&v), 16.0 / 9.0, 0)
+    let q = tracked_region("org.regas.PictureInPicture", Values(&v), 16.0 / 9.0, 0)
         .expect("a region");
     assert!(
         near(q, [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]]),
@@ -40,12 +40,12 @@ fn a_bezier_mask_gives_its_box() {
         ("location1", &[0.3, 0.6]),
     ]);
     let q =
-        tracked_region("org.bananav.BezierMasking", Values(&v), 16.0 / 9.0, 1).expect("a region");
+        tracked_region("org.regas.BezierMasking", Values(&v), 16.0 / 9.0, 1).expect("a region");
     assert!(
         near(q, [[0.1, 0.3], [0.5, 0.3], [0.5, 0.5], [0.1, 0.5]]),
         "{q:?}"
     );
     // The second mask is off at first; other effects give none.
-    assert!(tracked_region("org.bananav.BezierMasking", Values(&v), 16.0 / 9.0, 2).is_none());
-    assert!(tracked_region("org.bananav.Crop", Values(&v), 16.0 / 9.0, 1).is_none());
+    assert!(tracked_region("org.regas.BezierMasking", Values(&v), 16.0 / 9.0, 2).is_none());
+    assert!(tracked_region("org.regas.Crop", Values(&v), 16.0 / 9.0, 1).is_none());
 }

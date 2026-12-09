@@ -1371,7 +1371,7 @@ impl BananaApp {
             for m in &mut p.media {
                 if let bv_timeline::MediaSource::Generated(bv_timeline::Generator::Plugin(fx)) =
                     &mut m.source
-                    && fx.id == "org.bananav.ColorGradient"
+                    && fx.id == "org.regas.ColorGradient"
                 {
                     fx.params.insert("aspectRatioAngle".into(), keyed(-90.0));
                 }
@@ -2416,7 +2416,7 @@ impl BananaApp {
         matches!(
             g,
             Generator::Plugin(fx)
-                if fx.id == bv_engine::plugins::TITLES_ID || fx.id == "org.bananav.CreditRoll"
+                if fx.id == bv_engine::plugins::TITLES_ID || fx.id == "org.regas.CreditRoll"
         )
     }
 
@@ -3785,7 +3785,7 @@ impl BananaApp {
                 )
             };
             let mut fx = bv_timeline::PluginFx {
-                id: "org.bananav.Pixelate".into(),
+                id: "org.regas.Pixelate".into(),
                 version: [1, 0],
                 name: "Pixelate".into(),
                 params: Default::default(),
@@ -4144,7 +4144,7 @@ impl BananaApp {
     /// compositor's settings open, the cursor at 2 s.
     pub fn compositors_for_review(&mut self) {
         self.compositor_for_review(
-            "org.bananav.DisplacementMap",
+            "org.regas.DisplacementMap",
             "Red Shifts Horizontally, Green Shifts Vertically",
         );
     }

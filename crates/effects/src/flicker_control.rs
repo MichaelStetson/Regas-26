@@ -18,7 +18,7 @@ use crate::kit::{Buf, Spec, Vals, define};
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.FlickerControl";
+pub(crate) const ID: &CStr = c"org.regas.FlickerControl";
 
 const MODE: &CStr = c"mode";
 const FREQUENCY: &CStr = c"frequency";
@@ -455,7 +455,7 @@ pub fn level(v: f32) -> usize {
 }
 
 /// The frames' color histograms as the host writes them for Calculate
-/// (BananaV's `kBananaVParamPropAnalysis` "ColorHistograms"): a first line
+/// (BananaV's `kRegasParamPropAnalysis` "ColorHistograms"): a first line
 /// `bvcolors 1 <levels>`, then a line a frame — its time (the effect's, in
 /// frames), then the counts of its red, green and blue levels.
 pub fn histograms_text(frames: &[(f64, [Vec<u64>; 3])]) -> String {
@@ -871,11 +871,11 @@ fn describe_in_context(fx: Fx) {
     p.set_str(kOfxParamPropHint, c"Starts the analysis.");
     p.set_int(kOfxParamPropSecret, 1);
     p.set_str(
-        bv_ofx_sys::extensions::kBananaVParamPropAnalysis,
+        bv_ofx_sys::extensions::kRegasParamPropAnalysis,
         c"ColorHistograms",
     );
     p.set_str(
-        bv_ofx_sys::extensions::kBananaVParamPropAnalysisParam,
+        bv_ofx_sys::extensions::kRegasParamPropAnalysisParam,
         HISTOGRAMS,
     );
     let p = fx.define_param(kOfxParamTypePushButton, RESET, c"Reset");

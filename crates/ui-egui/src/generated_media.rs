@@ -198,7 +198,7 @@ impl BananaApp {
                 .find(|(_, c)| {
                     p.media(c.media).is_some_and(|m| match &m.source {
                         MediaSource::Generated(Generator::Plugin(fx))
-                            if fx.id == "org.bananav.ColorGradient" =>
+                            if fx.id == "org.regas.ColorGradient" =>
                         {
                             true
                         }

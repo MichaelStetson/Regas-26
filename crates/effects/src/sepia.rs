@@ -23,7 +23,7 @@ use crate::accel::Values;
 use crate::ofx::{Fx, Props, is, suites};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.Sepia";
+pub(crate) const ID: &CStr = c"org.regas.Sepia";
 
 /// The parameters (BananaV's earlier Sepia's names, so its projects open).
 const COLOR: &CStr = c"color";

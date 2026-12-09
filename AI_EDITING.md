@@ -96,7 +96,7 @@ In headless mode, start by calling `new_project` or `open_project`, make edits, 
    - Example (`L = 0.26s`):
      - Clip 1: `at: 0.00, length: 3.00` (ends at `3.00`)
      - Clip 2: `at: 2.74, length: 3.00` (overlaps `2.74..3.00`)
-     - Call `set_transition` on Clip 2: `{"event": <clip2_id>, "side": "in", "effect": "org.bananav.bananasplit.BlurDissolve", "length": 0.26}`.
+     - Call `set_transition` on Clip 2: `{"event": <clip2_id>, "side": "in", "effect": "org.regas.fx.BlurDissolve", "length": 0.26}`.
    - Also place matching clip audio on Track `1` at low gain (`set_event` with `level: 0.18`, `fade_in: 0.06`, `fade_out: 0.06`) so hit sounds stay audible without overpowering the music.
 7. **Keep visuals clean unless the user asks for heavy stylization**:
    - Do **not** blindly stack heavy vignettes, strong sharpen, or camera shakes unless requested — clean source footage + smooth transitions + frame blending looks far better than over-processed clips.
@@ -159,32 +159,32 @@ Call `list_available_effects` to see all 550+ installed FX (including any OpenFX
 ### Smooth Transitions (`set_transition`)
 | Effect ID | Best Use |
 | --- | --- |
-| `org.bananav.bananasplit.BlurDissolve` | Clean, smooth motion-blurred crossfade (great default) |
-| `org.bananav.bananasplit.DefocusDissolve` | Soft lens-defocus transition |
-| `org.bananav.bananasplit.CrossDissolve` | Eased classic dissolve |
-| `org.bananav.bananasplit.AberrationDissolve` | RGB chromatic-split hype transition |
-| `org.bananav.bananasplit.ElasticWhip` | Fast directional whip-pan transition |
-| `org.bananav.bananasplit.WhipPan` | Smooth horizontal whip pan |
-| `org.bananav.bananasplit.ZoomPunch` | Punchy zoom-in cut for beat drops |
-| `org.bananav.bananasplit.ZoomThrough` | Smooth zoom-through cut |
-| `org.bananav.bananasplit.GlowDissolve` | Bright glow bloom cut for climaxes |
-| `org.bananav.bananasplit.ExposureDissolve` | Clean film exposure flash cut |
-| `org.bananav.Dissolve` | Simple linear crossfade |
+| `org.regas.fx.BlurDissolve` | Clean, smooth motion-blurred crossfade (great default) |
+| `org.regas.fx.DefocusDissolve` | Soft lens-defocus transition |
+| `org.regas.fx.CrossDissolve` | Eased classic dissolve |
+| `org.regas.fx.AberrationDissolve` | RGB chromatic-split hype transition |
+| `org.regas.fx.ElasticWhip` | Fast directional whip-pan transition |
+| `org.regas.fx.WhipPan` | Smooth horizontal whip pan |
+| `org.regas.fx.ZoomPunch` | Punchy zoom-in cut for beat drops |
+| `org.regas.fx.ZoomThrough` | Smooth zoom-through cut |
+| `org.regas.fx.GlowDissolve` | Bright glow bloom cut for climaxes |
+| `org.regas.fx.ExposureDissolve` | Clean film exposure flash cut |
+| `org.regas.Dissolve` | Simple linear crossfade |
 
 ### Video FX (`add_effect`)
 | Effect ID | Best Use |
 | --- | --- |
-| `org.bananav.ColorGrading` | Full color wheels, LUTs & exposure grading |
-| `org.bananav.BrightnessContrast` | Quick brightness & contrast tweak |
-| `org.bananav.bananasplit.HueSaturation` | Vibrance / saturation boost |
-| `org.bananav.bananasplit.Glow` | Soft highlight bloom |
-| `org.bananav.bananasplit.AuraGlow` | Stylized aura glow |
-| `org.bananav.bananasplit.Sharpen` | Detail sharpen (keep `amount` modest, e.g. 20–35; default 80 is strong) |
-| `org.bananav.bananasplit.LensVignette` | Corner vignette (only add when requested; keep `amount` subtle, 20–40) |
-| `org.bananav.bananasplit.Aberration` | Chromatic aberration accent |
-| `org.bananav.bananasplit.CameraShake` | Camera shake (only use if explicitly requested) |
-| `org.bananav.GaussianBlur` | Background blur |
-| `org.bananav.RadialBlur` | Radial zoom blur |
+| `org.regas.ColorGrading` | Full color wheels, LUTs & exposure grading |
+| `org.regas.BrightnessContrast` | Quick brightness & contrast tweak |
+| `org.regas.fx.HueSaturation` | Vibrance / saturation boost |
+| `org.regas.fx.Glow` | Soft highlight bloom |
+| `org.regas.fx.AuraGlow` | Stylized aura glow |
+| `org.regas.fx.Sharpen` | Detail sharpen (keep `amount` modest, e.g. 20–35; default 80 is strong) |
+| `org.regas.fx.LensVignette` | Corner vignette (only add when requested; keep `amount` subtle, 20–40) |
+| `org.regas.fx.Aberration` | Chromatic aberration accent |
+| `org.regas.fx.CameraShake` | Camera shake (only use if explicitly requested) |
+| `org.regas.GaussianBlur` | Background blur |
+| `org.regas.RadialBlur` | Radial zoom blur |
 
 ---
 

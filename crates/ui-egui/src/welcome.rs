@@ -215,14 +215,33 @@ impl Welcome {
             return;
         }
         let mut open = true;
+        let mut close_clicked = false;
         let mut action = None;
-        crate::floating::Window::new(tr("Welcome to Regas"))
+        let frame = egui::Frame::new()
+            .inner_margin(egui::Margin::ZERO)
+            .fill(theme::panel_dark())
+            .stroke(Stroke::new(1.0, theme::separator()))
+            .shadow(egui::Shadow {
+                offset: [0, 8],
+                blur: 24,
+                spread: 2,
+                color: Color32::from_black_alpha(160),
+            });
+        egui::Window::new(tr("Welcome to Regas"))
             .id(egui::Id::new("boas-vindas"))
+            .title_bar(false)
+            .frame(frame)
             .collapsible(false)
             .resizable(false)
             .anchor(Align2::CENTER_CENTER, egui::Vec2::ZERO)
-            .open(&mut open)
-            .show(ctx, |ui| action = self.ui(ui, app));
+            .show(ctx, |ui| {
+                let (act, closed) = self.ui(ui, app);
+                action = act;
+                close_clicked = closed;
+            });
+        if close_clicked || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            open = false;
+        }
         if let Some(a) = action {
             app.request(a);
             open = false;
@@ -230,15 +249,41 @@ impl Welcome {
         self.open = open;
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, app: &mut BananaApp) -> Option<Pending> {
+    fn ui(&mut self, ui: &mut egui::Ui, app: &mut BananaApp) -> (Option<Pending>, bool) {
         let (rect, _) = ui.allocate_exact_size(SIZE, Sense::hover());
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 0.0, theme::panel_dark());
-        // The header: the logo in the middle.
+        // Single clean VEGAS-style top header bar: centered [R] Regas + right close button.
         let header = Rect::from_min_size(rect.min, vec2(rect.width(), HEADER_H));
+        painter.rect_filled(header, 0.0, Color32::from_rgb(0x12, 0x12, 0x12));
         paint_logo(&painter, header.center(), 26.0, 20.0, theme::text_strong());
+        let close_rect = Rect::from_center_size(
+            pos2(header.right() - 22.0, header.center().y),
+            vec2(26.0, 26.0),
+        );
+        let close_resp = ui.interact(
+            close_rect,
+            ui.id().with("welcome-close-btn"),
+            Sense::click(),
+        );
+        if close_resp.hovered() {
+            painter.rect_filled(close_rect, 2.0, theme::hover());
+        }
+        let x_col = if close_resp.hovered() {
+            Color32::WHITE
+        } else {
+            theme::text_dim()
+        };
+        let c = close_rect.center();
+        painter.line_segment([c + vec2(-5.0, -5.0), c + vec2(5.0, 5.0)], Stroke::new(1.5, x_col));
+        painter.line_segment([c + vec2(5.0, -5.0), c + vec2(-5.0, 5.0)], Stroke::new(1.5, x_col));
+        painter.hline(
+            rect.x_range(),
+            header.bottom(),
+            Stroke::new(1.0, theme::separator()),
+        );
         let body = Rect::from_min_max(
-            pos2(rect.left(), header.bottom()),
+            pos2(rect.left(), header.bottom() + 1.0),
             pos2(rect.right(), rect.bottom() - FOOTER_H),
         );
         // The side bar.
@@ -246,14 +291,14 @@ impl Welcome {
         painter.rect_filled(side, 0.0, theme::bg());
         for (i, page) in Page::ALL.into_iter().enumerate() {
             let r = Rect::from_min_size(
-                pos2(side.left() + 4.0, side.top() + 4.0 + i as f32 * 80.0),
-                vec2(SIDE_W - 8.0, 76.0),
+                pos2(side.left(), side.top() + i as f32 * 78.0),
+                vec2(SIDE_W, 76.0),
             );
-            if tile(ui, r, page.icon(), page.name(), self.page == page, 30.0).clicked() {
+            if tile(ui, r, page.icon(), page.name(), self.page == page, 28.0).clicked() {
                 self.page = page;
             }
         }
-        let content = Rect::from_min_max(pos2(side.right() + 6.0, body.top()), body.max);
+        let content = Rect::from_min_max(pos2(side.right() + 4.0, body.top()), body.max);
         let action = match self.page {
             Page::New => self.new_page(ui, content),
             Page::Open => open_page(ui, app, content),
@@ -277,7 +322,7 @@ impl Welcome {
                 let _ = app.settings.save();
             }
         });
-        action
+        (action, close_resp.clicked())
     }
 
     /// New Project: the banner, the five shapes and the new project's
@@ -789,122 +834,118 @@ fn glow(painter: &egui::Painter, center: Pos2, radius: f32, color: Color32, stre
     }
 }
 
-/// The New Project banner, BananaV's own: a dusk sky, warm lights, a
-/// timeline's events rising to the right and the logo.
+/// The New Project banner: crisp electric cobalt-blue studio hero matching
+/// VEGAS Pro 22's iconic dark-blue welcome aesthetic.
 fn paint_banner(painter: &egui::Painter, r: Rect) {
     gradient(
         painter,
         r,
         [
-            Color32::from_rgb(0x1B, 0x22, 0x46),
-            Color32::from_rgb(0x4A, 0x24, 0x62),
-            Color32::from_rgb(0x9A, 0x3D, 0x3A),
-            Color32::from_rgb(0x22, 0x1F, 0x3E),
+            Color32::from_rgb(0x16, 0x3D, 0xB8),
+            Color32::from_rgb(0x28, 0x5F, 0xF2),
+            Color32::from_rgb(0x18, 0x45, 0xCE),
+            Color32::from_rgb(0x0B, 0x1D, 0x62),
         ],
     );
     glow(
         painter,
-        r.right_bottom() + vec2(-120.0, -10.0),
-        240.0,
-        Color32::from_rgb(0xFF, 0xB0, 0x40),
-        0.35,
+        r.right_center() + vec2(-150.0, -10.0),
+        230.0,
+        Color32::from_rgb(0x4A, 0xA8, 0xFF),
+        0.30,
     );
     glow(
         painter,
-        r.left_top() + vec2(150.0, 70.0),
-        170.0,
-        Color32::from_rgb(0x50, 0x80, 0xFF),
-        0.25,
+        r.left_center() + vec2(120.0, 10.0),
+        175.0,
+        Color32::from_rgb(0x08, 0x14, 0x3A),
+        0.45,
     );
-    // A timeline's events: three tracks of colored blocks and the cursor.
-    let colors = [
-        Color32::from_rgba_unmultiplied(0x4C, 0x8D, 0xE0, 200),
-        Color32::from_rgba_unmultiplied(0x3F, 0xB4, 0xC8, 200),
-        Color32::from_rgba_unmultiplied(0x5E, 0xC2, 0x6A, 200),
-    ];
-    let lane_h = 22.0;
-    let base = pos2(r.left() + 400.0, r.bottom() - 28.0 - 3.0 * (lane_h + 8.0));
-    let blocks: [[(f32, f32); 3]; 3] = [
-        [(0.0, 90.0), (96.0, 70.0), (172.0, 120.0)],
-        [(30.0, 110.0), (146.0, 60.0), (212.0, 80.0)],
-        [(0.0, 150.0), (156.0, 140.0), (300.0, 0.0)],
-    ];
-    for (row, (lane, color)) in blocks.iter().zip(colors).enumerate() {
-        let y = base.y + row as f32 * (lane_h + 8.0);
-        for &(x, w) in lane {
-            if w > 0.0 {
-                let b = Rect::from_min_size(pos2(base.x + x, y), vec2(w, lane_h));
-                painter.rect_filled(b, 4.0, color);
-            }
-        }
+
+    // Subtle geometric studio lens & optical rings on the right side (VEGAS studio vibe).
+    let lens_c = pos2(r.right() - 175.0, r.center().y + 4.0);
+    // Dark cinema body behind lens
+    let body = Rect::from_center_size(lens_c + vec2(-76.0, 2.0), vec2(148.0, 118.0));
+    painter.rect_filled(body, 10.0, Color32::from_rgba_unmultiplied(12, 18, 34, 215));
+    painter.rect_stroke(
+        body,
+        10.0,
+        Stroke::new(1.5, Color32::from_rgba_unmultiplied(110, 175, 255, 95)),
+        egui::StrokeKind::Inside,
+    );
+    // Concentric camera lens barrel rings
+    for (rad, col, stroke_col) in [
+        (76.0, Color32::from_rgba_unmultiplied(16, 22, 38, 240), Color32::from_rgba_unmultiplied(115, 180, 255, 130)),
+        (60.0, Color32::from_rgba_unmultiplied(24, 34, 56, 245), Color32::from_rgba_unmultiplied(70, 140, 245, 110)),
+        (45.0, Color32::from_rgba_unmultiplied(10, 18, 36, 250), Color32::from_rgba_unmultiplied(140, 210, 255, 160)),
+        (31.0, Color32::from_rgba_unmultiplied(18, 52, 128, 235), Color32::from_rgba_unmultiplied(120, 200, 255, 180)),
+        (16.0, Color32::from_rgba_unmultiplied(8, 16, 36, 245), Color32::from_rgba_unmultiplied(180, 230, 255, 120)),
+    ] {
+        painter.circle_filled(lens_c, rad, col);
+        painter.circle_stroke(lens_c, rad, Stroke::new(1.5, stroke_col));
     }
-    let cursor_x = base.x + 140.0;
-    painter.line_segment(
-        [
-            pos2(cursor_x, base.y - 12.0),
-            pos2(cursor_x, base.y + 3.0 * (lane_h + 8.0)),
-        ],
-        Stroke::new(2.0, Color32::from_white_alpha(220)),
+    // Crisp specular glass highlights on the lens
+    painter.circle_filled(
+        lens_c + vec2(-12.0, -12.0),
+        7.0,
+        Color32::from_rgba_unmultiplied(185, 230, 255, 150),
     );
-    painter.add(egui::Shape::convex_polygon(
-        vec![
-            pos2(cursor_x - 6.0, base.y - 20.0),
-            pos2(cursor_x + 6.0, base.y - 20.0),
-            pos2(cursor_x + 6.0, base.y - 14.0),
-            pos2(cursor_x, base.y - 9.0),
-            pos2(cursor_x - 6.0, base.y - 14.0),
-        ],
-        Color32::from_white_alpha(230),
-        Stroke::NONE,
-    ));
-    // The logo and what it is.
-    let logo = pos2(r.left() + 46.0, r.center().y - 22.0);
-    icons::paint_logo(
-        painter,
-        Rect::from_min_size(logo - vec2(0.0, 40.0), vec2(84.0, 84.0)),
+    painter.circle_filled(
+        lens_c + vec2(11.0, 10.0),
+        3.5,
+        Color32::from_rgba_unmultiplied(120, 200, 255, 120),
     );
+
+    // Subtle crisp timeline strip accent along bottom edge
+    let strip = Rect::from_min_max(pos2(r.left(), r.bottom() - 4.0), r.max);
+    painter.rect_filled(strip, 0.0, Color32::from_rgba_unmultiplied(36, 150, 255, 160));
+
+    // Tight [R]egas logo lockup on the left, vertically centered on the same axis.
+    let logo_sz = 82.0;
+    let logo_pos = pos2(r.left() + 42.0, r.center().y - logo_sz * 0.5 - 8.0);
+    let logo_rect = Rect::from_min_size(logo_pos, vec2(logo_sz, logo_sz));
+    icons::paint_logo(painter, logo_rect);
     painter.text(
-        logo + vec2(98.0, -6.0),
+        pos2(logo_rect.right() - 14.0, logo_rect.center().y),
         Align2::LEFT_CENTER,
-        "Regas",
-        FontId::proportional(44.0),
+        "egas",
+        FontId::proportional(54.0),
         Color32::WHITE,
     );
     painter.text(
-        logo + vec2(100.0, 30.0),
+        pos2(logo_rect.left() + 4.0, logo_rect.bottom() + 18.0),
         Align2::LEFT_CENTER,
-        tr("Video editor"),
-        FontId::proportional(16.0),
-        Color32::from_white_alpha(210),
+        tr("Native GPU Video Editor"),
+        FontId::proportional(14.0),
+        Color32::from_rgba_unmultiplied(215, 232, 255, 220),
     );
 }
 
-/// Getting Started's backdrop, BananaV's own: a dark sky with warm and
-/// cold lights.
+/// Getting Started's backdrop: deep cobalt studio blue matching the New Project hero.
 fn paint_backdrop(painter: &egui::Painter, r: Rect) {
     gradient(
         painter,
         r,
         [
-            Color32::from_rgb(0x1A, 0x1C, 0x30),
-            Color32::from_rgb(0x3A, 0x1F, 0x48),
-            Color32::from_rgb(0x5A, 0x2A, 0x2E),
-            Color32::from_rgb(0x16, 0x18, 0x28),
+            Color32::from_rgb(0x10, 0x28, 0x7A),
+            Color32::from_rgb(0x1F, 0x4E, 0xCC),
+            Color32::from_rgb(0x13, 0x34, 0x9C),
+            Color32::from_rgb(0x09, 0x15, 0x45),
         ],
     );
     glow(
         painter,
         r.right_top() + vec2(-140.0, 90.0),
         220.0,
-        Color32::from_rgb(0xFF, 0x7A, 0x50),
-        0.3,
+        Color32::from_rgb(0x40, 0xA0, 0xFF),
+        0.28,
     );
     glow(
         painter,
         r.left_bottom() + vec2(130.0, -70.0),
         200.0,
-        Color32::from_rgb(0x50, 0x70, 0xFF),
-        0.25,
+        Color32::from_rgb(0x1D, 0x70, 0xE8),
+        0.24,
     );
 }
 

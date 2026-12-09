@@ -11,7 +11,7 @@ use bv_ofx::{
     Value,
 };
 
-const SATURATION: &str = "org.bananav.SaturationAdjust";
+const SATURATION: &str = "org.regas.SaturationAdjust";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

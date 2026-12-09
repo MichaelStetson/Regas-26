@@ -10,7 +10,7 @@ use bv_ofx::{
     Value,
 };
 
-const BORDER: &str = "org.bananav.Border";
+const BORDER: &str = "org.regas.Border";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

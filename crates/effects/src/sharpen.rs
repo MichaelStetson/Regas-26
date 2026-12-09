@@ -23,7 +23,7 @@ use crate::ofx::{Fx, Props, is, suites};
 use crate::spatial::{TIE, convolve_buf, straight};
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.SharpenFx";
+pub(crate) const ID: &CStr = c"org.regas.SharpenFx";
 
 /// The parameter (BananaV's earlier Sharpen's name, so its projects open).
 const AMOUNT: &CStr = c"amount";

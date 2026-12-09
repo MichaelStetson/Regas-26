@@ -1105,7 +1105,7 @@ pub(crate) mod tests {
             .unwrap()
             .effects
             .push(Effect::plugin(PluginFx {
-                id: "org.bananav.test.Invert".into(),
+                id: "org.regas.test.Invert".into(),
                 version: [1, 2],
                 name: "Invert (test)".into(),
                 params: BTreeMap::new(),
@@ -1169,10 +1169,10 @@ pub(crate) mod tests {
         p.insert_media(black, Tick::ZERO, Some(v), None).unwrap();
         // White comes in over black from 4 s to 5 s, wiped by the plug-in.
         let b = p.insert_media(white, s(4), Some(v), None).unwrap()[0];
-        p.clip_mut(b).unwrap().transition_fx = Some(Box::new(test_fx("org.bananav.test.Wipe")));
+        p.clip_mut(b).unwrap().transition_fx = Some(Box::new(test_fx("org.regas.test.Wipe")));
         // Media the Gradient plug-in draws (red at the top, blue at the
         // bottom), from 10 s.
-        let gradient = Generator::Plugin(Box::new(test_fx("org.bananav.test.Gradient")));
+        let gradient = Generator::Plugin(Box::new(test_fx("org.regas.test.Gradient")));
         let g = p.add_media(MediaInfo::generated(gradient, &p.settings.clone()));
         p.insert_media(g, s(10), Some(v), None).unwrap();
 
@@ -1205,7 +1205,7 @@ pub(crate) mod tests {
         // dissolve, grey all over.
         let mut missing = p.clone();
         missing.clip_mut(b).unwrap().transition_fx =
-            Some(Box::new(test_fx("org.bananav.test.Missing")));
+            Some(Box::new(test_fx("org.regas.test.Missing")));
         let grey = painter.linear(
             &missing,
             Tick::from_seconds_f64(4.5),
@@ -1262,7 +1262,7 @@ pub(crate) mod tests {
         p.clip_mut(c)
             .unwrap()
             .effects
-            .push(Effect::plugin(test_fx("org.bananav.test.CudaInvert")));
+            .push(Effect::plugin(test_fx("org.regas.test.CudaInvert")));
         let accel = Accel::new(std::sync::Arc::new(|| {}));
         let mut painter = Painter::new(accel.clone(), Purpose::Preview);
         let mut pool = VideoPool::new();
@@ -1309,7 +1309,7 @@ pub(crate) mod tests {
         echo.clip_mut(c)
             .unwrap()
             .effects
-            .push(Effect::plugin(test_fx("org.bananav.test.Echo")));
+            .push(Effect::plugin(test_fx("org.regas.test.Echo")));
         let rate = p.settings.frame_rate;
         let accel = Accel::new(std::sync::Arc::new(|| {}));
         let mut painter = Painter::new(accel, Purpose::File);
@@ -1432,7 +1432,7 @@ pub(crate) mod tests {
         ));
         let v = p.tracks[0].id;
         let clip = p.insert_media(red, Tick::ZERO, Some(v), None).unwrap()[0];
-        let invert = own_fx("org.bananav.Invert", Some("100% Inversion"), &[]);
+        let invert = own_fx("org.regas.Invert", Some("100% Inversion"), &[]);
         p.clip_mut(clip).unwrap().effects.push(invert);
         let after = p.clip(clip).unwrap().end() + Tick::SECOND;
         let mut engine = crate::Engine::new(Arc::new(|| {}));
@@ -1526,18 +1526,18 @@ pub(crate) mod tests {
             rows.push((time(&p, at), name));
         };
         for id in [
-            "org.bananav.LinearWipe",
-            "org.bananav.PageRoll",
-            "org.bananav.GradientWipe",
+            "org.regas.LinearWipe",
+            "org.regas.PageRoll",
+            "org.regas.GradientWipe",
         ] {
             let preset = bv_effects::presets(id).first().map(|p| p.name);
             fade(id.to_string(), own_fx(id, preset, &[]).plugin);
         }
-        for preset in bv_effects::presets("org.bananav.GLTransition")
+        for preset in bv_effects::presets("org.regas.GLTransition")
             .iter()
             .take(4)
         {
-            let fx = own_fx("org.bananav.GLTransition", Some(preset.name), &[]).plugin;
+            let fx = own_fx("org.regas.GLTransition", Some(preset.name), &[]).plugin;
             fade(format!("GL Transition: {}", preset.name), fx);
         }
         rows.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -1759,7 +1759,7 @@ pub(crate) mod tests {
             (
                 "crop".into(),
                 vec![own_fx(
-                    "org.bananav.Crop",
+                    "org.regas.Crop",
                     None,
                     &[
                         ("anchor", num(&[0.0])),
@@ -1774,7 +1774,7 @@ pub(crate) mod tests {
             (
                 "corrector".into(),
                 vec![own_fx(
-                    "org.bananav.ColorCorrector",
+                    "org.regas.ColorCorrector",
                     Some("Red Midtones"),
                     &[
                         ("saturation", num(&[1.3])),
@@ -1787,7 +1787,7 @@ pub(crate) mod tests {
             (
                 "pixelate".into(),
                 vec![own_fx(
-                    "org.bananav.Pixelate",
+                    "org.regas.Pixelate",
                     None,
                     &[("horizontal", num(&[0.97])), ("vertical", num(&[0.9]))],
                 )],
@@ -1796,12 +1796,12 @@ pub(crate) mod tests {
                 "pixelate over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.Pixelate",
+                        "org.regas.Pixelate",
                         None,
                         &[("horizontal", num(&[0.98])), ("vertical", num(&[0.95]))],
                     ),
@@ -1810,7 +1810,7 @@ pub(crate) mod tests {
             (
                 "bezier masking: an oval and a diamond, feathered, with blend".into(),
                 vec![own_fx(
-                    "org.bananav.BezierMasking",
+                    "org.regas.BezierMasking",
                     None,
                     &[
                         ("type1", num(&[0.0])),
@@ -1834,7 +1834,7 @@ pub(crate) mod tests {
             (
                 "bezier masking: a turned rectangle inverted".into(),
                 vec![own_fx(
-                    "org.bananav.BezierMasking",
+                    "org.regas.BezierMasking",
                     None,
                     &[
                         ("angle1", num(&[-35.0])),
@@ -1847,9 +1847,9 @@ pub(crate) mod tests {
             (
                 "bezier masking's mask fx over an invert".into(),
                 vec![
-                    own_fx("org.bananav.Invert", Some("100% Inversion"), &[]),
+                    own_fx("org.regas.Invert", Some("100% Inversion"), &[]),
                     own_fx(
-                        "org.bananav.BezierMasking",
+                        "org.regas.BezierMasking",
                         Some("Circle"),
                         &[
                             ("maskFx", num(&[1.0])),
@@ -1862,7 +1862,7 @@ pub(crate) mod tests {
             (
                 "picture in picture turned and sheared".into(),
                 vec![own_fx(
-                    "org.bananav.PictureInPicture",
+                    "org.regas.PictureInPicture",
                     None,
                     &[
                         ("location", num(&[0.4, 0.6])),
@@ -1879,12 +1879,12 @@ pub(crate) mod tests {
                 "picture in picture pinned over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.PictureInPicture",
+                        "org.regas.PictureInPicture",
                         None,
                         &[
                             ("mode", num(&[2.0])),
@@ -1899,7 +1899,7 @@ pub(crate) mod tests {
             (
                 "picture in picture bigger than the frame".into(),
                 vec![own_fx(
-                    "org.bananav.PictureInPicture",
+                    "org.regas.PictureInPicture",
                     None,
                     &[("scaleX", num(&[1.7])), ("location", num(&[0.3, 0.5]))],
                 )],
@@ -1908,12 +1908,12 @@ pub(crate) mod tests {
                 "hsl adjust over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.HslAdjust",
+                        "org.regas.HslAdjust",
                         None,
                         &[
                             ("hue", num(&[0.3])),
@@ -1927,12 +1927,12 @@ pub(crate) mod tests {
                 "saturation adjust over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.SaturationAdjust",
+                        "org.regas.SaturationAdjust",
                         None,
                         &[
                             ("amount", num(&[0.8])),
@@ -1948,12 +1948,12 @@ pub(crate) mod tests {
                 "secondary: every correction and limit, inverted, over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.ColorCorrectorSecondary",
+                        "org.regas.ColorCorrectorSecondary",
                         None,
                         &[
                             ("chrominance", num(&[40.0, 0.6])),
@@ -1979,7 +1979,7 @@ pub(crate) mod tests {
             (
                 "secondary showing its mask".into(),
                 vec![own_fx(
-                    "org.bananav.ColorCorrectorSecondary",
+                    "org.regas.ColorCorrectorSecondary",
                     None,
                     &[
                         ("showMask", num(&[1.0])),
@@ -1995,12 +1995,12 @@ pub(crate) mod tests {
                 "color balance in the shadows, its luminosity not kept, over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.ColorBalance",
+                        "org.regas.ColorBalance",
                         None,
                         &[
                             ("red", num(&[-0.3])),
@@ -2016,12 +2016,12 @@ pub(crate) mod tests {
                 "border blurred over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.Border",
+                        "org.regas.Border",
                         None,
                         &[("type", num(&[0.0])), ("size", num(&[0.3]))],
                     ),
@@ -2030,7 +2030,7 @@ pub(crate) mod tests {
             (
                 "border beveled from below, half a pyramid".into(),
                 vec![own_fx(
-                    "org.bananav.Border",
+                    "org.regas.Border",
                     None,
                     &[
                         ("type", num(&[1.0])),
@@ -2044,12 +2044,12 @@ pub(crate) mod tests {
                 "black bar fill over a hole, moved".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.BlackBarFill",
+                        "org.regas.BlackBarFill",
                         None,
                         &[
                             ("fgLocation", num(&[0.4, 0.55])),
@@ -2066,12 +2066,12 @@ pub(crate) mod tests {
                 "unsharp mask over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.UnsharpMask",
+                        "org.regas.UnsharpMask",
                         None,
                         &[
                             ("amount", num(&[1.5])),
@@ -2085,12 +2085,12 @@ pub(crate) mod tests {
                 "add noise colored, gaussian, over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.AddNoise",
+                        "org.regas.AddNoise",
                         None,
                         &[
                             ("level", num(&[0.9])),
@@ -2103,20 +2103,20 @@ pub(crate) mod tests {
             (
                 "denoise over noise".into(),
                 vec![
-                    own_fx("org.bananav.AddNoise", None, &[("level", num(&[0.3]))]),
-                    own_fx("org.bananav.Denoise", None, &[]),
+                    own_fx("org.regas.AddNoise", None, &[("level", num(&[0.3]))]),
+                    own_fx("org.regas.Denoise", None, &[]),
                 ],
             ),
             (
                 "denoise strong and sharpened, colored noise".into(),
                 vec![
                     own_fx(
-                        "org.bananav.AddNoise",
+                        "org.regas.AddNoise",
                         None,
                         &[("level", num(&[0.4])), ("monochromatic", num(&[0.0]))],
                     ),
                     own_fx(
-                        "org.bananav.Denoise",
+                        "org.regas.Denoise",
                         None,
                         &[
                             ("luminance", num(&[12.0])),
@@ -2129,7 +2129,7 @@ pub(crate) mod tests {
             (
                 "mesh warp's triangles".into(),
                 vec![own_fx(
-                    "org.bananav.MeshWarp",
+                    "org.regas.MeshWarp",
                     None,
                     &[
                         ("gridX", num(&[2.0])),
@@ -2147,12 +2147,12 @@ pub(crate) mod tests {
                 "mesh warp's source cells, over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.MeshWarp",
+                        "org.regas.MeshWarp",
                         None,
                         &[
                             ("meshPointRefersTo", num(&[0.0])),
@@ -2172,7 +2172,7 @@ pub(crate) mod tests {
             (
                 "video stabilization smoothing a shake".into(),
                 vec![own_fx(
-                    "org.bananav.VideoStabilization",
+                    "org.regas.VideoStabilization",
                     None,
                     &[
                         ("motionData", PluginValue::Text(shaky(false))),
@@ -2185,7 +2185,7 @@ pub(crate) mod tests {
             (
                 "video stabilization frozen, warped, mirrored".into(),
                 vec![own_fx(
-                    "org.bananav.VideoStabilization",
+                    "org.regas.VideoStabilization",
                     None,
                     &[
                         ("motionData", PluginValue::Text(shaky(true))),
@@ -2202,12 +2202,12 @@ pub(crate) mod tests {
                 "video stabilization repeated, shifted, blurred, over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.VideoStabilization",
+                        "org.regas.VideoStabilization",
                         None,
                         &[
                             ("motionData", PluginValue::Text(panning())),
@@ -2224,7 +2224,7 @@ pub(crate) mod tests {
             (
                 "video stabilization held at the edges, zoomed and turned".into(),
                 vec![own_fx(
-                    "org.bananav.VideoStabilization",
+                    "org.regas.VideoStabilization",
                     None,
                     &[
                         ("motionData", PluginValue::Text(shaky(true))),
@@ -2239,7 +2239,7 @@ pub(crate) mod tests {
             (
                 "stabilize applied, its rolling shutter corrected".into(),
                 vec![own_fx(
-                    "org.bananav.Stabilize",
+                    "org.regas.Stabilize",
                     None,
                     &[
                         ("m20StabData", PluginValue::Text(panning())),
@@ -2253,7 +2253,7 @@ pub(crate) mod tests {
             (
                 "scene rotation turned about its three axes".into(),
                 vec![own_fx(
-                    "org.bananav.SceneRotation",
+                    "org.regas.SceneRotation",
                     None,
                     &[
                         ("xAngle", num(&[20.0])),
@@ -2265,7 +2265,7 @@ pub(crate) mod tests {
             (
                 "scene rotation side by side".into(),
                 vec![own_fx(
-                    "org.bananav.SceneRotation",
+                    "org.regas.SceneRotation",
                     None,
                     &[("yAngle", num(&[90.0])), ("stereo", num(&[2.0]))],
                 )],
@@ -2273,7 +2273,7 @@ pub(crate) mod tests {
             (
                 "360° video stabilization of a wobble, top and bottom".into(),
                 vec![own_fx(
-                    "org.bananav.VideoStabilization360",
+                    "org.regas.VideoStabilization360",
                     None,
                     &[
                         (
@@ -2295,7 +2295,7 @@ pub(crate) mod tests {
             (
                 "dual fish eye stitching of wide lenses, turned".into(),
                 vec![own_fx(
-                    "org.bananav.DualFishEyeStitching",
+                    "org.regas.DualFishEyeStitching",
                     None,
                     &[
                         ("fov", num(&[214.0])),
@@ -2312,7 +2312,7 @@ pub(crate) mod tests {
             (
                 "ai smoothen, medium details, all the way".into(),
                 vec![own_fx(
-                    "org.bananav.AiSmoothen",
+                    "org.regas.AiSmoothen",
                     None,
                     &[("Strength", num(&[1.0]))],
                 )],
@@ -2320,7 +2320,7 @@ pub(crate) mod tests {
             (
                 "ai dehaze, low details, its artifact reduction".into(),
                 vec![own_fx(
-                    "org.bananav.AiDehaze",
+                    "org.regas.AiDehaze",
                     None,
                     &[
                         ("Details", num(&[0.0])),
@@ -2334,7 +2334,7 @@ pub(crate) mod tests {
             (
                 "ai sharpen, high details".into(),
                 vec![own_fx(
-                    "org.bananav.AiSharpen",
+                    "org.regas.AiSharpen",
                     None,
                     &[("Details", num(&[2.0])), ("Strength", num(&[0.8]))],
                 )],
@@ -2342,7 +2342,7 @@ pub(crate) mod tests {
             (
                 "smart zoom off the middle, enhanced".into(),
                 vec![own_fx(
-                    "org.bananav.SmartZoom",
+                    "org.regas.SmartZoom",
                     None,
                     &[
                         ("LocationAndZoom", num(&[0.37, 0.61, 2.3])),
@@ -2353,7 +2353,7 @@ pub(crate) mod tests {
             (
                 "smart zoom plain, a little".into(),
                 vec![own_fx(
-                    "org.bananav.SmartZoom",
+                    "org.regas.SmartZoom",
                     None,
                     &[
                         ("LocationAndZoom", num(&[0.5, 0.5, 1.13])),
@@ -2363,12 +2363,12 @@ pub(crate) mod tests {
             ),
             (
                 "stereoscopic adjust at rest, its automatic crop".into(),
-                vec![own_fx("org.bananav.Stereoscopic3DAdjust", None, &[])],
+                vec![own_fx("org.regas.Stereoscopic3DAdjust", None, &[])],
             ),
             (
                 "stereoscopic adjust's offsets, zoom and floating window".into(),
                 vec![own_fx(
-                    "org.bananav.Stereoscopic3DAdjust",
+                    "org.regas.Stereoscopic3DAdjust",
                     None,
                     &[
                         ("Horizontal", num(&[0.03])),
@@ -2383,7 +2383,7 @@ pub(crate) mod tests {
             (
                 "stereoscopic adjust's keystone, rotation and flips".into(),
                 vec![own_fx(
-                    "org.bananav.Stereoscopic3DAdjust",
+                    "org.regas.Stereoscopic3DAdjust",
                     None,
                     &[
                         ("Keystone", num(&[0.06])),
@@ -2396,7 +2396,7 @@ pub(crate) mod tests {
             (
                 "lens correction's PanoTools model".into(),
                 vec![own_fx(
-                    "org.bananav.LensCorrection",
+                    "org.regas.LensCorrection",
                     None,
                     &[
                         ("k1", num(&[0.04])),
@@ -2408,7 +2408,7 @@ pub(crate) mod tests {
             (
                 "lens correction off center, scaled".into(),
                 vec![own_fx(
-                    "org.bananav.LensCorrection",
+                    "org.regas.LensCorrection",
                     None,
                     &[
                         ("k1", num(&[-0.2])),
@@ -2421,12 +2421,12 @@ pub(crate) mod tests {
                 "lens correction's radial model, over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.LensCorrection",
+                        "org.regas.LensCorrection",
                         None,
                         &[
                             ("model", num(&[0.0])),
@@ -2439,7 +2439,7 @@ pub(crate) mod tests {
             (
                 "lens correction of a picked lens".into(),
                 vec![own_fx(
-                    "org.bananav.LensCorrection",
+                    "org.regas.LensCorrection",
                     None,
                     &[
                         ("k1", num(&[0.01049])),
@@ -2453,12 +2453,12 @@ pub(crate) mod tests {
                 "denoise's sharpening alone, over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.Denoise",
+                        "org.regas.Denoise",
                         None,
                         &[
                             ("luminance", num(&[0.0])),
@@ -2472,12 +2472,12 @@ pub(crate) mod tests {
                 "timecode in the top left, wide, over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.Timecode",
+                        "org.regas.Timecode",
                         None,
                         &[
                             ("format", num(&[0.0])),
@@ -2492,7 +2492,7 @@ pub(crate) mod tests {
             (
                 "timecode in the middle".into(),
                 vec![own_fx(
-                    "org.bananav.Timecode",
+                    "org.regas.Timecode",
                     None,
                     &[
                         ("format", num(&[4.0])),
@@ -2504,7 +2504,7 @@ pub(crate) mod tests {
             (
                 "white balance equalized".into(),
                 vec![own_fx(
-                    "org.bananav.WhiteBalance",
+                    "org.regas.WhiteBalance",
                     None,
                     &[
                         ("temperature", num(&[3000.0])),
@@ -2519,12 +2519,12 @@ pub(crate) mod tests {
                 "white balance equalized over a hole".into(),
                 vec![
                     own_fx(
-                        "org.bananav.CookieCutter",
+                        "org.regas.CookieCutter",
                         Some("Circle Cut Out, Center, Blurred"),
                         &[],
                     ),
                     own_fx(
-                        "org.bananav.WhiteBalance",
+                        "org.regas.WhiteBalance",
                         None,
                         &[("equalize", num(&[1.0]))],
                     ),
@@ -2564,7 +2564,7 @@ pub(crate) mod tests {
             scenarios.push((
                 name.into(),
                 vec![own_fx(
-                    "org.bananav.LutFilter",
+                    "org.regas.LutFilter",
                     None,
                     &[
                         ("file", text(file)),
@@ -2575,30 +2575,30 @@ pub(crate) mod tests {
             ));
         }
         for (id, cut) in [
-            ("org.bananav.Crop", false),
-            ("org.bananav.ColorCurves", false),
-            ("org.bananav.ColorCorrector", false),
-            ("org.bananav.CookieCutter", false),
-            ("org.bananav.LayerDimensionality", true),
-            ("org.bananav.Pixelate", false),
-            ("org.bananav.LutFilter", false),
-            ("org.bananav.WhiteBalance", false),
-            ("org.bananav.HslAdjust", false),
-            ("org.bananav.PictureInPicture", false),
-            ("org.bananav.SaturationAdjust", false),
-            ("org.bananav.Border", false),
-            ("org.bananav.BlackBarFill", false),
-            ("org.bananav.UnsharpMask", false),
-            ("org.bananav.AddNoise", false),
-            ("org.bananav.Timecode", false),
-            ("org.bananav.ColorBalance", false),
-            ("org.bananav.ColorCorrectorSecondary", false),
+            ("org.regas.Crop", false),
+            ("org.regas.ColorCurves", false),
+            ("org.regas.ColorCorrector", false),
+            ("org.regas.CookieCutter", false),
+            ("org.regas.LayerDimensionality", true),
+            ("org.regas.Pixelate", false),
+            ("org.regas.LutFilter", false),
+            ("org.regas.WhiteBalance", false),
+            ("org.regas.HslAdjust", false),
+            ("org.regas.PictureInPicture", false),
+            ("org.regas.SaturationAdjust", false),
+            ("org.regas.Border", false),
+            ("org.regas.BlackBarFill", false),
+            ("org.regas.UnsharpMask", false),
+            ("org.regas.AddNoise", false),
+            ("org.regas.Timecode", false),
+            ("org.regas.ColorBalance", false),
+            ("org.regas.ColorCorrectorSecondary", false),
         ] {
             for p in bv_effects::presets(id) {
                 let mut chain = Vec::new();
                 if cut {
                     for under in ["Circle, Center", "Circle Cut Out, Center, Blurred"] {
-                        let cookie = own_fx("org.bananav.CookieCutter", Some(under), &[]);
+                        let cookie = own_fx("org.regas.CookieCutter", Some(under), &[]);
                         let chain = vec![cookie, own_fx(id, Some(p.name), &[])];
                         scenarios.push((format!("{} over {under}", p.name), chain));
                     }
@@ -2610,7 +2610,7 @@ pub(crate) mod tests {
         }
         // Color Grading: its steps, its LUTs (Apple Log, a table of
         // BananaV's looks), over a picture with a hole too.
-        let look = bv_effects::presets("org.bananav.LutFilter")
+        let look = bv_effects::presets("org.regas.LutFilter")
             .into_iter()
             .flat_map(|p| p.values)
             .find_map(|(k, v)| match v {
@@ -2736,10 +2736,10 @@ pub(crate) mod tests {
             ),
         ];
         for (name, values) in grading {
-            let fx = own_fx("org.bananav.ColorGrading", None, &values);
+            let fx = own_fx("org.regas.ColorGrading", None, &values);
             scenarios.push((name.to_string(), vec![fx.clone()]));
             let cookie = own_fx(
-                "org.bananav.CookieCutter",
+                "org.regas.CookieCutter",
                 Some("Circle Cut Out, Center, Blurred"),
                 &[],
             );
@@ -2748,49 +2748,49 @@ pub(crate) mod tests {
         // The table effects the card draws: every preset, and the first
         // over a hole (a picture with transparency).
         for id in [
-            "org.bananav.Threshold",
-            "org.bananav.BlackRestore",
-            "org.bananav.ChannelBlend",
-            "org.bananav.MaskGenerator",
-            "org.bananav.BroadcastColors",
-            "org.bananav.LabAdjust",
-            "org.bananav.Spherize",
-            "org.bananav.Swirl",
-            "org.bananav.PinchPunch",
-            "org.bananav.Wave",
-            "org.bananav.OffsetWrap",
-            "org.bananav.TinyPlanet",
-            "org.bananav.Deform",
-            "org.bananav.ConvolutionKernel",
-            "org.bananav.QuickBlur",
-            "org.bananav.BumpMap",
-            "org.bananav.ChromaKeyer",
-            "org.bananav.ChromaBlur",
-            "org.bananav.LinearBlur",
-            "org.bananav.RadialPixelate",
-            "org.bananav.RadialBlur",
-            "org.bananav.Median",
-            "org.bananav.MinMax",
-            "org.bananav.GaussianBlur",
-            "org.bananav.SharpenFx",
-            "org.bananav.Glow",
-            "org.bananav.Vignette",
-            "org.bananav.Mirror",
-            "org.bananav.FillLight",
-            "org.bananav.FilmGrain",
-            "org.bananav.LightRays",
-            "org.bananav.GradientMap",
-            "org.bananav.FilmEffects",
-            "org.bananav.TvSimulator",
-            "org.bananav.Newsprint",
-            "org.bananav.LensFlare",
-            "org.bananav.Looks",
-            "org.bananav.Defocus",
-            "org.bananav.Starburst",
-            "org.bananav.SoftContrast",
-            "org.bananav.Rays",
-            "org.bananav.Glint",
-            "org.bananav.FlickerControl",
+            "org.regas.Threshold",
+            "org.regas.BlackRestore",
+            "org.regas.ChannelBlend",
+            "org.regas.MaskGenerator",
+            "org.regas.BroadcastColors",
+            "org.regas.LabAdjust",
+            "org.regas.Spherize",
+            "org.regas.Swirl",
+            "org.regas.PinchPunch",
+            "org.regas.Wave",
+            "org.regas.OffsetWrap",
+            "org.regas.TinyPlanet",
+            "org.regas.Deform",
+            "org.regas.ConvolutionKernel",
+            "org.regas.QuickBlur",
+            "org.regas.BumpMap",
+            "org.regas.ChromaKeyer",
+            "org.regas.ChromaBlur",
+            "org.regas.LinearBlur",
+            "org.regas.RadialPixelate",
+            "org.regas.RadialBlur",
+            "org.regas.Median",
+            "org.regas.MinMax",
+            "org.regas.GaussianBlur",
+            "org.regas.SharpenFx",
+            "org.regas.Glow",
+            "org.regas.Vignette",
+            "org.regas.Mirror",
+            "org.regas.FillLight",
+            "org.regas.FilmGrain",
+            "org.regas.LightRays",
+            "org.regas.GradientMap",
+            "org.regas.FilmEffects",
+            "org.regas.TvSimulator",
+            "org.regas.Newsprint",
+            "org.regas.LensFlare",
+            "org.regas.Looks",
+            "org.regas.Defocus",
+            "org.regas.Starburst",
+            "org.regas.SoftContrast",
+            "org.regas.Rays",
+            "org.regas.Glint",
+            "org.regas.FlickerControl",
         ] {
             let presets = bv_effects::presets(id);
             assert!(!presets.is_empty(), "{id}");
@@ -2801,7 +2801,7 @@ pub(crate) mod tests {
                 ));
             }
             let cookie = own_fx(
-                "org.bananav.CookieCutter",
+                "org.regas.CookieCutter",
                 Some("Circle Cut Out, Center, Blurred"),
                 &[],
             );
@@ -2818,9 +2818,9 @@ pub(crate) mod tests {
             ("Noir", 0.0, 1.0),
         ] {
             scenarios.push((
-                format!("org.bananav.ColorMatch {preset}"),
+                format!("org.regas.ColorMatch {preset}"),
                 vec![own_fx(
-                    "org.bananav.ColorMatch",
+                    "org.regas.ColorMatch",
                     Some(preset),
                     &[
                         (
@@ -2871,9 +2871,9 @@ pub(crate) mod tests {
         let mut differing = Vec::new();
         for ((name, fx), c) in scenarios.iter().zip(&cpu) {
             let g = painter.linear(&with(fx), at, size, &mut pool, black);
-            let seam = name.starts_with("org.bananav.TinyPlanet")
-                || name.starts_with("org.bananav.RadialPixelate")
-                || name.starts_with("org.bananav.Newsprint")
+            let seam = name.starts_with("org.regas.TinyPlanet")
+                || name.starts_with("org.regas.RadialPixelate")
+                || name.starts_with("org.regas.Newsprint")
                 || name.starts_with("lens correction")
                 || name.starts_with("mesh warp");
             let (mut most, mut sum, mut off) = (0f32, 0f64, 0usize);
@@ -2945,7 +2945,7 @@ pub(crate) mod tests {
         ] {
             let mut q = p.clone();
             q.clip_mut(clip).unwrap().effects =
-                vec![own_fx("org.bananav.MotionBlur", None, &values)];
+                vec![own_fx("org.regas.MotionBlur", None, &values)];
             runs.push((name, q));
         }
         let accel = Accel::new(std::sync::Arc::new(|| {}));
@@ -3110,7 +3110,7 @@ pub(crate) mod tests {
             ),
         ] {
             let mut q = p.clone();
-            let mut fx = own_fx("org.bananav.FlickerControl", None, &values);
+            let mut fx = own_fx("org.regas.FlickerControl", None, &values);
             if name == "motion"
                 && let Some(plugin) = fx.plugin.as_deref_mut()
                 && let Some(tr) = plugin.params.get_mut("cornerTR")
@@ -3232,7 +3232,7 @@ pub(crate) mod tests {
         for (name, blending) in [("slow motion", 0.0), ("slow motion, nearest", 1.0)] {
             let mut q = p.clone();
             q.clip_mut(clip).unwrap().effects = vec![own_fx(
-                "org.bananav.SlowMotion",
+                "org.regas.SlowMotion",
                 None,
                 &[
                     ("playbackRate", num(&[0.5])),
@@ -3243,7 +3243,7 @@ pub(crate) mod tests {
         }
         let mut q = p.clone();
         let b = q.insert_media(checker, s(4), Some(v), None).unwrap()[0];
-        q.clip_mut(b).unwrap().transition_fx = own_fx("org.bananav.WarpFlow", None, &[]).plugin;
+        q.clip_mut(b).unwrap().transition_fx = own_fx("org.regas.WarpFlow", None, &[]).plugin;
         runs.push(("warp flow", q, Tick::from_seconds_f64(4.5)));
         let accel = Accel::new(std::sync::Arc::new(|| {}));
         let mut painter = Painter::new(accel.clone(), Purpose::File);
@@ -3295,11 +3295,11 @@ pub(crate) mod tests {
         let base = Project::new(ProjectSettings::default());
         let mut scenarios: Vec<(String, Project)> = Vec::new();
         for id in [
-            "org.bananav.Checkerboard",
-            "org.bananav.ColorGradient",
-            "org.bananav.TestPattern",
-            "org.bananav.NoiseTexture",
-            "org.bananav.SolidColor",
+            "org.regas.Checkerboard",
+            "org.regas.ColorGradient",
+            "org.regas.TestPattern",
+            "org.regas.NoiseTexture",
+            "org.regas.SolidColor",
         ] {
             let presets = bv_effects::presets(id);
             assert!(!presets.is_empty(), "{id}");
@@ -3402,7 +3402,7 @@ pub(crate) mod tests {
                 let presets = bv_effects::presets(id);
                 assert!(!presets.is_empty(), "{id}");
                 let mut ways = vec![("", Vec::new()), (" flipped", vec![("flip", num(1.0))])];
-                if id != "org.bananav.BumpMap" {
+                if id != "org.regas.BumpMap" {
                     ways.push((" wrapped", vec![("edgePixelHandling", num(1.0))]));
                 }
                 for preset in &presets {
@@ -3478,32 +3478,32 @@ pub(crate) mod tests {
         let b = base.insert_media(checker, s(4), Some(v), None).unwrap()[0];
         let mut scenarios = Vec::new();
         for id in [
-            "org.bananav.LinearWipe",
-            "org.bananav.ClockWipe",
-            "org.bananav.Iris",
-            "org.bananav.BarnDoor",
-            "org.bananav.VenetianBlinds",
-            "org.bananav.StarWipe",
-            "org.bananav.Push",
-            "org.bananav.Slide",
-            "org.bananav.Squeeze",
-            "org.bananav.Split",
-            "org.bananav.Swap",
-            "org.bananav.Zoom",
-            "org.bananav.Spiral",
-            "org.bananav.Flash",
-            "org.bananav.Dissolve",
-            "org.bananav.CrossEffect",
-            "org.bananav.Portals",
-            "org.bananav.Blinds3D",
-            "org.bananav.Cascade3D",
-            "org.bananav.FlyInOut3D",
-            "org.bananav.Shuffle3D",
-            "org.bananav.PageLoop",
-            "org.bananav.PagePeel",
-            "org.bananav.PageRoll",
-            "org.bananav.GradientWipe",
-            "org.bananav.GLTransition",
+            "org.regas.LinearWipe",
+            "org.regas.ClockWipe",
+            "org.regas.Iris",
+            "org.regas.BarnDoor",
+            "org.regas.VenetianBlinds",
+            "org.regas.StarWipe",
+            "org.regas.Push",
+            "org.regas.Slide",
+            "org.regas.Squeeze",
+            "org.regas.Split",
+            "org.regas.Swap",
+            "org.regas.Zoom",
+            "org.regas.Spiral",
+            "org.regas.Flash",
+            "org.regas.Dissolve",
+            "org.regas.CrossEffect",
+            "org.regas.Portals",
+            "org.regas.Blinds3D",
+            "org.regas.Cascade3D",
+            "org.regas.FlyInOut3D",
+            "org.regas.Shuffle3D",
+            "org.regas.PageLoop",
+            "org.regas.PagePeel",
+            "org.regas.PageRoll",
+            "org.regas.GradientWipe",
+            "org.regas.GLTransition",
         ] {
             for preset in bv_effects::presets(id) {
                 let mut p = base.clone();
@@ -3542,7 +3542,7 @@ pub(crate) mod tests {
         for (name, p, random) in &scenarios {
             // GL Transitions' code: the card's sines and powers, a few
             // millionths apart, move what they read a little.
-            let gl = name.starts_with("org.bananav.GLTransition");
+            let gl = name.starts_with("org.regas.GLTransition");
             let (edge, rest) = if gl { (1e-1, 5e-3) } else { (2e-2, 2e-4) };
             // Metal (macOS) builds the kernels with fast math, wgpu's
             // default there: the rest strays further.
@@ -3670,7 +3670,7 @@ pub(crate) mod tests {
                 handles: Vec::new(),
             })
             .collect();
-        let mut bright = own_fx("org.bananav.BrightnessContrast", None, &[]);
+        let mut bright = own_fx("org.regas.BrightnessContrast", None, &[]);
         if let Some(fx) = bright.plugin.as_mut() {
             fx.params.insert(
                 "brightness".into(),
@@ -3683,7 +3683,7 @@ pub(crate) mod tests {
         p.clip_mut(c).unwrap().effects.push(bright);
         let mut evened = p.clone();
         evened.clip_mut(c).unwrap().effects.push(own_fx(
-            "org.bananav.FlickerControl",
+            "org.regas.FlickerControl",
             None,
             &[("window", PluginValue::Num(vec![1.0]))],
         ));
@@ -3722,7 +3722,7 @@ pub(crate) mod tests {
         };
         let one = PluginValue::Num(vec![1.0]);
         let mut warp = own_fx(
-            "org.bananav.MeshWarp",
+            "org.regas.MeshWarp",
             None,
             &[("gridX", one.clone()), ("gridY", one)],
         );
@@ -3770,7 +3770,7 @@ pub(crate) mod tests {
         let num = |x: f64| PluginValue::Num(vec![x]);
         let mask = |mask_fx: f64| {
             own_fx(
-                "org.bananav.BezierMasking",
+                "org.regas.BezierMasking",
                 None,
                 &[
                     ("width1", num(0.5)),
@@ -3843,7 +3843,7 @@ pub(crate) mod tests {
         p.clip_mut(c)
             .unwrap()
             .effects
-            .push(own_fx("org.bananav.DualFishEyeStitching", None, &[]));
+            .push(own_fx("org.regas.DualFishEyeStitching", None, &[]));
         let stitched = img(&p);
         let close = |a: [f32; 4], b: [f32; 4]| (0..3).all(|k| (a[k] - b[k]).abs() < 0.05);
         assert!(close(stitched.pixel(32, 12), plain.pixel(48, 18)), "ahead");
@@ -3879,7 +3879,7 @@ pub(crate) mod tests {
         let steps = vec![Step::similar(0.125, 0.0, 0.0, 1.0); 4];
         let num = |v: f64| PluginValue::Num(vec![v]);
         p.clip_mut(c).unwrap().effects.push(own_fx(
-            "org.bananav.VideoStabilization",
+            "org.regas.VideoStabilization",
             None,
             &[
                 ("motionData", PluginValue::Text(motion_text(&steps))),
@@ -3906,7 +3906,7 @@ pub(crate) mod tests {
     fn color_match_takes_its_images_from_the_clips_its_buttons_name() {
         register_own();
         let plugin = bv_ofx::registry()
-            .plugin("org.bananav.ColorMatch")
+            .plugin("org.regas.ColorMatch")
             .expect("Color Match");
         let setup = Setup {
             frame_rate: 30.0,
@@ -4011,7 +4011,7 @@ pub(crate) mod tests {
         let t = custom.track_by_id_mut(top).unwrap();
         t.composite_mode = bv_timeline::CompositeMode::Custom;
         t.compositor = Some(Box::new(PluginFx {
-            id: "org.bananav.DisplacementMap".into(),
+            id: "org.regas.DisplacementMap".into(),
             version: [2, 0],
             name: "Displacement Map".into(),
             params: [("scaleHorizontal", 0.4), ("scaleVertical", 0.0)]

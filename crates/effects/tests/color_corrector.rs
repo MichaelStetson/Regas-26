@@ -26,7 +26,7 @@ fn corrector() -> &'static Arc<Plugin> {
             plugins
         })
         .iter()
-        .find(|p| p.info.identifier == "org.bananav.ColorCorrector")
+        .find(|p| p.info.identifier == "org.regas.ColorCorrector")
         .expect("Color Corrector")
 }
 
@@ -177,7 +177,7 @@ fn the_wheels_color_the_dark_middle_and_light_parts() {
 #[test]
 fn remove_yellow_cast_does() {
     let inst = instance();
-    for (name, v) in &bv_effects::presets("org.bananav.ColorCorrector")
+    for (name, v) in &bv_effects::presets("org.regas.ColorCorrector")
         .into_iter()
         .find(|p| p.name == "Remove Yellow Cast")
         .expect("the preset")

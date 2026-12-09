@@ -2,7 +2,7 @@
 //! gradient image is dark first and where it is light last (or the other
 //! way round, Reverse). The gradient is made 8-bit steps at the frame's
 //! pixels — a picture file Search… picks (the host hands it over on a clip
-//! of its own, BananaV's `kBananaVParamPropPicture`, and it is kept small in
+//! of its own, BananaV's `kRegasParamPropPicture`, and it is kept small in
 //! the transition's settings), cut to the frame's shape and enlarged when
 //! Maintain aspect ratio, else stretched; or one of BananaV's own shapes —,
 //! its darkest step made black and its lightest white (Auto contrast
@@ -15,7 +15,7 @@
 
 use std::ffi::{CStr, c_char, c_int, c_void};
 
-use bv_ofx_sys::extensions::{kBananaVParamPropPicture, kBananaVParamPropPictureClip};
+use bv_ofx_sys::extensions::{kRegasParamPropPicture, kRegasParamPropPictureClip};
 use bv_ofx_sys::names::*;
 use bv_ofx_sys::*;
 
@@ -26,7 +26,7 @@ use crate::recursive_gauss;
 use crate::transitions::framed;
 use crate::{Preset, PresetValue};
 
-pub(crate) const ID: &CStr = c"org.bananav.GradientWipe";
+pub(crate) const ID: &CStr = c"org.regas.GradientWipe";
 
 const SHAPE: &CStr = c"shape";
 const SEARCH: &CStr = c"search";
@@ -483,8 +483,8 @@ fn describe_in_context(fx: Fx) {
         c"The gradient: the image Search… picked, or one of Regas's shapes.",
     );
     let p = fx.define_param(kOfxParamTypePushButton, SEARCH, c"Search…");
-    p.set_str(kBananaVParamPropPicture, c"File");
-    p.set_str(kBananaVParamPropPictureClip, CLIP);
+    p.set_str(kRegasParamPropPicture, c"File");
+    p.set_str(kRegasParamPropPictureClip, CLIP);
     p.set_str(
         kOfxParamPropHint,
         c"Picks a gradient image: grayscale ones work best, the transition beginning in the dark areas and ending in the light ones.",

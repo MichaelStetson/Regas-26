@@ -26,10 +26,10 @@ fn moving_effects_show_another_picture_later() {
         assert_eq!(first, bv_engine::effect_sample(&fx, w, h), "{id}");
         first != later
     };
-    for id in ["org.bananav.FilmGrain", "org.bananav.bananasplit.Lightning"] {
+    for id in ["org.regas.FilmGrain", "org.regas.fx.Lightning"] {
         assert!(moves(id), "{id} moves by itself");
     }
-    for id in ["org.bananav.Sepia", "org.bananav.GaussianBlur"] {
+    for id in ["org.regas.Sepia", "org.regas.GaussianBlur"] {
         assert!(!moves(id), "{id} is still");
     }
 }

@@ -8,7 +8,7 @@ use bv_ofx::{
     Animation, Binary, ClipSource, Context, Instance, Plugin, RenderRequest, Setup, Value,
 };
 
-const NOISE: &str = "org.bananav.AddNoise";
+const NOISE: &str = "org.regas.AddNoise";
 
 fn plugin() -> &'static Arc<Plugin> {
     static PLUGINS: OnceLock<Vec<Arc<Plugin>>> = OnceLock::new();

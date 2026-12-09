@@ -183,7 +183,7 @@ pub mod common {
     pub const MASK_INVERT: &str = "maskInvert";
     pub const MASK_SHOW: &str = "maskShow";
     pub const MASK_TRACK: &str = "maskTrack";
-    /// What the tracker reads: the button's `kBananaVParamPropMaskTracking`.
+    /// What the tracker reads: the button's `kRegasParamPropMaskTracking`.
     pub const MASK_TRACKING: &str = "1 maskCenter maskAngle maskWidth maskHeight maskPrecision maskMode maskDirection maskInterval";
     pub const LAY: &str = "lay";
     pub const EASE: &str = "ease";

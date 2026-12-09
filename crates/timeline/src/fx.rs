@@ -592,7 +592,7 @@ impl EffectKind {
     /// with its controls, took their places (Pixelate, Unsharp Mask,
     /// Brightness and Contrast, Levels, Black and White, Sepia, Invert,
     /// Gaussian Blur, Vignette, Mirror, Chroma Keyer and Glow,
-    /// `org.bananav.Pixelate` and so on); projects that have them keep
+    /// `org.regas.Pixelate` and so on); projects that have them keep
     /// them.
     pub const VIDEO: [EffectKind; 1] = [EffectKind::ColorGrade];
 
@@ -1374,7 +1374,7 @@ impl PluginFx {
     /// frame is `frame` big: BananaV's own Crop counted its Location in
     /// the frame's units before 2.0 (now 0–1 of the frame, VEGAS's way).
     pub fn upgrade(&mut self, frame: (u32, u32)) {
-        if self.id == "org.bananav.Crop" && self.version < [2, 0] {
+        if self.id == "org.regas.Crop" && self.version < [2, 0] {
             let (w, h) = (f64::from(frame.0.max(1)), f64::from(frame.1.max(1)));
             let part = |v: &mut PluginValue| {
                 if let PluginValue::Num(n) = v
@@ -1396,7 +1396,7 @@ impl PluginFx {
         // range before 1.1, 8-bit steps since (VEGAS's).
         let corrector = matches!(
             self.id.as_str(),
-            "org.bananav.ColorCorrector" | "org.bananav.ColorCorrectorSecondary"
+            "org.regas.ColorCorrector" | "org.regas.ColorCorrectorSecondary"
         );
         if corrector && self.version < [1, 1] {
             let steps = |v: &mut PluginValue| {
@@ -1416,7 +1416,7 @@ impl PluginFx {
         }
         // Quick Blur blurred all the way before VEGAS's Blend amount, whose
         // default leaves the picture alone: it keeps blurring all the way.
-        if self.id == "org.bananav.QuickBlur" && self.version < [2, 0] {
+        if self.id == "org.regas.QuickBlur" && self.version < [2, 0] {
             self.params
                 .entry("blendAmount".to_string())
                 .or_insert(PluginParam {
@@ -1430,7 +1430,7 @@ impl PluginFx {
         // counts percent of the frame's shorter side, Blend brings back
         // what the masks leave out, and the Edit Tool lists Add before
         // Delete.
-        if self.id == "org.bananav.BezierMasking" && self.version < [2, 0] {
+        if self.id == "org.regas.BezierMasking" && self.version < [2, 0] {
             let (w, h) = (f64::from(frame.0.max(1)), f64::from(frame.1.max(1)));
             let each = |p: &mut PluginParam, f: &dyn Fn(f64) -> f64| {
                 let one = |v: &mut PluginValue| {
@@ -1485,80 +1485,80 @@ impl PluginFx {
         // things (Broadcast Colors' were 0–1 of the picture, VEGAS's are
         // IRE): they start again from their defaults.
         const REDONE: &[(&str, [u32; 2])] = &[
-            ("org.bananav.BroadcastColors", [2, 0]),
-            ("org.bananav.MaskGenerator", [2, 0]),
-            ("org.bananav.Median", [2, 0]),
-            ("org.bananav.MinMax", [2, 0]),
-            ("org.bananav.LabAdjust", [2, 0]),
-            ("org.bananav.ConvolutionKernel", [2, 0]),
-            ("org.bananav.LinearBlur", [2, 0]),
-            ("org.bananav.RadialBlur", [2, 0]),
-            ("org.bananav.Spherize", [2, 0]),
-            ("org.bananav.Swirl", [2, 0]),
-            ("org.bananav.PinchPunch", [2, 0]),
-            ("org.bananav.OffsetWrap", [2, 0]),
-            ("org.bananav.Wave", [2, 0]),
-            ("org.bananav.Deform", [2, 0]),
-            ("org.bananav.TinyPlanet", [2, 0]),
-            ("org.bananav.RadialPixelate", [2, 0]),
-            ("org.bananav.Checkerboard", [2, 0]),
-            ("org.bananav.ColorGradient", [2, 0]),
-            ("org.bananav.TestPattern", [2, 0]),
-            ("org.bananav.ChromaKeyer", [2, 0]),
-            ("org.bananav.BumpMap", [2, 0]),
-            ("org.bananav.FillLight", [2, 0]),
-            ("org.bananav.DisplacementMap", [2, 0]),
-            ("org.bananav.HeightMap", [2, 0]),
-            ("org.bananav.LinearWipe", [2, 0]),
-            ("org.bananav.ClockWipe", [2, 0]),
-            ("org.bananav.Iris", [2, 0]),
-            ("org.bananav.StarWipe", [2, 0]),
-            ("org.bananav.Flash", [2, 0]),
-            ("org.bananav.Dissolve", [2, 0]),
-            ("org.bananav.CrossEffect", [2, 0]),
-            ("org.bananav.BarnDoor", [2, 0]),
-            ("org.bananav.Push", [2, 0]),
-            ("org.bananav.Slide", [2, 0]),
-            ("org.bananav.Squeeze", [2, 0]),
-            ("org.bananav.Split", [2, 0]),
-            ("org.bananav.Swap", [2, 0]),
-            ("org.bananav.Zoom", [2, 0]),
-            ("org.bananav.Spiral", [2, 0]),
-            ("org.bananav.VenetianBlinds", [2, 0]),
-            ("org.bananav.Portals", [2, 0]),
-            ("org.bananav.GradientWipe", [2, 0]),
-            ("org.bananav.PageLoop", [2, 0]),
-            ("org.bananav.PagePeel", [2, 0]),
-            ("org.bananav.PageRoll", [2, 0]),
-            ("org.bananav.Blinds3D", [2, 0]),
-            ("org.bananav.Cascade3D", [2, 0]),
-            ("org.bananav.FlyInOut3D", [2, 0]),
-            ("org.bananav.Shuffle3D", [2, 0]),
-            ("org.bananav.FilmGrain", [2, 0]),
-            ("org.bananav.LightRays", [2, 0]),
-            ("org.bananav.GradientMap", [2, 0]),
-            ("org.bananav.FilmEffects", [2, 0]),
-            ("org.bananav.TvSimulator", [2, 0]),
-            ("org.bananav.Newsprint", [2, 0]),
-            ("org.bananav.NoiseTexture", [2, 0]),
-            ("org.bananav.LensFlare", [2, 0]),
-            ("org.bananav.Looks", [2, 0]),
-            ("org.bananav.ColorMatch", [2, 0]),
-            ("org.bananav.Defocus", [2, 0]),
-            ("org.bananav.Starburst", [2, 0]),
-            ("org.bananav.SoftContrast", [2, 0]),
-            ("org.bananav.Glint", [2, 0]),
-            ("org.bananav.MotionBlur", [2, 0]),
-            ("org.bananav.SlowMotion", [2, 0]),
-            ("org.bananav.WarpFlow", [2, 0]),
-            ("org.bananav.FlickerControl", [2, 0]),
-            ("org.bananav.Denoise", [2, 0]),
-            ("org.bananav.GLTransition", [2, 0]),
-            ("org.bananav.LensCorrection", [2, 0]),
-            ("org.bananav.MeshWarp", [2, 0]),
-            ("org.bananav.VideoStabilization", [2, 0]),
-            ("org.bananav.VideoStabilization360", [2, 0]),
-            ("org.bananav.DualFishEyeStitching", [2, 0]),
+            ("org.regas.BroadcastColors", [2, 0]),
+            ("org.regas.MaskGenerator", [2, 0]),
+            ("org.regas.Median", [2, 0]),
+            ("org.regas.MinMax", [2, 0]),
+            ("org.regas.LabAdjust", [2, 0]),
+            ("org.regas.ConvolutionKernel", [2, 0]),
+            ("org.regas.LinearBlur", [2, 0]),
+            ("org.regas.RadialBlur", [2, 0]),
+            ("org.regas.Spherize", [2, 0]),
+            ("org.regas.Swirl", [2, 0]),
+            ("org.regas.PinchPunch", [2, 0]),
+            ("org.regas.OffsetWrap", [2, 0]),
+            ("org.regas.Wave", [2, 0]),
+            ("org.regas.Deform", [2, 0]),
+            ("org.regas.TinyPlanet", [2, 0]),
+            ("org.regas.RadialPixelate", [2, 0]),
+            ("org.regas.Checkerboard", [2, 0]),
+            ("org.regas.ColorGradient", [2, 0]),
+            ("org.regas.TestPattern", [2, 0]),
+            ("org.regas.ChromaKeyer", [2, 0]),
+            ("org.regas.BumpMap", [2, 0]),
+            ("org.regas.FillLight", [2, 0]),
+            ("org.regas.DisplacementMap", [2, 0]),
+            ("org.regas.HeightMap", [2, 0]),
+            ("org.regas.LinearWipe", [2, 0]),
+            ("org.regas.ClockWipe", [2, 0]),
+            ("org.regas.Iris", [2, 0]),
+            ("org.regas.StarWipe", [2, 0]),
+            ("org.regas.Flash", [2, 0]),
+            ("org.regas.Dissolve", [2, 0]),
+            ("org.regas.CrossEffect", [2, 0]),
+            ("org.regas.BarnDoor", [2, 0]),
+            ("org.regas.Push", [2, 0]),
+            ("org.regas.Slide", [2, 0]),
+            ("org.regas.Squeeze", [2, 0]),
+            ("org.regas.Split", [2, 0]),
+            ("org.regas.Swap", [2, 0]),
+            ("org.regas.Zoom", [2, 0]),
+            ("org.regas.Spiral", [2, 0]),
+            ("org.regas.VenetianBlinds", [2, 0]),
+            ("org.regas.Portals", [2, 0]),
+            ("org.regas.GradientWipe", [2, 0]),
+            ("org.regas.PageLoop", [2, 0]),
+            ("org.regas.PagePeel", [2, 0]),
+            ("org.regas.PageRoll", [2, 0]),
+            ("org.regas.Blinds3D", [2, 0]),
+            ("org.regas.Cascade3D", [2, 0]),
+            ("org.regas.FlyInOut3D", [2, 0]),
+            ("org.regas.Shuffle3D", [2, 0]),
+            ("org.regas.FilmGrain", [2, 0]),
+            ("org.regas.LightRays", [2, 0]),
+            ("org.regas.GradientMap", [2, 0]),
+            ("org.regas.FilmEffects", [2, 0]),
+            ("org.regas.TvSimulator", [2, 0]),
+            ("org.regas.Newsprint", [2, 0]),
+            ("org.regas.NoiseTexture", [2, 0]),
+            ("org.regas.LensFlare", [2, 0]),
+            ("org.regas.Looks", [2, 0]),
+            ("org.regas.ColorMatch", [2, 0]),
+            ("org.regas.Defocus", [2, 0]),
+            ("org.regas.Starburst", [2, 0]),
+            ("org.regas.SoftContrast", [2, 0]),
+            ("org.regas.Glint", [2, 0]),
+            ("org.regas.MotionBlur", [2, 0]),
+            ("org.regas.SlowMotion", [2, 0]),
+            ("org.regas.WarpFlow", [2, 0]),
+            ("org.regas.FlickerControl", [2, 0]),
+            ("org.regas.Denoise", [2, 0]),
+            ("org.regas.GLTransition", [2, 0]),
+            ("org.regas.LensCorrection", [2, 0]),
+            ("org.regas.MeshWarp", [2, 0]),
+            ("org.regas.VideoStabilization", [2, 0]),
+            ("org.regas.VideoStabilization360", [2, 0]),
+            ("org.regas.DualFishEyeStitching", [2, 0]),
         ];
         for &(id, version) in REDONE {
             if self.id == id && self.version < version {
@@ -1571,7 +1571,7 @@ impl PluginFx {
         // below lines a part of the frame's height (it was ems), VEGAS's
         // sixteen ways in and out, its four displays and the dual lines'
         // sides each snapped (they stood against the middle before).
-        if self.id == "org.bananav.CreditRoll" && self.version < [2, 0] {
+        if self.id == "org.regas.CreditRoll" && self.version < [2, 0] {
             self.upgrade_credit_roll();
             self.version = [2, 0];
         }
@@ -1584,7 +1584,7 @@ impl PluginFx {
         // frame's width, down for Y (they were ems, up for Y). Each title
         // keeps its look: its values converted, and the defaults of before
         // written where it has none.
-        if self.id == "org.bananav.TitlesText" && self.version < [2, 0] {
+        if self.id == "org.regas.TitlesText" && self.version < [2, 0] {
             self.upgrade_titles(frame);
             self.version = [2, 0];
         }
@@ -1599,7 +1599,7 @@ impl PluginFx {
         );
         const RENAMED: &[Renames] = &[
             (
-                "org.bananav.Checkerboard",
+                "org.regas.Checkerboard",
                 [2, 1],
                 &[
                     ("tileWidth", "tileDimensionsWidth"),
@@ -1613,12 +1613,12 @@ impl PluginFx {
                 ],
             ),
             (
-                "org.bananav.TestPattern",
+                "org.regas.TestPattern",
                 [2, 1],
                 &[("pattern", "testPatternType")],
             ),
             (
-                "org.bananav.NoiseTexture",
+                "org.regas.NoiseTexture",
                 [2, 1],
                 &[
                     ("style", "noiseStyle"),
@@ -2292,7 +2292,7 @@ mod tests {
     fn an_old_crops_location_counts_the_frame() {
         let num = |v: &[f64]| PluginValue::Num(v.to_vec());
         let mut fx = PluginFx {
-            id: "org.bananav.Crop".into(),
+            id: "org.regas.Crop".into(),
             version: [1, 0],
             name: "Crop".into(),
             params: std::collections::BTreeMap::from([(
@@ -2321,7 +2321,7 @@ mod tests {
     fn the_correctors_offset_becomes_8_bit_steps() {
         let num = |v: &[f64]| PluginValue::Num(v.to_vec());
         let mut fx = PluginFx {
-            id: "org.bananav.ColorCorrector".into(),
+            id: "org.regas.ColorCorrector".into(),
             version: [1, 0],
             name: "Color Corrector".into(),
             params: std::collections::BTreeMap::from([(
@@ -2361,14 +2361,14 @@ mod tests {
                 },
             )]),
         };
-        let mut blur = old("org.bananav.QuickBlur");
+        let mut blur = old("org.regas.QuickBlur");
         blur.upgrade((1920, 1080));
         assert_eq!(blur.version, [2, 0]);
         assert_eq!(blur.params["blendAmount"].value, num(&[1.0]));
         for id in [
-            "org.bananav.Median",
-            "org.bananav.MinMax",
-            "org.bananav.LabAdjust",
+            "org.regas.Median",
+            "org.regas.MinMax",
+            "org.regas.LabAdjust",
         ] {
             let mut fx = old(id);
             fx.upgrade((1920, 1080));
@@ -2384,7 +2384,7 @@ mod tests {
             keys: Vec::new(),
         };
         let mut fx = PluginFx {
-            id: "org.bananav.Checkerboard".into(),
+            id: "org.regas.Checkerboard".into(),
             version: [2, 0],
             name: String::new(),
             params: std::collections::BTreeMap::from([
@@ -2411,7 +2411,7 @@ mod tests {
             keys: Vec::new(),
         };
         let mut fx = PluginFx {
-            id: "org.bananav.TitlesText".into(),
+            id: "org.regas.TitlesText".into(),
             version: [1, 0],
             name: String::new(),
             params: std::collections::BTreeMap::from([
@@ -2458,7 +2458,7 @@ mod tests {
             keys: Vec::new(),
         };
         let mut fx = PluginFx {
-            id: "org.bananav.BezierMasking".into(),
+            id: "org.regas.BezierMasking".into(),
             version: [1, 0],
             name: String::new(),
             params: std::collections::BTreeMap::from([

@@ -76,12 +76,12 @@ impl Kind {
     /// The identifier of BananaV's OFX generator that makes it.
     fn plugin_id(self) -> Option<&'static str> {
         match self {
-            Kind::Checkerboard => Some("org.bananav.Checkerboard"),
-            Kind::ColorGradient => Some("org.bananav.ColorGradient"),
-            Kind::CreditRoll => Some("org.bananav.CreditRoll"),
-            Kind::NoiseTexture => Some("org.bananav.NoiseTexture"),
-            Kind::SolidColor => Some("org.bananav.SolidColor"),
-            Kind::TestPattern => Some("org.bananav.TestPattern"),
+            Kind::Checkerboard => Some("org.regas.Checkerboard"),
+            Kind::ColorGradient => Some("org.regas.ColorGradient"),
+            Kind::CreditRoll => Some("org.regas.CreditRoll"),
+            Kind::NoiseTexture => Some("org.regas.NoiseTexture"),
+            Kind::SolidColor => Some("org.regas.SolidColor"),
+            Kind::TestPattern => Some("org.regas.TestPattern"),
             Kind::TitlesAndText => Some(bv_engine::plugins::TITLES_ID),
             Kind::TestTone => None,
         }
@@ -628,7 +628,7 @@ mod tests {
         }
         // A plug-in's generator is its kind's.
         let fx = PluginFx {
-            id: "org.bananav.CreditRoll".into(),
+            id: "org.regas.CreditRoll".into(),
             version: [1, 0],
             name: "Credit Roll".into(),
             params: Default::default(),

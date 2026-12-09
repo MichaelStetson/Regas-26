@@ -2,16 +2,16 @@
 //! host as C plug-ins do: raw suite tables, variadic parameter calls,
 //! images fetched and released, threads from the multi-thread suite.
 //!
-//! - `org.bananav.test.Invert` (filter, general): inverts its source, by
+//! - `org.regas.test.Invert` (filter, general): inverts its source, by
 //!   an amount, on chosen channels, tinted; a Reset button; a parameter
 //!   that enables another; a persistent message when there is almost
 //!   nothing to do; an identity when there is nothing; an overlay (drawn
 //!   with the draw suite) whose cross the pen drags to move its center.
-//! - `org.bananav.test.Gradient` (generator): a gradient from its bottom
+//! - `org.regas.test.Gradient` (generator): a gradient from its bottom
 //!   color to its top one, in bytes.
-//! - `org.bananav.test.Wipe` (transition): its second source wipes over the
+//! - `org.regas.test.Wipe` (transition): its second source wipes over the
 //!   first, from the left.
-//! - `org.bananav.test.Echo` (filter and general, temporal clip access):
+//! - `org.regas.test.Echo` (filter and general, temporal clip access):
 //!   its source some frames earlier. Like Natron's tracker, it describes
 //!   the filter context but refuses to be made in it: hosts fall back to
 //!   the general one.
@@ -20,16 +20,16 @@
 //! itself, for the tests of scanning plug-ins in their own process.
 //!
 //! On Windows, a binary of its own (`OfxGetNumberOfPluginsGl`,
-//! `OfxGetPluginGl`): `org.bananav.test.GlCross` (filter), whose overlay is
+//! `OfxGetPluginGl`): `org.regas.test.GlCross` (filter), whose overlay is
 //! of OpenFX's first kind, drawing a white cross with OpenGL itself.
 //!
 //! A binary of its own (`OfxGetNumberOfPluginsCrash`, `OfxGetPluginCrash`):
-//! `org.bananav.test.Crash` (filter), which crashes as it renders — on the
+//! `org.regas.test.Crash` (filter), which crashes as it renders — on the
 //! render's own thread, or (its "where" choice 1) on a thread of the
 //! multi-thread suite —, for the tests of the host's guard.
 //!
 //! A binary of its own (`OfxGetNumberOfPluginsCuda`, `OfxGetPluginCuda`):
-//! `org.bananav.test.CudaInvert` and `org.bananav.test.CudaOnlyInvert`
+//! `org.regas.test.CudaInvert` and `org.regas.test.CudaOnlyInvert`
 //! (filters) render with CUDA (OpenFX 1.5's CUDA render, "true" and
 //! "needed"): they invert their source's colors where the host puts its
 //! pictures, the graphics card's memory or the processor's.
@@ -105,10 +105,10 @@ const fn plugin(id: &'static CStr, entry: OfxPluginEntryPoint) -> Shared {
 }
 
 static PLUGINS: [Shared; 4] = [
-    plugin(c"org.bananav.test.Invert", invert_main),
-    plugin(c"org.bananav.test.Gradient", gradient_main),
-    plugin(c"org.bananav.test.Wipe", wipe_main),
-    plugin(c"org.bananav.test.Echo", echo_main),
+    plugin(c"org.regas.test.Invert", invert_main),
+    plugin(c"org.regas.test.Gradient", gradient_main),
+    plugin(c"org.regas.test.Wipe", wipe_main),
+    plugin(c"org.regas.test.Echo", echo_main),
 ];
 
 /// # Safety
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn OfxGetPlugin(nth: c_int) -> *mut OfxPlugin {
         .map_or(null_mut(), |p| &p.0 as *const OfxPlugin as *mut OfxPlugin)
 }
 
-static CRASH: [Shared; 1] = [plugin(c"org.bananav.test.Crash", crash_main)];
+static CRASH: [Shared; 1] = [plugin(c"org.regas.test.Crash", crash_main)];
 
 /// # Safety
 /// Called by hosts, as the specification says.
@@ -152,8 +152,8 @@ pub unsafe extern "C" fn OfxGetPluginCrash(nth: c_int) -> *mut OfxPlugin {
 }
 
 static CUDA: [Shared; 2] = [
-    plugin(c"org.bananav.test.CudaInvert", cuda_invert_main),
-    plugin(c"org.bananav.test.CudaOnlyInvert", cuda_only_main),
+    plugin(c"org.regas.test.CudaInvert", cuda_invert_main),
+    plugin(c"org.regas.test.CudaOnlyInvert", cuda_only_main),
 ];
 
 /// # Safety
@@ -325,7 +325,7 @@ unsafe fn invert_on_card(src: &Image, out: &Image, rows: usize, row_len: usize) 
 }
 
 #[cfg(windows)]
-static GL: [Shared; 1] = [plugin(c"org.bananav.test.GlCross", gl_main)];
+static GL: [Shared; 1] = [plugin(c"org.regas.test.GlCross", gl_main)];
 
 /// # Safety
 /// Called by hosts, as the specification says.
