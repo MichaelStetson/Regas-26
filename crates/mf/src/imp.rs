@@ -693,8 +693,9 @@ fn open_copy(
                         && started.elapsed() < std::time::Duration::from_secs(2) =>
                 {
                     // On Windows, thread::sleep(<1ms) rounds up to the 15.6 ms system
-                    // timer tick; yield briefly first so fast GPU copies finish sub-ms.
-                    if started.elapsed() < std::time::Duration::from_millis(2) {
+                    // timer tick; yield briefly first so GPU copies finish without a
+                    // 15.6 ms wake-up stall.
+                    if started.elapsed() < std::time::Duration::from_millis(8) {
                         std::thread::yield_now();
                     } else {
                         std::thread::sleep(std::time::Duration::from_millis(1));
@@ -819,6 +820,9 @@ pub struct VideoDecoder {
     /// frames shown are then copied out of the decoder.
     asked: Option<Tick>,
     strides: u32,
+    /// Consecutive small forward steps (<= 1.5 frames): a single +1 frame
+    /// Frame Blend fetch between larger project steps does not reset `strides`.
+    small_steps: u8,
     /// The first damaged picture since the last seek: those after it are
     /// decoded from it.
     damaged: Option<Tick>,
@@ -868,7 +872,7 @@ impl VideoDecoder {
         } else {
             crate::hardware_decoding()
         };
-        if let Some(device) = crate::dxva::device(&setting) {
+        if let Some(device) = crate::dxva::new_device(&setting) {
             for layout in [Layout::P010, Layout::Nv12] {
                 match VideoDecoder::open_as(path, Mode::Card(device.clone()), layout) {
                     Ok(d) => return Ok(d),
@@ -1003,6 +1007,7 @@ impl VideoDecoder {
                 eos: false,
                 asked: None,
                 strides: 0,
+                small_steps: 0,
                 damaged: None,
                 repairs: 0,
                 per_frame: 0.002,
@@ -1261,7 +1266,7 @@ impl VideoDecoder {
             }
             if sound(&d, &r) {
                 d.repairs = repairs;
-                (d.asked, d.strides) = (self.asked, self.strides);
+                (d.asked, d.strides, d.small_steps) = (self.asked, self.strides, self.small_steps);
                 *self = d;
                 return r;
             }
@@ -1281,8 +1286,18 @@ impl VideoDecoder {
         let step = self.asked.replace(t).map_or(Tick::ZERO, |a| t - a);
         if step.0 * 2 > frame.0 * 3 && step < Tick::from_seconds(4) {
             self.strides = self.strides.saturating_add(1);
+            self.small_steps = 0;
+        } else if step > Tick::ZERO && step.0 * 2 <= frame.0 * 3 {
+            // A single +1 source-frame request (Frame Blend pairing on high-fps
+            // footage such as 240fps on a 60fps timeline) should not drop out
+            // of skim mode; two consecutive small steps mean 1:1 playback.
+            self.small_steps = self.small_steps.saturating_add(1);
+            if self.small_steps >= 2 {
+                self.strides = 0;
+            }
         } else if step != Tick::ZERO {
             self.strides = 0;
+            self.small_steps = 0;
         }
         if let Some(f) = self.cached(t) {
             return Ok(f.clone());
@@ -1413,6 +1428,9 @@ impl VideoDecoder {
     /// Opens a sample (its copy from the card, or its buffer) into a frame
     /// kept among the recent ones (`None`: a layout not understood).
     fn keep(&mut self, mut u: Unopened) -> Result<Option<std::sync::Arc<VideoFrame>>> {
+        if u.copy.is_none() && matches!(self.mode, Mode::Card(_)) {
+            start_copy(&mut u, &mut self.spare)?;
+        }
         let raw = match u.copy.take() {
             Some(c) => {
                 let (raw, staging) = open_copy(c, u.time, u.changed)?;
@@ -1455,7 +1473,7 @@ impl VideoDecoder {
         let near = if skims {
             0
         } else {
-            self.rate.frame_duration().0 * 8
+            self.rate.frame_duration().0 * 2
         };
         let started = std::time::Instant::now();
         let mut passed = 0u32;

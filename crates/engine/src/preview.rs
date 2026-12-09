@@ -658,14 +658,16 @@ impl State {
         } else {
             rate.frame_duration().as_seconds_f64() / speed
         };
-        // A little longer than frames take lately, and the screen's
-        // refresh.
-        let lead = Tick::from_seconds_f64((self.pace.cost * 1.25 + 0.008) * speed);
+        // A little longer than typical frames take lately (median resists
+        // single cut/seek spikes that would otherwise cause a frame-skip
+        // death spiral), and the screen's refresh.
+        let typical = self.pace.typical();
+        let lead = Tick::from_seconds_f64((typical * 1.25 + 0.008) * speed);
         // Frames slower than `LOOKAHEAD` are still drawn, for when they
         // show (none would be drawn again for the whole playback).
         let horizon = req.time
             + Tick::from_seconds_f64(LOOKAHEAD * speed.max(1.0)).max(Tick(lead.0 + step.0));
-        let keeps_up = self.pace.typical() < shown_interval * 0.9;
+        let keeps_up = typical < shown_interval * 0.9;
         let mut t = match keeps_up {
             true => next,
             false => from(req.time + lead).max(next),
@@ -1057,7 +1059,7 @@ impl Worker {
         let watch = crate::plugins::watching().filter(|_| scrubbing);
         crate::plugins::keep_watched_input(watch.is_some());
         let mut seeking = Duration::ZERO;
-        loop {
+        let superseded = loop {
             self.pool
                 .set_patience(scrubbing.then(|| Instant::now() + PATIENCE));
             let (frame, took, waited) = self.draw(req, req.time);
@@ -1082,13 +1084,18 @@ impl Worker {
             shared.1.notify_all();
             repaint();
             if exact || newer {
-                break;
+                break newer;
             }
-        }
+        };
         crate::plugins::keep_watched_input(false);
         self.pool.set_patience(None);
-        // Playback may start here: the plug-ins of what comes next get
-        // ready meanwhile.
+        // Playback may start here: warm upcoming readers and plug-ins while
+        // the user is paused at this position so pressing Play never stalls.
+        if !superseded {
+            let soon = (req.time, req.time + Tick::from_seconds_f64(2.5));
+            self.painter
+                .warm(&req.project, soon, (req.width, req.height), &mut self.pool);
+        }
         self.ready(shared, &req.project, req.time, (req.width, req.height));
     }
 
@@ -1132,7 +1139,13 @@ impl Worker {
                     .as_seconds_f64()
                     / speed
             };
-            if let Some(two) = st.pace.plan(interval, self.painter.on_the_card())
+            // Only try a second preview worker thread when third-party CPU/OFX
+            // plugins are present: for GPU-accelerated built-in playback, a
+            // second worker opens duplicate cold hardware decoders and causes
+            // severe periodic 5-15 fps stutters every RETRY interval.
+            let allow_two = self.painter.on_the_card()
+                && crate::accel::has_third_party_plugins(&req.project);
+            if let Some(two) = st.pace.plan(interval, allow_two)
                 && tracing()
             {
                 eprintln!(

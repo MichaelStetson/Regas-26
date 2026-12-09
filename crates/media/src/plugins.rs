@@ -360,8 +360,35 @@ pub(crate) struct PluginVideo {
     encoded: bool,
     /// How its Media Properties read its pictures' alpha.
     alpha: bv_timeline::AlphaChannel,
+    /// True when the generator has no keyframes and no built-in animation so
+    /// every frame at a given size is identical.
+    time_invariant: bool,
     /// The last picture: its frame and size.
     cache: Option<(i64, (u32, u32), Arc<ImageRgbaF32>)>,
+}
+
+/// Whether `fx`'s output is identical across all frames (no animated params
+/// and no built-in time progression).
+fn is_time_invariant_generator(fx: &PluginFx) -> bool {
+    if fx.params.values().any(|p| p.keys.len() > 1) {
+        return false;
+    }
+    match fx.id.as_str() {
+        "org.bananav.TitlesText" => match fx.params.get("animationName").map(|p| &p.value) {
+            None => true,
+            Some(PluginValue::Text(name)) => {
+                let n = name.trim();
+                n.is_empty() || n.eq_ignore_ascii_case("none")
+            }
+            Some(_) => false,
+        },
+        "org.bananav.Checkerboard"
+        | "org.bananav.ColorGradient"
+        | "org.bananav.NoiseTexture"
+        | "org.bananav.SolidColor"
+        | "org.bananav.TestPattern" => true,
+        _ => false,
+    }
 }
 
 impl PluginVideo {
@@ -396,6 +423,7 @@ impl PluginVideo {
             eight_bit: false,
             encoded: true,
             alpha: bv_timeline::AlphaChannel::Undefined,
+            time_invariant: is_time_invariant_generator(fx),
             cache: None,
         })
     }
@@ -434,7 +462,7 @@ impl VideoReader for PluginVideo {
         let frame = self.rate.frame_at(t);
         let (w, h) = covering(self.size, (min_w, min_h));
         if let Some((f, size, img)) = &self.cache
-            && *f == frame
+            && (self.time_invariant || *f == frame)
             && *size == (w, h)
         {
             return Ok(Arc::clone(img));
@@ -573,5 +601,47 @@ mod tests {
         // Another curve drops them.
         set_curve(&mut p, 1, KeyCurve::Linear, rate);
         assert!(p.keys[1].handles.is_empty());
+    }
+
+    #[test]
+    fn static_titles_generator_is_time_invariant() {
+        let mut fx = PluginFx {
+            id: "org.bananav.TitlesText".into(),
+            version: [2, 0],
+            name: "Titles & Text".into(),
+            params: BTreeMap::new(),
+        };
+        assert!(is_time_invariant_generator(&fx));
+        fx.params.insert(
+            "animationName".into(),
+            PluginParam {
+                value: PluginValue::Text("Pop-up".into()),
+                keys: Vec::new(),
+            },
+        );
+        assert!(!is_time_invariant_generator(&fx));
+        fx.params.insert(
+            "animationName".into(),
+            PluginParam {
+                value: PluginValue::Text(String::new()),
+                keys: Vec::new(),
+            },
+        );
+        assert!(is_time_invariant_generator(&fx));
+        fx.params.insert(
+            "size".into(),
+            PluginParam {
+                value: PluginValue::Num(vec![24.0]),
+                keys: vec![
+                    PluginKey::new(Tick::ZERO, PluginValue::Num(vec![24.0]), KeyCurve::Linear),
+                    PluginKey::new(
+                        Tick::from_seconds(1),
+                        PluginValue::Num(vec![48.0]),
+                        KeyCurve::Linear,
+                    ),
+                ],
+            },
+        );
+        assert!(!is_time_invariant_generator(&fx));
     }
 }

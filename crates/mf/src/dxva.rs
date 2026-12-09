@@ -91,8 +91,24 @@ pub(crate) fn adapters() -> Vec<String> {
 /// Devices made so far, by card (made once: decoders share them).
 static DEVICES: Mutex<Vec<(String, Arc<DecodeDevice>)>> = Mutex::new(Vec::new());
 
+/// A fresh Direct3D 11 device for a single decoder under `setting` (`None`:
+/// decoding stays on the processor). Giving each video reader its own device
+/// avoids serializing active playback's `CopySubresourceRegion`/`Map` calls
+/// behind another reader's `CreateVideoDecoder` (~400 ms) on a shared
+/// multithread-protected D3D11 device.
+pub(crate) fn new_device(setting: &HardwareDecoding) -> Option<Arc<DecodeDevice>> {
+    let list = hardware_adapters();
+    let (_, adapter) = match setting {
+        HardwareDecoding::Off => return None,
+        HardwareDecoding::Auto => list.into_iter().next()?,
+        HardwareDecoding::Card(n) => list.into_iter().find(|(name, _)| name == n)?,
+    };
+    make(&adapter).ok().map(Arc::new)
+}
+
 /// The device decoders use under `setting` (`None`: decoding stays on the
 /// processor).
+#[allow(dead_code)]
 pub(crate) fn device(setting: &HardwareDecoding) -> Option<Arc<DecodeDevice>> {
     let list = hardware_adapters();
     let (name, adapter) = match setting {

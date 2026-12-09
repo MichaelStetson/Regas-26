@@ -7,8 +7,8 @@
 //! time, and while a frame is composited they already decode the next ones
 //! (playback and rendering go forward frame after frame).
 
-use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -254,7 +254,7 @@ enum Got {
     OnTheWay(Picture),
 }
 
-type Job = (Ask, Option<Tick>, mpsc::Sender<Answer>);
+type Job = (u64, Ask, Option<Tick>, mpsc::Sender<Answer>);
 
 struct Worker {
     jobs: Option<mpsc::Sender<Job>>,
@@ -267,6 +267,9 @@ struct Worker {
     /// Set when a newer picture is asked for: the thread stops decoding
     /// toward the older one (scrubbing asks faster than seeks finish).
     interrupt: Arc<AtomicBool>,
+    /// Monotonic job sequence sent vs completed by the worker thread.
+    sent: Arc<AtomicU64>,
+    done: Arc<AtomicU64>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -287,18 +290,26 @@ impl Worker {
         let (tx, rx) = mpsc::channel();
         let interrupt = Arc::new(AtomicBool::new(false));
         let shown = Arc::new(std::sync::Mutex::new(None));
-        let (flag, mailbox) = (interrupt.clone(), shown.clone());
+        let sent = Arc::new(AtomicU64::new(0));
+        let done = Arc::new(AtomicU64::new(0));
+        let (flag, mailbox, done_flag) = (interrupt.clone(), shown.clone(), done.clone());
         let thread = std::thread::Builder::new()
             .name(format!("bv-reader-{}", info.id.0))
-            .spawn(move || work(&info, &rx, &flag, &mailbox))
+            .spawn(move || work(&info, &rx, &flag, &mailbox, &done_flag))
             .map_err(|e| MediaError::Io(e.to_string()))?;
         Ok(Worker {
             jobs: Some(tx),
             pending: None,
             shown,
             interrupt,
+            sent,
+            done,
             thread: Some(thread),
         })
+    }
+
+    fn is_busy(&self) -> bool {
+        self.done.load(Ordering::Acquire) < self.sent.load(Ordering::Acquire)
     }
 
     fn send(&mut self, ask: Ask, blend: Option<Tick>) {
@@ -310,10 +321,13 @@ impl Worker {
             self.interrupt.store(true, Ordering::Relaxed);
         }
         let (tx, rx) = mpsc::channel();
+        let seq = self.sent.fetch_add(1, Ordering::AcqRel) + 1;
         if let Some(jobs) = &self.jobs
-            && jobs.send((ask, blend, tx)).is_ok()
+            && jobs.send((seq, ask, blend, tx)).is_ok()
         {
             self.pending = Some(((ask, blend), rx));
+        } else {
+            self.done.store(seq, Ordering::Release);
         }
     }
 
@@ -383,11 +397,13 @@ fn work(
     jobs: &mpsc::Receiver<Job>,
     interrupt: &AtomicBool,
     shown: &std::sync::Mutex<Option<Picture>>,
+    done: &AtomicU64,
 ) {
     let mut reader = match crate::open_video(info) {
         Ok(r) => r,
         Err(e) => {
-            for (_, _, reply) in jobs {
+            for (seq, _, _, reply) in jobs {
+                done.store(seq, Ordering::Release);
                 let _ = reply.send(Err((e.clone(), true)));
             }
             return;
@@ -463,9 +479,9 @@ fn work(
             }
         };
         // Only the latest picture asked for counts: older ones were given up.
-        let (mut ask, mut blend, mut reply) = job;
+        let (mut seq, mut ask, mut blend, mut reply) = job;
         while let Ok(newer) = jobs.try_recv() {
-            (ask, blend, reply) = newer;
+            (seq, ask, blend, reply) = newer;
         }
         interrupt.store(false, Ordering::Relaxed);
         // Pictures decoded ahead that were passed by are dropped.
@@ -566,6 +582,7 @@ fn work(
             // The picture is there: older pictures on the way are stale.
             *s = None;
         }
+        done.store(seq, Ordering::Release);
         let _ = reply.send(result.map_err(|e| (e, false)));
     }
     // Media Foundation's objects go before the thread ends.
@@ -798,6 +815,32 @@ impl VideoPool {
         self.slots
             .iter()
             .any(|s| s.media == media && s.owner == owner)
+    }
+
+    /// Whether `media` has an already-open reader not used in the current frame
+    /// that can be reused immediately without opening a new decoder.
+    pub fn has_idle_reader(&self, media: MediaId) -> bool {
+        self.slots
+            .iter()
+            .any(|s| s.media == media && s.used < self.frame)
+    }
+
+    /// How many readers of `media` are active on the current frame.
+    pub fn active_readers_of(&self, media: MediaId) -> usize {
+        self.slots
+            .iter()
+            .filter(|s| s.media == media && s.used == self.frame)
+            .count()
+    }
+
+    /// Whether any threaded reader outside `active` is currently busy seeking
+    /// or decoding a pre-warmed frame, so `warm()` can serialize upcoming cold
+    /// seeks instead of flooding the hardware decoder with 4-5 cuts at once.
+    pub fn any_warming(&self, active: &HashSet<Owner>) -> bool {
+        self.slots.iter().any(|s| {
+            !active.contains(&s.owner)
+                && matches!(&s.reader, Reader::Thread(w) if w.is_busy())
+        })
     }
 
     /// Marks `owner`'s pre-warmed reader as active on this frame so it is not

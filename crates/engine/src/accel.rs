@@ -484,26 +484,47 @@ impl Painter {
         let now_scene = bv_timeline::scene::frame_scene(project, from, w, h);
         let active_now: std::collections::HashSet<bv_timeline::ClipId> =
             now_scene.media_layers().map(|(clip, _)| clip).collect();
+        let active_owners: std::collections::HashSet<bv_media::Owner> =
+            active_now.iter().map(|c| c.0).collect();
+        let mut seen_clips = active_now.clone();
+        let mut launched = pool.any_warming(&active_owners);
+        let urgent = from + Tick::from_seconds_f64(0.75);
         for s in starts {
             let scene = bv_timeline::scene::frame_scene(project, s, w, h);
             // Warm events that start or become visible at `s` (e.g. a lower
             // track revealed by an upper clip's fade-out or end), leaving
-            // events already playing at `from` undisturbed. Keep already-warmed
-            // readers fresh with `touch` so they are never evicted or stolen
-            // before the playhead reaches them.
+            // events already playing at `from` undisturbed. Each upcoming clip
+            // is warmed only at its earliest appearance so later transitions
+            // never ping-pong its reader forward and back. Serialize cold seeks
+            // and avoid spawning a 3rd decoder during an active 2-clip crossfade
+            // when a soon-to-be-idle reader can be reused instead.
             let mut needs: Vec<Need<'_>> = Vec::new();
             for (clip, m) in scene.media_layers() {
-                if active_now.contains(&clip) {
+                if !seen_clips.insert(clip) {
                     continue;
                 }
                 if pool.ready_at(clip.0, m.info.id, m.time) {
                     pool.touch(clip.0, m.info.id);
-                } else {
-                    needs.extend(bv_media::needs_of(clip.0, m, want));
+                } else if !launched {
+                    let is_file =
+                        !m.info.still && matches!(m.info.source, MediaSource::File { .. });
+                    let busy_crossfade = is_file
+                        && s > urgent
+                        && !pool.has_idle_reader(m.info.id)
+                        && pool.active_readers_of(m.info.id) >= 2;
+                    if !busy_crossfade {
+                        needs.extend(bv_media::needs_of(clip.0, m, want));
+                    }
                 }
             }
             if !needs.is_empty() {
+                let any_file = needs
+                    .iter()
+                    .any(|n| !n.info.still && matches!(n.info.source, MediaSource::File { .. }));
                 pool.prefetch(&needs);
+                if any_file {
+                    launched = true;
+                }
             }
         }
     }
@@ -791,24 +812,36 @@ impl Painter {
 }
 
 /// Where `project`'s visible video events start or reveal lower tracks
-/// (clip fade-out starts and clip ends) in `(from, to]`, in order.
+/// (clip fade-out starts and clip ends) in `(from, to]`, in order, snapped to
+/// the first project frame at or after each transition so pre-warmed seeks
+/// match the exact timestamps playback requests.
 fn starts_in(project: &Project, (from, to): (Tick, Tick)) -> Vec<Tick> {
+    let rate = project.settings.frame_rate;
+    let snap_ceil = |x: Tick, limit: Option<Tick>| -> Tick {
+        let n = rate.frame_at(x);
+        let f = rate.frame_start(n);
+        let snapped = if f < x { rate.frame_start(n + 1) } else { f };
+        match limit {
+            Some(end) if snapped >= end => x,
+            _ => snapped,
+        }
+    };
     let mut starts: Vec<Tick> = Vec::new();
     for t in project.visible_video_tracks() {
         for c in &t.clips {
             if c.start > from && c.start <= to {
-                starts.push(c.start);
+                starts.push(snap_ceil(c.start, Some(c.end())));
             }
             let (_, fade_out) = t.effective_fades(c, project.auto_crossfade);
             if fade_out > Tick::ZERO {
                 let reveal = c.end() - fade_out;
                 if reveal > from && reveal <= to {
-                    starts.push(reveal);
+                    starts.push(snap_ceil(reveal, Some(c.end())));
                 }
             }
             let end = c.end();
             if end > from && end <= to {
-                starts.push(end);
+                starts.push(snap_ceil(end, None));
             }
         }
     }
@@ -1040,5 +1073,30 @@ mod tests {
         let mut other = Painter::new(Accel::new(Arc::new(|| {})), Purpose::Preview);
         other.ready(&plain, (s(0), s(10)), (64, 36));
         assert!(other.readier.is_none());
+    }
+
+    #[test]
+    fn warm_does_not_ping_pong_upcoming_clip_on_later_transitions() {
+        let mut p = Project::new(ProjectSettings::default());
+        let info = MediaInfo::generated(Generator::ColorBars, &p.settings);
+        let m = p.add_media(info);
+        let v = p.tracks[0].id;
+        let s = Tick::from_seconds_f64;
+        // Clip A [0..2.0s], Clip B [1.5..4.0s] overlapping A (crossfade 1.5..2.0s).
+        let a = p.insert_media(m, s(0.0), Some(v), None).unwrap()[0];
+        p.trim_end(a, s(2.0)).unwrap();
+        let b = p.insert_media(m, s(1.5), Some(v), None).unwrap()[0];
+        p.trim_end(b, s(4.0)).unwrap();
+        let p = Arc::new(p);
+        let mut painter = Painter::new(Accel::new(Arc::new(|| {})), Purpose::Preview);
+        let mut pool = VideoPool::new();
+        // Playing at 0.5s with 2.5s warm window covers both B's start (1.5s) and A's end (2.0s).
+        painter.display_as(&p, s(0.5), (64, 36), &mut pool, None, [0.0, 0.0, 0.0, 1.0]);
+        painter.warm(&p, (s(0.5), s(3.0)), (64, 36), &mut pool);
+        // Clip B must stay positioned at its start (source_in = 0.0), not pushed to 0.5s by A's end.
+        assert!(
+            pool.ready_at(b.0, m, Tick::ZERO),
+            "upcoming clip B should remain warmed at its start"
+        );
     }
 }
