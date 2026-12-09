@@ -6,6 +6,8 @@ use crate::time::Tick;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PixelFormat {
     Yuv420P8,
+    /// 4:2:0 8-bit semi-planar (Y plane, then interleaved CbCr plane).
+    Nv12,
     Yuv422P8,
     Yuv444P8,
     Yuv420P10,
@@ -27,7 +29,7 @@ impl PixelFormat {
     /// Log2 da subamostragem de croma (horizontal, vertical).
     pub fn chroma_shift(self) -> (u8, u8) {
         match self {
-            PixelFormat::Yuv420P8 | PixelFormat::Yuv420P10 => (1, 1),
+            PixelFormat::Yuv420P8 | PixelFormat::Nv12 | PixelFormat::Yuv420P10 => (1, 1),
             PixelFormat::Yuv422P8 | PixelFormat::Yuv422P10 => (1, 0),
             _ => (0, 0),
         }
@@ -36,6 +38,7 @@ impl PixelFormat {
     pub fn plane_count(self) -> usize {
         match self {
             PixelFormat::Gray8 | PixelFormat::Rgba8 => 1,
+            PixelFormat::Nv12 => 2,
             _ => 3,
         }
     }
@@ -250,11 +253,19 @@ impl VideoFrame {
                 push(v);
             }
         }
-        for y in 0..ch {
-            let (cb, cr) = (row(&self.planes[1], y, cw), row(&self.planes[2], y, cw));
-            for (b, r) in cb.into_iter().zip(cr) {
-                push(b);
-                push(r);
+        if self.format == PixelFormat::Nv12 {
+            for y in 0..ch {
+                for v in row(&self.planes[1], y, cw * 2) {
+                    push(v);
+                }
+            }
+        } else {
+            for y in 0..ch {
+                let (cb, cr) = (row(&self.planes[1], y, cw), row(&self.planes[2], y, cw));
+                for (b, r) in cb.into_iter().zip(cr) {
+                    push(b);
+                    push(r);
+                }
             }
         }
         out
@@ -282,6 +293,10 @@ impl VideoFrame {
                 vec![p]
             }
             PixelFormat::Gray8 => vec![Plane::new_u8(w, h, y0 as u8)],
+            PixelFormat::Nv12 => vec![
+                Plane::new_u8(w, h, y0 as u8),
+                Plane::new_u8(cw * 2, ch, c0 as u8),
+            ],
             _ if depth == 8 => vec![
                 Plane::new_u8(w, h, y0 as u8),
                 Plane::new_u8(cw, ch, c0 as u8),

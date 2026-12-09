@@ -1444,15 +1444,17 @@ impl Compositor {
         video_levels: bool,
     ) -> Img {
         let factor = bv_media::reduction(f.width, f.height, min_size.0, min_size.1);
-        let planar = matches!(
-            f.format,
-            PixelFormat::Yuv420P8
-                | PixelFormat::Yuv422P8
-                | PixelFormat::Yuv444P8
-                | PixelFormat::Yuv420P10
-                | PixelFormat::Yuv422P10
-                | PixelFormat::Yuv444P10
-        ) && f.planes.len() == 3;
+        let nv12 = f.format == PixelFormat::Nv12 && f.planes.len() == 2;
+        let planar = nv12
+            || (matches!(
+                f.format,
+                PixelFormat::Yuv420P8
+                    | PixelFormat::Yuv422P8
+                    | PixelFormat::Yuv444P8
+                    | PixelFormat::Yuv420P10
+                    | PixelFormat::Yuv422P10
+                    | PixelFormat::Yuv444P10
+            ) && f.planes.len() == 3);
         if !planar {
             let img = bv_color::frame_to_linear_levels(f, factor, video_levels);
             let up = self.upload(None, &Arc::new(img));
@@ -1503,17 +1505,23 @@ impl Compositor {
         let (kr, kb) = coeffs.unwrap_or((0.0, 0.0));
         let mut p = Params::sized(ow, oh);
         (p.sw, p.sh) = (f.width, f.height);
+        let chroma_w = if nv12 {
+            f.planes[1].width / 2
+        } else {
+            f.planes[1].width
+        };
         p.i = [
             f.planes[0].stride as i32,
             f.planes[1].stride as i32,
-            f.planes[1].width as i32,
+            chroma_w as i32,
             f.planes[1].height as i32,
         ];
         p.j = [
             factor,
             u32::from(depth > 8)
                 | (u32::from(coeffs.is_none()) << 1)
-                | (u32::from(gamut.is_some()) << 2),
+                | (u32::from(gamut.is_some()) << 2)
+                | (u32::from(nv12) << 3),
             sx as u32,
             sy as u32,
         ];

@@ -48,6 +48,34 @@ fn upsample_chroma_row(plane: &Plane, y: usize, shift: (u8, u8), width: usize, o
     }
 }
 
+/// Interpola uma linha de croma intercalado (NV12: `channel` 0 = Cb, 1 = Cr).
+fn upsample_nv12_chroma_row(
+    plane: &Plane,
+    channel: usize,
+    y: usize,
+    width: usize,
+    out: &mut [f32],
+) {
+    let ch = plane.height;
+    let cw = plane.width / 2;
+    let fy = (y as f32 * 0.5 - 0.25).max(0.0);
+    let j0 = (fy as usize).min(ch - 1);
+    let j1 = (j0 + 1).min(ch - 1);
+    let wy = fy - j0 as f32;
+    for (x, o) in out.iter_mut().enumerate().take(width) {
+        let i0 = (x >> 1).min(cw - 1);
+        let i1 = (i0 + 1).min(cw - 1);
+        let wx = if x & 1 == 1 { 0.5 } else { 0.0 };
+        let a = plane.sample(i0 * 2 + channel, j0) as f32;
+        let b = plane.sample(i1 * 2 + channel, j0) as f32;
+        let c = plane.sample(i0 * 2 + channel, j1) as f32;
+        let d = plane.sample(i1 * 2 + channel, j1) as f32;
+        let top = a + (b - a) * wx;
+        let bottom = c + (d - c) * wx;
+        *o = top + (bottom - top) * wy;
+    }
+}
+
 /// The most threads a frame's work is split into (0: the processor's).
 static THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -174,6 +202,59 @@ pub fn frame_to_linear_levels(f: &VideoFrame, factor: u32, video_levels: bool) -
                     *px = [r, g, b, 1.0];
                 }
             });
+        }
+        PixelFormat::Nv12 => {
+            let n = Normalizer::new(range, 8);
+            let coeffs = matrix::kr_kb(f.color.matrix);
+            let convert = |y: f32, cb: f32, cr: f32| -> [f32; 4] {
+                let rgb = match coeffs {
+                    Some((kr, kb)) => {
+                        matrix::ycbcr_to_rgb(kr, kb, n.luma(y), n.chroma(cb), n.chroma(cr))
+                    }
+                    None => [n.luma(cr), n.luma(y), n.luma(cb)],
+                };
+                let [r, g, b] = finish(rgb);
+                [r, g, b, 1.0]
+            };
+            let uv = &f.planes[1];
+            let cw_plane = uv.width / 2;
+            let avg_uv = |channel: usize, x0: usize, y0: usize, bw: usize, bh: usize| -> f32 {
+                let x1 = (x0 + bw).min(cw_plane).max(x0 + 1);
+                let y1 = (y0 + bh).min(uv.height).max(y0 + 1);
+                let mut acc = 0u32;
+                for y in y0.min(uv.height - 1)..y1.min(uv.height) {
+                    for x in x0.min(cw_plane - 1)..x1.min(cw_plane) {
+                        acc += uv.sample(x * 2 + channel, y) as u32;
+                    }
+                }
+                let count = ((x1.min(cw_plane) - x0.min(cw_plane - 1))
+                    * (y1.min(uv.height) - y0.min(uv.height - 1)))
+                .max(1);
+                acc as f32 / count as f32
+            };
+            if k == 1 {
+                par_rows(&mut out.data, w, |y, row| {
+                    let mut cb_row = vec![0.0f32; w];
+                    let mut cr_row = vec![0.0f32; w];
+                    upsample_nv12_chroma_row(uv, 0, y, w, &mut cb_row);
+                    upsample_nv12_chroma_row(uv, 1, y, w, &mut cr_row);
+                    for (x, px) in row.iter_mut().enumerate() {
+                        *px = convert(f.planes[0].sample(x, y) as f32, cb_row[x], cr_row[x]);
+                    }
+                });
+            } else {
+                par_rows(&mut out.data, ow, |oy, row| {
+                    for (ox, px) in row.iter_mut().enumerate() {
+                        let (x0, y0) = (ox * k, oy * k);
+                        let yv = avg(&f.planes[0], x0, y0, k, k);
+                        let (cx, cy) = (x0 >> 1, y0 >> 1);
+                        let (bw, bh) = ((k >> 1).max(1), (k >> 1).max(1));
+                        let cb = avg_uv(0, cx, cy, bw, bh);
+                        let cr = avg_uv(1, cx, cy, bw, bh);
+                        *px = convert(yv, cb, cr);
+                    }
+                });
+            }
         }
         _ => {
             let n = Normalizer::new(range, f.format.bit_depth());
@@ -304,8 +385,13 @@ pub fn linear_to_frame_levels(
     }
 
     let (sx, sy) = format.chroma_shift();
-    let cw = frame.planes[1].width;
-    let chh = frame.planes[1].height;
+    let (cw, chh) = if format == PixelFormat::Nv12 {
+        (frame.planes[1].width / 2, frame.planes[1].height)
+    } else if format.plane_count() >= 2 {
+        (frame.planes[1].width, frame.planes[1].height)
+    } else {
+        (0, 0)
+    };
     let sub = |full: &[f32]| -> Vec<u16> {
         let mut out = Vec::with_capacity(cw * chh);
         for j in 0..chh {
@@ -339,7 +425,14 @@ pub fn linear_to_frame_levels(
         };
     };
     store(&mut frame.planes[0], y);
-    if format.plane_count() == 3 {
+    if format == PixelFormat::Nv12 {
+        let mut uv = Vec::with_capacity(cw * chh * 2);
+        for (b, r) in cb.into_iter().zip(cr) {
+            uv.push(b as u8);
+            uv.push(r as u8);
+        }
+        frame.planes[1].data = PlaneData::U8(uv);
+    } else if format.plane_count() == 3 {
         store(&mut frame.planes[1], cb);
         store(&mut frame.planes[2], cr);
     }
@@ -542,6 +635,7 @@ mod tests {
         }
         for (ten_bit, format) in [
             (false, PixelFormat::Yuv420P8),
+            (false, PixelFormat::Nv12),
             (true, PixelFormat::Yuv420P10),
         ] {
             let planes = linear_to_frame(&img, format, ColorInfo::default());
@@ -550,6 +644,29 @@ mod tests {
                 planes.packed_420(ten_bit),
                 "{format:?}"
             );
+        }
+    }
+
+    #[test]
+    fn nv12_matches_yuv420p8_at_full_and_reduced_scales() {
+        let img = gradient(36, 24);
+        let color = ColorInfo::default();
+        let planar = linear_to_frame(&img, PixelFormat::Yuv420P8, color);
+        let nv12 = linear_to_frame(&img, PixelFormat::Nv12, color);
+        assert_eq!(nv12.planes.len(), 2);
+        for factor in [1u32, 2, 4] {
+            let a = frame_to_linear_scaled(&planar, factor);
+            let b = frame_to_linear_scaled(&nv12, factor);
+            assert_eq!(a.width, b.width);
+            assert_eq!(a.height, b.height);
+            for (pa, pb) in a.data.iter().zip(b.data.iter()) {
+                for c in 0..4 {
+                    assert!(
+                        (pa[c] - pb[c]).abs() < 1e-6,
+                        "factor={factor} ch={c}: {pa:?} vs {pb:?}"
+                    );
+                }
+            }
         }
     }
 

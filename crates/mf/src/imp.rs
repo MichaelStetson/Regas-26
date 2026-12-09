@@ -1077,34 +1077,57 @@ impl VideoDecoder {
         if self.layout == Layout::P010 {
             return self.to_frame_10(s, pitch, alloc_h);
         }
-        let mut y = Vec::with_capacity(w * h);
-        for row in 0..h {
-            let start = (row + oy) * pitch + ox;
-            y.extend_from_slice(&s.data[start..start + w]);
-        }
+        let duration = if s.duration > 0 {
+            hns_to_tick(s.duration)
+        } else {
+            self.rate.frame_duration()
+        };
+        let pts = self.snap(hns_to_tick(s.time - self.time_offset));
+        let y = if pitch == w && ox == 0 && oy == 0 {
+            s.data.get(..w * h)?.to_vec()
+        } else {
+            let mut y = Vec::with_capacity(w * h);
+            for row in 0..h {
+                let start = (row + oy) * pitch + ox;
+                y.extend_from_slice(s.data.get(start..start + w)?);
+            }
+            y
+        };
         let (cw, ch) = (w / 2, h / 2);
         let chroma = pitch * alloc_h;
+        let plane = |data: Vec<u8>, pw: usize, ph: usize| Plane {
+            width: pw,
+            height: ph,
+            stride: pw,
+            data: PlaneData::U8(data),
+        };
+        if self.layout == Layout::Nv12 {
+            // Keep NV12 semi-planar directly for GPU YUV-to-linear upload
+            // without CPU byte-by-byte Cb/Cr deinterleaving.
+            let uv_w = cw * 2;
+            let uv = if pitch == uv_w && ox == 0 && oy == 0 {
+                s.data.get(chroma..chroma + uv_w * ch)?.to_vec()
+            } else {
+                let mut uv = Vec::with_capacity(uv_w * ch);
+                for row in 0..ch {
+                    let start = chroma + (row + oy / 2) * pitch + ox;
+                    uv.extend_from_slice(s.data.get(start..start + uv_w)?);
+                }
+                uv
+            };
+            return Some(VideoFrame {
+                width: self.width,
+                height: self.height,
+                format: PixelFormat::Nv12,
+                color: self.color,
+                planes: vec![plane(y, w, h), plane(uv, uv_w, ch)],
+                pts,
+                duration,
+            });
+        }
         let mut u = vec![0u8; cw * ch];
         let mut v = vec![0u8; cw * ch];
         match self.layout {
-            Layout::Nv12 => {
-                for row in 0..ch {
-                    let start = chroma + (row + oy / 2) * pitch + ox;
-                    let line = s.data.get(start..start + cw * 2)?;
-                    let dst_u = &mut u[row * cw..(row + 1) * cw];
-                    let dst_v = &mut v[row * cw..(row + 1) * cw];
-                    for ((&[cb, cr], out_u), out_v) in line
-                        .as_chunks::<2>()
-                        .0
-                        .iter()
-                        .zip(dst_u.iter_mut())
-                        .zip(dst_v.iter_mut())
-                    {
-                        *out_u = cb;
-                        *out_v = cr;
-                    }
-                }
-            }
             Layout::I420 => {
                 let cp = pitch / 2;
                 let v_base = chroma + cp * (alloc_h / 2);
@@ -1116,26 +1139,15 @@ impl VideoDecoder {
                         .copy_from_slice(s.data.get(v_base + at..v_base + at + cw)?);
                 }
             }
-            Layout::P010 => return None,
+            Layout::Nv12 | Layout::P010 => return None,
         }
-        let plane = |data: Vec<u8>, pw: usize, ph: usize| Plane {
-            width: pw,
-            height: ph,
-            stride: pw,
-            data: PlaneData::U8(data),
-        };
-        let duration = if s.duration > 0 {
-            hns_to_tick(s.duration)
-        } else {
-            self.rate.frame_duration()
-        };
         Some(VideoFrame {
             width: self.width,
             height: self.height,
             format: PixelFormat::Yuv420P8,
             color: self.color,
             planes: vec![plane(y, w, h), plane(u, cw, ch), plane(v, cw, ch)],
-            pts: self.snap(hns_to_tick(s.time - self.time_offset)),
+            pts,
             duration,
         })
     }
