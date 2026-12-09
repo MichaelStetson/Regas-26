@@ -128,6 +128,8 @@ pub struct PreviewState {
     pub(crate) overlays: bool,
     grid: bool,
     safe_areas: bool,
+    pub(crate) youtube_safe: bool,
+    pub(crate) shorts_safe: bool,
     pub(crate) captions: [bool; 4],
     channel: Channel,
     /// The zoom, in percent of the size that fits the window; Bypass Zoom
@@ -200,6 +202,8 @@ impl Default for PreviewState {
             overlays: false,
             grid: true,
             safe_areas: false,
+            youtube_safe: false,
+            shorts_safe: false,
             captions: [false; 4],
             channel: Channel::All,
             zoom: 100,
@@ -875,6 +879,26 @@ fn overlays_menu(ui: &mut egui::Ui, app: &mut BananaApp) {
             p.safe_areas = !p.safe_areas;
             p.overlays = true;
         }
+        if check_item(ui, tr("YouTube Safe Zones (16:9)"), p.youtube_safe, false, "") {
+            p.youtube_safe = !p.youtube_safe;
+            if p.youtube_safe {
+                p.shorts_safe = false;
+            }
+            p.overlays = true;
+        }
+        if check_item(
+            ui,
+            tr("Shorts / Reels / TikTok Safe Zones (9:16)"),
+            p.shorts_safe,
+            false,
+            "",
+        ) {
+            p.shorts_safe = !p.shorts_safe;
+            if p.shorts_safe {
+                p.youtube_safe = false;
+            }
+            p.overlays = true;
+        }
         ui.separator();
         // The closed captioning channels drawn over the picture.
         for (k, name) in [
@@ -980,6 +1004,102 @@ fn dashed_rect(painter: &egui::Painter, r: Rect, stroke: Stroke) {
     painter.extend(egui::Shape::dashed_line(&corners, stroke, 4.0, 3.0));
 }
 
+/// YouTube 16:9 UI safe zones: bottom scrub bar, bottom-right duration badge,
+/// and top-right info card / channel watermark area.
+fn paint_youtube_safe_zones(painter: &egui::Painter, frame: Rect) {
+    let danger_fill = Color32::from_rgba_unmultiplied(230, 58, 58, 52);
+    let danger_stroke = Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 110, 110, 210));
+    let warn_fill = Color32::from_rgba_unmultiplied(240, 185, 50, 38);
+    let warn_stroke = Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 210, 95, 190));
+    let label_fg = Color32::from_rgba_unmultiplied(255, 240, 240, 230);
+    let font = egui::FontId::proportional((frame.height() * 0.028).clamp(9.0, 13.0));
+
+    // Bottom YouTube player controls bar (~10% height).
+    let controls = area_rect(frame, [0.0, 0.90, 1.0, 1.0]);
+    painter.rect_filled(controls, 0.0, warn_fill);
+    dashed_rect(painter, controls, warn_stroke);
+    painter.text(
+        pos2(controls.left() + 8.0, controls.center().y),
+        egui::Align2::LEFT_CENTER,
+        "YouTube Player Controls",
+        font.clone(),
+        label_fg,
+    );
+
+    // Bottom-right thumbnail duration badge (~15% w x 12% h, inset 2%).
+    let badge = area_rect(frame, [0.83, 0.85, 0.98, 0.97]);
+    painter.rect_filled(badge, 4.0, danger_fill);
+    painter.rect_stroke(badge, 4.0, danger_stroke, egui::StrokeKind::Inside);
+    painter.text(
+        badge.center(),
+        egui::Align2::CENTER_CENTER,
+        "0:00",
+        font.clone(),
+        label_fg,
+    );
+
+    // Top-right card / subscribe pill zone.
+    let card = area_rect(frame, [0.76, 0.03, 0.98, 0.12]);
+    painter.rect_filled(card, 3.0, warn_fill);
+    dashed_rect(painter, card, warn_stroke);
+    painter.text(
+        card.center(),
+        egui::Align2::CENTER_CENTER,
+        "Info Card",
+        font,
+        label_fg,
+    );
+}
+
+/// Vertical 9:16 safe zones for YouTube Shorts, Instagram Reels, and TikTok.
+fn paint_shorts_safe_zones(painter: &egui::Painter, frame: Rect) {
+    let danger_fill = Color32::from_rgba_unmultiplied(230, 58, 58, 56);
+    let danger_stroke = Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 110, 110, 210));
+    let safe_stroke = Stroke::new(1.5, Color32::from_rgba_unmultiplied(90, 235, 150, 220));
+    let label_fg = Color32::from_rgba_unmultiplied(255, 240, 240, 230);
+    let font = egui::FontId::proportional((frame.height() * 0.024).clamp(9.0, 12.5));
+
+    // Top bar (search / live / camera icons, top 12%).
+    let top = area_rect(frame, [0.0, 0.0, 1.0, 0.12]);
+    painter.rect_filled(top, 0.0, danger_fill);
+    painter.text(
+        top.center(),
+        egui::Align2::CENTER_CENTER,
+        "Top UI",
+        font.clone(),
+        label_fg,
+    );
+
+    // Bottom caption, channel handle, subscribe button & audio marquee (bottom 22%).
+    let bottom = area_rect(frame, [0.0, 0.78, 1.0, 1.0]);
+    painter.rect_filled(bottom, 0.0, danger_fill);
+    painter.text(
+        bottom.center(),
+        egui::Align2::CENTER_CENTER,
+        "Channel / Title / Audio Bar",
+        font.clone(),
+        label_fg,
+    );
+
+    // Right action rail (Like, Dislike, Comment, Share, Remix: right 18%, mid-to-bottom).
+    let right = area_rect(frame, [0.82, 0.42, 1.0, 0.78]);
+    painter.rect_filled(right, 0.0, danger_fill);
+    painter.text(
+        right.center(),
+        egui::Align2::CENTER_CENTER,
+        "Icons",
+        font,
+        label_fg,
+    );
+
+    // Inner safe content rectangle.
+    let safe = area_rect(frame, [0.05, 0.12, 0.82, 0.78]);
+    dashed_rect(painter, safe, safe_stroke);
+    dashed_rect(painter, top, danger_stroke);
+    dashed_rect(painter, bottom, danger_stroke);
+    dashed_rect(painter, right, danger_stroke);
+}
+
 pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
     let bars = &app.settings.preview;
     let (toolbar, status_bar, transport_bar) = (
@@ -1051,6 +1171,16 @@ pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
             }
             if icon_button(ui, Icon::Save, tr("Save Snapshot to File…")).clicked() {
                 save_snapshot(app);
+            }
+            if ui
+                .add(
+                    egui::Button::new(egui::RichText::new(tr("Thumb")).size(11.5))
+                        .min_size(vec2(0.0, 22.0)),
+                )
+                .on_hover_text(tr("Open YouTube Thumbnail Studio from current frame"))
+                .clicked()
+            {
+                app.open_thumbnail_studio(ui.ctx());
             }
             // The 360° View, for 360° projects; never on by itself: the
             // flat frame shows how the sphere is stitched.
@@ -1415,6 +1545,12 @@ pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
             let r = Rect::from_center_size(frame_rect.center(), frame_rect.size() * k);
             dashed_rect(&painter, r.shrink(0.5), Stroke::new(1.0, Color32::WHITE));
         }
+    }
+    if overlays && app.preview.youtube_safe {
+        paint_youtube_safe_zones(&painter, frame_rect);
+    }
+    if overlays && app.preview.shorts_safe {
+        paint_shorts_safe_zones(&painter, frame_rect);
     }
     // The closed captions of the channels turned on, at the frame shown.
     if overlays && app.preview.captions.contains(&true) {

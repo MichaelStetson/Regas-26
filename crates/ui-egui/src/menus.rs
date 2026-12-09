@@ -735,6 +735,88 @@ fn tools_menu(ui: &mut Ui, app: &mut BananaApp) {
             }
         });
     });
+    sub(ui, tr("YouTuber Tools"), true, |ui| {
+        if ui.button(tr("YouTube Thumbnail Studio…")).clicked() {
+            let ctx = ui.ctx().clone();
+            app.open_thumbnail_studio(&ctx);
+            ui.close();
+        }
+        if ui.button(tr("YouTube Chapters Generator…")).clicked() {
+            app.open_youtube_chapters();
+            ui.close();
+        }
+        if ui.button(tr("Auto Remove Silence (Jump Cut)…")).clicked() {
+            app.open_remove_silence();
+            ui.close();
+        }
+        if ui.button(tr("Beat-Sync Montage Builder…")).clicked() {
+            app.open_montage_builder();
+            ui.close();
+        }
+        if ui.button(tr("Normalize Loudness for YouTube (-14 LUFS)…")).clicked() {
+            app.open_youtube_loudness();
+            ui.close();
+        }
+        ui.separator();
+        sub(ui, tr("Switch Aspect Ratio"), true, |ui| {
+            use crate::youtuber::AspectPreset;
+            for preset in [
+                AspectPreset::YouTube1080p60,
+                AspectPreset::YouTube4k60,
+                AspectPreset::Shorts1080x1920p60,
+                AspectPreset::Square1080p60,
+            ] {
+                if ui.button(tr(preset.label())).clicked() {
+                    app.apply_aspect_preset(preset);
+                    ui.close();
+                }
+            }
+        });
+        sub(ui, tr("Insert Creator Text"), true, |ui| {
+            use crate::youtuber::CreatorTextKind;
+            for (kind, label) in [
+                (CreatorTextKind::CleanTitle, tr("Clean Title")),
+                (CreatorTextKind::LowerThird, tr("Lower Third")),
+                (CreatorTextKind::SubscribeCallout, tr("Subscribe Callout")),
+                (CreatorTextKind::KineticCaption, tr("Kinetic Caption")),
+            ] {
+                if ui.button(label).clicked() {
+                    app.insert_creator_text(kind);
+                    ui.close();
+                }
+            }
+        });
+        if ui.button(tr("Apply YouTube Voice Polish (Mic FX)")).clicked() {
+            app.apply_voice_polish();
+            ui.close();
+        }
+        ui.separator();
+        let yt_safe = app.preview.overlays && app.preview.youtube_safe;
+        if check_item(ui, tr("YouTube Safe Zones (16:9)"), yt_safe, false, "") {
+            app.preview.youtube_safe = !yt_safe;
+            if app.preview.youtube_safe {
+                app.preview.shorts_safe = false;
+                app.preview.overlays = true;
+            }
+            ui.close();
+        }
+        let shorts_safe = app.preview.overlays && app.preview.shorts_safe;
+        if check_item(
+            ui,
+            tr("Shorts / Reels / TikTok Safe Zones (9:16)"),
+            shorts_safe,
+            false,
+            "",
+        ) {
+            app.preview.shorts_safe = !shorts_safe;
+            if app.preview.shorts_safe {
+                app.preview.youtube_safe = false;
+                app.preview.overlays = true;
+            }
+            ui.close();
+        }
+    });
+    ui.separator();
     sub(ui, tr("Video"), true, |ui| {
         cmd(ui, app, Cmd::MediaFx);
         ui.separator();

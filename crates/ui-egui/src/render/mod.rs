@@ -1460,6 +1460,45 @@ impl RenderDialog {
     fn footer(&mut self, ui: &mut Ui, app: &mut BananaApp, all: &[Template]) -> Action {
         let mut action = Action::None;
         ui.add_space(6.0);
+        // Safeguard: warn prominently when "Render loop region only" is active
+        // on a partial slice of the timeline so creators don't accidentally
+        // export only a few seconds instead of the full video.
+        let total = app.project().duration();
+        if self.loop_only
+            && let Some(r) = app.project().loop_region
+            && total > Tick::ZERO
+            && r.duration.0 * 20 < total.0 * 19
+        {
+            let pct = ((r.duration.0 as f64 / total.0 as f64) * 100.0).round() as u32;
+            let warn_bg = Color32::from_rgb(72, 50, 18);
+            let warn_stroke = Color32::from_rgb(220, 160, 48);
+            let warn_fg = Color32::from_rgb(255, 224, 150);
+            egui::Frame::new()
+                .fill(warn_bg)
+                .stroke(Stroke::new(1.0, warn_stroke))
+                .corner_radius(3.0)
+                .inner_margin(egui::Margin::symmetric(8, 4))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(trf!(
+                                "Loop region only: {} of {} ({}% of project).",
+                                crate::youtuber::format_timestamp(r.duration),
+                                crate::youtuber::format_timestamp(total),
+                                pct
+                            ))
+                            .color(warn_fg)
+                            .strong(),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if ui.button(tr("Render Full Project")).clicked() {
+                                self.loop_only = false;
+                            }
+                        });
+                    });
+                });
+            ui.add_space(4.0);
+        }
         ui.horizontal(|ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui

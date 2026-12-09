@@ -456,6 +456,9 @@ pub struct BananaApp {
     /// Beat Detection's and Tempo Detection's dialogs, while open.
     pub(crate) beat_dialog: Option<crate::beats_ui::BeatDialog>,
     pub(crate) tempo_dialog: Option<crate::beats_ui::TempoDialog>,
+    /// YouTuber Tools dialogs (chapters, jump-cut silence removal, beat-sync montage,
+    /// -14 LUFS loudness normalizer, and built-in Thumbnail Studio).
+    pub(crate) youtuber: crate::youtuber::YouTuberState,
     /// Tools › Audio › Apply Non-Real-Time Event FX's dialog, while open.
     pub(crate) nrt_dialog: Option<crate::nonrealtime_ui::NrtDialog>,
     /// Set Default Track Properties, while it is open; and the history as
@@ -824,6 +827,7 @@ impl BananaApp {
             compositor_window: None,
             beat_dialog: None,
             tempo_dialog: None,
+            youtuber: Default::default(),
             nrt_dialog: None,
             track_defaults_dialog: None,
             header_buttons_dialog: None,
@@ -5083,6 +5087,7 @@ impl BananaApp {
         self.take_windows(&ctx);
         self.compositor_window(&ctx);
         self.beat_dialogs(&ctx);
+        self.youtuber_windows(&ctx);
         self.nonrealtime_window(&ctx);
         self.track_defaults_window(&ctx);
         self.motion_tracking_window(&ctx);

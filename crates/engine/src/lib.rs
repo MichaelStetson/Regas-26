@@ -30,6 +30,7 @@ mod render;
 mod resample;
 mod sample;
 mod scenes;
+mod silence;
 mod source_view;
 mod tempo;
 mod thumbs;
@@ -89,9 +90,10 @@ pub use render::{
 };
 pub use sample::{
     compositor_sample, effect_chain_cube, effect_sample, effect_sample_at, file_picture,
-    frame_picture, night_picture, ripple_map, sample_picture, transition_sample,
+    frame_picture, generator_sample, night_picture, ripple_map, sample_picture, transition_sample,
 };
 pub use scenes::SceneProgress;
+pub use silence::{SILENCE_HOP_MS, SilenceProgress, find_silence_ranges};
 pub use source_view::SourcePicture;
 pub use thumbs::{Thumbnail, WaveChunk, Waveform};
 
@@ -207,6 +209,7 @@ pub struct Engine {
     scenes: Option<scenes::SceneJob>,
     audio_sync: Option<audio_sync::AudioSyncJob>,
     beats: Option<beat_detection::BeatJob>,
+    silence: Option<silence::SilenceJob>,
     ducking: Option<ducking::DuckJob>,
     nonrealtime: Option<nonrealtime::NrtJob>,
     loudness: Option<loudness::LoudnessJob>,
@@ -279,6 +282,7 @@ impl Engine {
             scenes: None,
             audio_sync: None,
             beats: None,
+            silence: None,
             ducking: None,
             nonrealtime: None,
             loudness: None,
@@ -1109,6 +1113,51 @@ impl Engine {
     /// Stops the beat detection (and forgets a finished one).
     pub fn cancel_beat_detection(&mut self) {
         self.beats = None;
+    }
+
+    /// Scans `clip`'s active audio range in the background into a 10 ms RMS dB
+    /// envelope for Auto Remove Silence (Jump Cut). Returns `false` when the
+    /// clip has no readable audio stream.
+    pub fn start_silence_scan(&mut self, clip: bv_timeline::ClipId) -> bool {
+        let p = &self.project;
+        let Some(c) = p.clip(clip) else {
+            return false;
+        };
+        let Some(info) = p.media(c.media) else {
+            return false;
+        };
+        if info.audio_stream(c.audio_stream).is_none() {
+            return false;
+        }
+        let (a, b) = (c.source_time(c.start), c.source_time(c.end()));
+        let (from, to) = (a.min(b).max(Tick::ZERO), a.max(b));
+        if to <= from || c.duration <= Tick::ZERO {
+            return false;
+        }
+        let rate_scale =
+            (to - from).as_seconds_f64() / c.duration.as_seconds_f64().max(1e-6);
+        self.silence = Some(silence::SilenceJob::start(
+            silence::SilenceSource {
+                clip,
+                clip_start: c.start,
+                clip_duration: c.duration,
+                info: info.clone(),
+                stream: c.audio_stream,
+                from,
+                to,
+                rate_scale,
+            },
+            self.repaint.clone(),
+        ));
+        true
+    }
+
+    pub fn silence_progress(&self) -> Option<SilenceProgress> {
+        self.silence.as_ref().map(|j| j.progress())
+    }
+
+    pub fn cancel_silence_scan(&mut self) {
+        self.silence = None;
     }
 
     /// Reads the loudness of events `clips` (an Auto Ducking controller's)

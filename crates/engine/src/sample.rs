@@ -240,6 +240,39 @@ pub fn transition_sample(fx: &PluginFx, progress: f32, width: u32, height: u32) 
     on_plugin_stack(move || draw_transition(&fx, progress, width, height)).flatten()
 }
 
+/// Renders a generator plug-in (such as Titles & Text) at `width`×`height`
+/// into straight 8-bit RGBA bytes ready for compositing.
+pub fn generator_sample(fx: &PluginFx, width: u32, height: u32) -> Option<Vec<u8>> {
+    crate::plugins::register_own();
+    let fx = fx.clone();
+    on_plugin_stack(move || {
+        let mut settings = bv_timeline::ProjectSettings::default();
+        settings.width = width.max(2);
+        settings.height = height.max(2);
+        let info = bv_timeline::MediaInfo::generated(
+            bv_timeline::Generator::Plugin(Box::new(fx)),
+            &settings,
+        );
+        let mut pool = bv_media::VideoPool::new();
+        let img = pool
+            .frame_scaled(&info, Tick::ZERO, settings.width, settings.height)
+            .ok()?;
+        let mut img = (*img).clone();
+        for px in &mut img.data {
+            if px[3] > 0.0 && px[3] < 1.0 {
+                for c in 0..3 {
+                    px[c] /= px[3];
+                }
+            }
+        }
+        Some(bv_color::linear_to_display_rgba8(
+            &img,
+            bv_core::TransferCharacteristic::Bt709,
+        ))
+    })
+    .flatten()
+}
+
 fn draw_transition(fx: &PluginFx, progress: f32, width: u32, height: u32) -> Option<Vec<u8>> {
     let call = PluginCall {
         fx,

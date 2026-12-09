@@ -434,7 +434,7 @@ pub fn builtin() -> Vec<Template> {
     let aac = audio(48_000, 2, 16, false, 192_000);
 
     // Internet MP4: (w, h, rate, AVC bit rate, use cases).
-    let internet: [(u32, u32, FrameRate, u32, &[UseCase]); 18] = [
+    let internet: [(u32, u32, FrameRate, u32, &[UseCase]); 21] = [
         (1920, 1080, r60, 28_000_000, &[YouTube]),
         (1920, 1080, r5994, 20_000_000, &[YouTube]),
         (1920, 1080, FrameRate::FPS_50, 20_000_000, &[]),
@@ -457,7 +457,10 @@ pub fn builtin() -> Vec<Template> {
         (1280, 720, r5994, 12_000_000, &[]),
         (1280, 720, r2997, 8_000_000, &[WebStreaming]),
         (1280, 720, FrameRate::FPS_25, 8_000_000, &[]),
-        (1080, 1920, r2997, 16_000_000, &[SocialMedia]),
+        (1080, 1920, r60, 24_000_000, &[YouTube, SocialMedia]),
+        (1440, 2560, r60, 42_000_000, &[YouTube, SocialMedia]),
+        (1080, 1920, r2997, 16_000_000, &[YouTube, SocialMedia]),
+        (1080, 1080, r60, 18_000_000, &[SocialMedia]),
         (1080, 1080, r2997, 12_000_000, &[SocialMedia]),
     ];
     for (format, share, tag) in [(AvcMp4, 1.0, "avc"), (HevcMp4, 0.6, "hevc")] {
@@ -488,6 +491,7 @@ pub fn builtin() -> Vec<Template> {
                     (3840, 2160, r5994, 30_000_000, &[][..]),
                     (3840, 2160, r2997, 20_000_000, &[][..]),
                     (2560, 1440, r60, 35_000_000, &[YouTube][..]),
+                    (1080, 1920, r60, 20_000_000, &[YouTube, SocialMedia][..]),
                     (1920, 1080, r5994, 14_000_000, &[][..]),
                 ] {
                     let mut v = video(w, h, rate, bits, e);
@@ -522,6 +526,7 @@ pub fn builtin() -> Vec<Template> {
                 &[YouTube, WebStreaming][..],
             ),
             (1920, 1080, r5994, 8, 12_000_000, &[][..]),
+            (1080, 1920, r60, 8, 12_000_000, &[YouTube, SocialMedia][..]),
             (3840, 2160, r2997, 10, 18_000_000, &[YouTube][..]),
             (3840, 2160, r60, 10, 30_000_000, &[YouTube][..]),
             (3840, 2160, r5994, 10, 24_000_000, &[][..]),
