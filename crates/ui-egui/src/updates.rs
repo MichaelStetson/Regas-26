@@ -76,7 +76,11 @@ impl Version {
 impl std::fmt::Display for Version {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let [a, b, c] = self.numbers;
-        write!(f, "{a}.{b}.{c}")?;
+        if a >= 26 {
+            write!(f, "{a}.{b:02}.{c}")?;
+        } else {
+            write!(f, "{a}.{b}.{c}")?;
+        }
         if let Some(p) = &self.pre {
             write!(f, "-{p}")?;
         }
@@ -1169,5 +1173,18 @@ mod tests {
         asset.size = 4;
         assert!(!matches(&path, &asset));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn calendar_versioning_orders_and_formats_cleanly() {
+        let old = Version::parse("v2.0.11").unwrap();
+        let dec1 = Version::parse("v26.12.1").unwrap();
+        let dec12 = Version::parse("v26.12.12").unwrap();
+        let jan1 = Version::parse("v27.01.1").unwrap();
+        assert!(dec1.newer_than(&old));
+        assert!(dec12.newer_than(&dec1));
+        assert!(jan1.newer_than(&dec12));
+        assert_eq!(dec1.to_string(), "26.12.1");
+        assert_eq!(jan1.to_string(), "27.01.1");
     }
 }

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon_256.png" alt="Regas Logo" width="96" />
+  <img src="assets/social-preview.png" alt="Regas — Native Rust GPU Video Editor" width="100%" />
 </p>
 
 <h1 align="center">Regas</h1>
@@ -38,8 +38,10 @@
   - Projects default to **60 fps** with automatic multi-frame linear-light **Frame Blending** on export whenever downsampling higher-FPS footage (120/144/240/360/480 → 60 fps, 60 → 30 fps), plus **Optical Flow** resampling, VEGAS-style **Video Bus Motion Blur** (`Gaussian`, `Pyramid`, `Box`, up to 64 subframes), and GPU **Optical Flow** FX.
 - **267 GPU Effects, 82 Transitions, 38 Generators & 51 Audio FX**
   - Full color grading (wheels, curves, HSL, levels, white balance, `.cube` LUTs, ACES 1.3 OCIO), scopes, Pan/Crop & Track Motion keyframes (2D/3D), compositing modes, masking, motion tracking & stabilization, 51 audio FX, mixing console, loudness meters (EBU R 128), and **OpenFX 1.5** + **VST3 / VST2** plugin hosts.
-- **YouTube 4K 2160p @ 60fps Hardware Encoding**
-  - Built-in integer **60 fps** YouTube **NVENC** templates (`4K 2160p 60 fps` 68 Mbps AVC, `4K 2160p 60 fps 10-bit` 55 Mbps HEVC, `4K 2160p 60 fps AV1 10-bit`, `1440p 60 fps`, `1080p 60 fps`).
+- **YouTube 4K 2160p @ 60fps & Shorts 9:16 Hardware Encoding**
+  - Built-in integer **60 fps** YouTube **NVENC** templates (`4K 2160p 60 fps` 68 Mbps AVC, `4K 2160p 60 fps 10-bit` 55 Mbps HEVC, `4K 2160p 60 fps AV1 10-bit`, `1440p 60 fps`, `1080p 60 fps`, plus **9:16 Shorts / Reels / TikTok `1080×1920 60 fps`** & **`1440×2560 60 fps`**) and a loop-region safeguard banner so partial renders never happen by accident.
+- **Built-In YouTuber Suite (`Tools › YouTuber Tools`)**
+  - **YouTube Thumbnail Studio** (radial zoom blur, color pop, vignette, glowing rim border, PNG logo with drop shadow, TrueType title/subtitle, 2 MB check & clipboard copy), **YouTube Chapters Generator** (auto `0:00` + rule checks + copy), **Auto Remove Silence (Jump Cut)** with live RMS threshold/padding preview, **Beat-Sync Montage Builder** (marker alignment + crossfade + keyframed GPU Beat Impact Shake), **YouTube -14 LUFS Loudness Normalizer**, **1-Click Aspect Switcher**, **YouTube Voice Polish** mic FX chain, **Creator Text Overlays**, and **YouTube / Shorts Preview Safe Zones**.
 - **AI Video Editing (Built-In MCP Server)**
   - Native **Model Context Protocol (MCP)** server built directly into Regas (`Regas.exe mcp` for headless automation or `Regas.exe mcp --live` to edit your open window live) with 50+ editing tools, live `preview_frame` image inspection, built-in editing prompts, and the embedded **[AI Editing Guide](AI_EDITING.md)** (`regas://guide/ai-editing`).
 - **Project & Format Interchange**
