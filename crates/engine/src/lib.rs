@@ -43,7 +43,7 @@ use bv_timeline::Project;
 
 pub use accel::{DecodeChoice, GpuChoice, GpuStatus, gpu_adapters};
 pub use audio_sync::{AudioSyncProgress, SyncOutcome};
-pub use beat_detection::BeatProgress;
+pub use beat_detection::{BeatProgress, detect_beats_sync};
 pub use bv_dvd::write_image as write_dvd_image;
 /// The Color Grading effect's parameters, its wheels' points and its
 /// curves' text, for the Color Grading window.

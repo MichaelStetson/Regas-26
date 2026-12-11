@@ -152,6 +152,52 @@ When trimming one continuous recording (gameplay, tutorial, vlog, stream VOD):
 
 ---
 
+### Workflow E — Lyric-Synced Neon Gaming Montage (1-Call High-Level Tools)
+
+Use Regas's dedicated montage MCP tools to build glowing kinetic-lyric & PiP chorus-drop montages in just a few deterministic calls (all single-step undoable):
+
+1. **Detect exact BPM & beat timestamps automatically**:
+   ```json
+   // detect_beats
+   {"media": 2, "sensitivity": 0.55, "add_markers": true}
+   ```
+   Returns exact `bpm` and `beats` array in seconds, and places timeline markers so you never have to guess beat timings.
+2. **Apply a cohesive Neon Look + Frame Blending**:
+   ```json
+   // apply_montage_look
+   {"track": 0, "look": "neon_magenta"}
+   ```
+   Supports `"neon_magenta"`, `"cyber_cyan"`, `"ultraviolet"`, and `"clean_high_fps"`, and automatically enables linear-light `frame_blend` for smooth 240/360fps → 60fps motion blur.
+3. **Drop keyframed beat hits on cuts** (`zoom_blur`, `kaleidoscope`, `neon_flash`, `camera_shake`, `velocity_ramp`):
+   ```json
+   // add_beat_impact
+   {"events": [14, 18, 22], "style": "zoom_blur", "intensity": 1.0}
+   ```
+4. **Create a framed PiP Chorus Drop over an animated cosmic backdrop**:
+   ```json
+   // add_pip_chorus_drop
+   {"start": 47.0, "end": 62.0, "theme": "neon_magenta", "scale": 0.72, "entry_impact": "kaleidoscope"}
+   ```
+   Automatically splits the gameplay clip at `start`/`end`, animates smooth `PictureInPicture` shrink & expand back to fullscreen, adds subtle vignette framing, and creates an animated `NightSky` + `BokehLights` cosmic particle backdrop track right underneath!
+5. **Generate a glowing Kinetic / Karaoke Lyric track**:
+   ```json
+   // add_lyric_sequence
+   {
+     "style": "karaoke",
+     "theme": "neon_magenta",
+     "font": "Press Start 2P",
+     "size": 36,
+     "y": 0.22,
+     "lines": [
+       {"start": 47.2, "end": 49.0, "text": "Too hot for you to leave her"},
+       {"start": 49.0, "end": 50.6, "text": "Who's that Chick?"}
+     ]
+   }
+   ```
+   Also accepts `"lrc": "[0:47.20] Too hot for you to leave her\n[0:49.00] Who's that Chick?"` and styles `"karaoke"` (word-by-word highlight), `"chorus_pop"` (tilted pop-in snaps), and `"stretched_glow"` (wide vocal hits with zoom-blur bloom). Automatically stacks tuned `SuperGlow` + `Aberration` on the top `Lyrics` track!
+
+---
+
 ## 4. Curated Built-In FX & Transitions Cheat Sheet
 
 Call `list_available_effects` to see all 550+ installed FX (including any OpenFX / Sapphire / VST3 plugins on the machine). Reliable built-in IDs that work out of the box on every Regas install:
@@ -218,6 +264,7 @@ Call `list_available_effects` to see all 550+ installed FX (including any OpenFX
 | **Markers & Envelopes** | `list_markers`, `add_marker`, `add_region`, `delete_marker`, `list_envelopes`, `set_envelope` |
 | **Navigation & Window** | `set_cursor`, `select_events`, `set_loop_region`, `list_commands`, `run_command` *(live only)* |
 | **FX & Transitions** | `list_available_effects`, `list_effects`, `add_effect`, `remove_effect`, `get_effect`, `set_effect`, `set_transition` |
+| **Montage & Lyrics** | `detect_beats`, `add_lyric_sequence`, `add_pip_chorus_drop`, `add_beat_impact`, `apply_montage_look` |
 | **Generators** | `add_generated_media`, `get_generated_media`, `set_generated_media` |
 | **Preview & Render** | `preview_frame`, `export_frame`, `list_render_templates`, `render`, `render_status`, `cancel_render` |
 | **History & Raw Model** | `undo`, `redo`, `project_json`, `patch_project` |

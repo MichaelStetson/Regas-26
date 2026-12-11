@@ -6,6 +6,7 @@
 
 mod edit;
 mod effects;
+mod montage;
 mod output;
 mod project;
 mod timeline;
@@ -59,6 +60,7 @@ fn all() -> &'static [Tool] {
         v.extend(project::tools());
         v.extend(timeline::tools());
         v.extend(effects::tools());
+        v.extend(montage::tools());
         v.extend(output::tools());
         v.extend(edit::tools());
         v

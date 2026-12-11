@@ -4,6 +4,21 @@ What changed in each public build of Regas. The
 [Releases page](https://github.com/MichaelStetson/Regas-26/releases) has the
 downloads, and each release's notes say how to install it.
 
+## 26.12.13 — 2026-12-11
+
+### Highlights — Lyric & Neon Montage Engine (Human UI + AI MCP)
+- **Kinetic & Karaoke Lyrics Studio (`Tools › YouTuber Tools › Kinetic & Karaoke Lyrics Studio…` & MCP `add_lyric_sequence`)**:
+  - Paste LRC-timestamped lyrics (`[0:30.2] I just wanna Dance`) or plain lines (auto-placed on beat markers) and build a glowing top `Lyrics` track with tuned `Super Glow` + `Chromatic Aberration` in one step.
+  - Supports **Karaoke (Word Highlight)**, **Chorus Pop (Tilted Snap)**, and **Stretched Vocal Glow**, with Neon Magenta, Cyber Cyan, Ultraviolet, and Gold Ember themes plus quick pixel/bold font presets.
+- **PiP Chorus Drop (`Tools › YouTuber Tools › PiP Chorus Drop…` & MCP `add_pip_chorus_drop`)**:
+  - Splits gameplay cleanly at `[start, end]`, animates smooth `Picture in Picture` shrink-in and expand-out with subtle vignette framing, places an animated `Night Sky` + `Bokeh Lights` cosmic particle backdrop track directly underneath, and adds an optional entry hit.
+- **1-Click Beat Impact Hits (`Tools › YouTuber Tools › Add Beat Impact Hit` & MCP `add_beat_impact`)**:
+  - Keyframed **Zoom Blur Hit**, **Kaleidoscope Mirror Flash**, **Neon Glow + RGB Split Flash**, **Camera Shake Impact**, and **Velocity Beat Ramp** presets ready in 1 click or 1 MCP call.
+- **1-Click Montage Looks (`Tools › YouTuber Tools › Apply Montage Look` & MCP `apply_montage_look`)**:
+  - Balanced **Neon Magenta**, **Cyber Cyan**, **Ultraviolet**, and **Clean High-FPS** track/output looks that automatically enable linear-light **Frame Blending**.
+- **AI Beat Detection (`detect_beats`) & `lyric-montage` MCP Prompt**:
+  - AI agents can now detect exact BPM and beat timestamps directly via MCP (`detect_beats` with optional `add_markers: true`) and load the built-in `lyric-montage` prompt & updated [AI_EDITING.md](AI_EDITING.md).
+
 ## 26.12.12 — 2026-12-10
 
 ### Version Naming Change

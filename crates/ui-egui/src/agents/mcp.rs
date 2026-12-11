@@ -39,8 +39,9 @@ const QUICKSTART_GUIDE: &str = "\
 4. Tracks are 0-indexed top-to-bottom: Track 0 = video, Track 1 = clip audio/SFX, Track 2 = music.\n\
 5. `import_media` adds to Project Media; `add_event` places trimmed slices (`at`, `length`, `media_offset`).\n\
 6. Overlap consecutive video clips by 0.25-0.30s before calling `set_transition`.\n\
-7. Always inspect parameter names with `get_effect` before `set_effect`, and visually check frames with `preview_frame`.\n\
-8. Call `list_render_templates` -> pick a `ready: true` NVENC/hardware template -> `render` -> poll `render_status`.\n";
+7. For lyric/neon gaming montages, use the 1-call high-level tools: `detect_beats`, `add_lyric_sequence`, `add_pip_chorus_drop`, `add_beat_impact`, and `apply_montage_look`.\n\
+8. Always inspect parameter names with `get_effect` before `set_effect`, and visually check frames with `preview_frame`.\n\
+9. Call `list_render_templates` -> pick a `ready: true` NVENC/hardware template -> `render` -> poll `render_status`.\n";
 
 /// What an agent is told at the handshake: how Regas's tools work.
 const INSTRUCTIONS: &str = "Regas is a native Rust video editor. Read the MCP resource \
@@ -281,6 +282,17 @@ fn prompts_list() -> Value {
             ],
         },
         {
+            "name": "lyric-montage",
+            "title": "Edit a Lyric-Synced Neon Gaming Montage",
+            "description": "Detect exact song beats, sync highlight clips with zoom/kaleidoscope beat hits, build framed PiP chorus drops over cosmic particle backdrops, add glowing karaoke/chorus-pop lyrics, and render with Frame Blend + NVENC.",
+            "arguments": [
+                {"name": "clips", "description": "Full path(s) to gameplay clips.", "required": true},
+                {"name": "song", "description": "Full path to the song.", "required": true},
+                {"name": "lyrics", "description": "Optional LRC-timestamped lyrics or chorus lines.", "required": false},
+                {"name": "theme", "description": "Color palette: neon_magenta, cyber_cyan, ultraviolet, or gold_ember.", "required": false},
+            ],
+        },
+        {
             "name": "polish-and-export",
             "title": "Polish & Hardware-Render Project",
             "description": "Review the current timeline, enable smooth frame blending, balance audio fades/levels, verify frames, and export with NVENC/hardware encoding.",
@@ -345,6 +357,39 @@ fn get_prompt(params: &Value) -> Result<Value, String> {
                      3. Cut from latest timestamp to earliest (or re-list events after each edit) using `split_event` + `delete_events` with `ripple: true`.\n\
                      4. Add 0.04s audio fade-in/fade-out on cut boundaries to prevent clicks, verify with `preview_frame`, and save.",
                     if goal.is_empty() { "keep only active, interesting moments" } else { goal },
+                ),
+            )
+        }
+        "lyric-montage" => {
+            let clips = arg("clips");
+            let song = arg("song");
+            let lyrics = arg("lyrics");
+            let theme = if arg("theme").is_empty() {
+                "neon_magenta"
+            } else {
+                arg("theme")
+            };
+            (
+                "Lyric-synced neon montage workflow",
+                format!(
+                    "Create a fast-paced lyric-synced neon gaming montage in Regas.\n\
+                     - Source clips: {clips}\n\
+                     - Song: {song}\n\
+                     - Theme palette: {theme}\n\
+                     - Lyrics: {}\n\n\
+                     Use Regas's high-level montage tools:\n\
+                     1. `new_project` at 1920x1080 @ 60fps with `resample: \"frame_blend\"`.\n\
+                     2. `import_media` for clips and song, then run `detect_beats(media: <song>, add_markers: true)` to get exact BPM and beat timestamps.\n\
+                     3. Place trimmed action highlights aligned to beat markers with 0.25s overlaps and smooth transitions (`org.regas.fx.ZoomPunch`, `org.regas.fx.KaleidoscopeDissolve`, `org.regas.fx.SlidePush`, `org.regas.fx.BlurDissolve`).\n\
+                     4. Call `add_beat_impact` on major beat drops (`zoom_blur`, `kaleidoscope`, `neon_flash`, or `velocity_ramp`).\n\
+                     5. On chorus sections, call `add_pip_chorus_drop(start, end, theme: \"{theme}\")` to shrink gameplay into a framed PiP box over an animated cosmic starry/bokeh backdrop.\n\
+                     6. Call `add_lyric_sequence` (`karaoke` for chorus lines, `chorus_pop` or `stretched_glow` for big vocal hits, with pixel/bold font and matching `{theme}` glow).\n\
+                     7. Call `apply_montage_look(look: \"{theme}\")` on the gameplay track, verify key moments with `preview_frame`, and export via a `ready: true` NVENC template.",
+                    if lyrics.is_empty() {
+                        "(ask user or omit lyrics)"
+                    } else {
+                        lyrics
+                    },
                 ),
             )
         }

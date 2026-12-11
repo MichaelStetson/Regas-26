@@ -753,6 +753,32 @@ fn tools_menu(ui: &mut Ui, app: &mut BananaApp) {
             app.open_montage_builder();
             ui.close();
         }
+        if ui.button(tr("Kinetic & Karaoke Lyrics Studio…")).clicked() {
+            app.open_lyric_studio();
+            ui.close();
+        }
+        if ui.button(tr("PiP Chorus Drop (Cosmic Backdrop)…")).clicked() {
+            app.open_pip_drop();
+            ui.close();
+        }
+        sub(ui, tr("Add Beat Impact Hit"), true, |ui| {
+            use crate::montage_kit::ImpactStyle;
+            for style in ImpactStyle::ALL {
+                if ui.button(tr(style.label())).clicked() {
+                    app.apply_beat_impact_action(style);
+                    ui.close();
+                }
+            }
+        });
+        sub(ui, tr("Apply Montage Look"), true, |ui| {
+            use crate::montage_kit::MontageLook;
+            for look in MontageLook::ALL {
+                if ui.button(tr(look.label())).clicked() {
+                    app.apply_montage_look_action(look);
+                    ui.close();
+                }
+            }
+        });
         if ui.button(tr("Normalize Loudness for YouTube (-14 LUFS)…")).clicked() {
             app.open_youtube_loudness();
             ui.close();

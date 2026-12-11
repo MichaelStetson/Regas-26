@@ -137,3 +137,18 @@ fn run(
     let found = flux.finish();
     Ok((found.beats(), found.tempo()))
 }
+
+/// Synchronously detects the tempo (BPM) and beat timestamps for `info`'s
+/// audio stream `stream` at `sensitivity` (0.0–1.0, default ~0.5).
+pub fn detect_beats_sync(
+    info: &MediaInfo,
+    stream: u16,
+    sensitivity: f64,
+) -> Result<(Option<f64>, Vec<bv_core::Tick>), String> {
+    let (beats, tempo) = run(info, stream, &mut |_| true)?;
+    let kept: Vec<bv_core::Tick> = bv_mixer::beats::kept(&beats, sensitivity.clamp(0.0, 1.0))
+        .into_iter()
+        .map(|b| bv_core::Tick::from_seconds_f64(b.time))
+        .collect();
+    Ok((tempo, kept))
+}

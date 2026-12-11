@@ -67,6 +67,7 @@ mod menus;
 mod midi;
 mod modern_eq;
 mod mods;
+mod montage_kit;
 mod more_dialogs;
 mod motion_tracking;
 mod multicam;

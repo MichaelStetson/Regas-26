@@ -22,6 +22,9 @@ use eframe::egui::{self, Color32, RichText, Stroke, vec2};
 
 use crate::app::BananaApp;
 use crate::i18n::tr;
+use crate::montage_kit::{
+    self, ImpactStyle, LyricSequenceSpec, LyricStyle, MontageLook, MontageTheme, PipDropSpec,
+};
 use crate::theme;
 use crate::thumbnail_studio::ThumbnailStudio;
 
@@ -32,7 +35,66 @@ pub(crate) struct YouTuberState {
     pub(crate) silence: Option<SilenceDialog>,
     pub(crate) montage: Option<MontageDialog>,
     pub(crate) loudness: Option<YouTubeLoudnessDialog>,
+    pub(crate) lyrics: Option<LyricStudioDialog>,
+    pub(crate) pip_drop: Option<PipDropDialog>,
     pub(crate) thumbnail: Option<ThumbnailStudio>,
+}
+
+#[derive(Debug)]
+pub(crate) struct LyricStudioDialog {
+    script: String,
+    style: LyricStyle,
+    theme: MontageTheme,
+    font: String,
+    size: f32,
+    location_y: f32,
+    glow_amount: f32,
+    aberration: f32,
+    line_secs: f32,
+}
+
+impl Default for LyricStudioDialog {
+    fn default() -> LyricStudioDialog {
+        LyricStudioDialog {
+            script: "[0:00.0] I just wanna Dance\n[0:02.0] Too hot for you to leave her\n[0:04.0] Who's that Chick?".to_string(),
+            style: LyricStyle::Karaoke,
+            theme: MontageTheme::NeonMagenta,
+            font: "Impact".to_string(),
+            size: 36.0,
+            location_y: 0.24,
+            glow_amount: 78.0,
+            aberration: 1.4,
+            line_secs: 1.8,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct PipDropDialog {
+    start_secs: f64,
+    end_secs: f64,
+    theme: MontageTheme,
+    scale: f32,
+    entry_impact: Option<ImpactStyle>,
+}
+
+impl PipDropDialog {
+    fn from_project(app: &BananaApp) -> PipDropDialog {
+        let (start_secs, end_secs) = if let Some(r) = app.project().loop_region {
+            (r.start.as_seconds_f64(), r.end().as_seconds_f64())
+        } else {
+            let s = app.display_time().max(Tick::ZERO).as_seconds_f64();
+            let max_end = app.project().duration().as_seconds_f64().max(s + 8.0);
+            (s, (s + 10.0).min(max_end))
+        };
+        PipDropDialog {
+            start_secs,
+            end_secs: end_secs.max(start_secs + 1.0),
+            theme: MontageTheme::NeonMagenta,
+            scale: 0.72,
+            entry_impact: Some(ImpactStyle::Kaleidoscope),
+        }
+    }
 }
 
 /// Format a timeline tick as a clean YouTube timestamp (`M:SS` or `H:MM:SS`).
@@ -622,10 +684,305 @@ impl BananaApp {
         self.silence_window(ctx);
         self.montage_window(ctx);
         self.youtube_loudness_window(ctx);
+        self.lyric_studio_window(ctx);
+        self.pip_drop_window(ctx);
         if let Some(mut studio) = self.youtuber.thumbnail.take() {
             if studio.show(ctx, self) {
                 self.youtuber.thumbnail = Some(studio);
             }
+        }
+    }
+
+    pub(crate) fn open_lyric_studio(&mut self) {
+        self.youtuber.lyrics = Some(LyricStudioDialog::default());
+    }
+
+    pub(crate) fn open_pip_drop(&mut self) {
+        self.youtuber.pip_drop = Some(PipDropDialog::from_project(self));
+    }
+
+    pub(crate) fn apply_beat_impact_action(&mut self, style: ImpactStyle) {
+        let mut targets: Vec<ClipId> = self
+            .selection
+            .iter()
+            .copied()
+            .filter(|&id| {
+                self.project()
+                    .clip_track(id)
+                    .is_some_and(|t| t.kind == TrackKind::Video)
+            })
+            .collect();
+        if targets.is_empty() {
+            let at = self.display_time();
+            if let Some((_, c)) = self
+                .project()
+                .clips()
+                .find(|(t, c)| t.kind == TrackKind::Video && at >= c.start && at <= c.end())
+            {
+                targets.push(c.id);
+            }
+        }
+        if targets.is_empty() {
+            self.notify(tr("Select a video clip or place the playhead over one first."));
+            return;
+        }
+        let applied = self.modify(|p| {
+            let mut n = 0usize;
+            for &id in &targets {
+                if montage_kit::add_beat_impact(p, id, style, 1.0) {
+                    n += 1;
+                }
+            }
+            n
+        });
+        self.notify(trf!("Applied {} to {} video clip(s).", style.label(), applied));
+    }
+
+    pub(crate) fn apply_montage_look_action(&mut self, look: MontageLook) {
+        let track = self
+            .selected_track
+            .filter(|&id| {
+                self.project()
+                    .track(id)
+                    .is_some_and(|t| t.kind == TrackKind::Video)
+            })
+            .or_else(|| {
+                self.project()
+                    .tracks
+                    .iter()
+                    .find(|t| t.kind == TrackKind::Video && !t.name.starts_with("Lyrics"))
+                    .map(|t| t.id)
+            });
+        self.modify(|p| montage_kit::apply_montage_look(p, track, look));
+        self.notify(trf!("Applied {} (Frame Blend enabled).", look.label()));
+    }
+
+    fn lyric_studio_window(&mut self, ctx: &egui::Context) {
+        let Some(mut d) = self.youtuber.lyrics.take() else {
+            return;
+        };
+        let mut open = true;
+        let mut close = false;
+        let mut insert = false;
+        let markers: Vec<Tick> = self.project().markers.iter().map(|m| m.time).collect();
+        let parsed = montage_kit::parse_lyric_script(
+            &d.script,
+            &markers,
+            self.display_time().max(Tick::ZERO),
+            f64::from(d.line_secs),
+        );
+
+        crate::floating::Window::new(tr("Kinetic & Karaoke Lyrics Studio"))
+            .id(egui::Id::new("youtube-lyric-studio"))
+            .open(&mut open)
+            .default_size([520.0, 440.0])
+            .collapsible(false)
+            .show(ctx, |ui| {
+                ui.label(
+                    RichText::new(tr(
+                        "Paste LRC timestamps ([0:30.2] I just wanna Dance) or plain lines (auto-synced to beat markers).",
+                    ))
+                    .size(12.0)
+                    .color(theme::text_dim()),
+                );
+                ui.add_space(4.0);
+                egui::ScrollArea::vertical()
+                    .id_salt("lyric-script-scroll")
+                    .max_height(140.0)
+                    .show(ui, |ui| {
+                        ui.add(
+                            egui::TextEdit::multiline(&mut d.script)
+                                .font(egui::TextStyle::Monospace)
+                                .desired_width(f32::INFINITY)
+                                .desired_rows(7),
+                        );
+                    });
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(tr("Style:"));
+                    egui::ComboBox::from_id_salt("lyric-style-box")
+                        .selected_text(d.style.label())
+                        .show_ui(ui, |ui| {
+                            for s in LyricStyle::ALL {
+                                ui.selectable_value(&mut d.style, s, s.label());
+                            }
+                        });
+                    ui.label(tr("Theme:"));
+                    egui::ComboBox::from_id_salt("lyric-theme-box")
+                        .selected_text(d.theme.label())
+                        .show_ui(ui, |ui| {
+                            for th in MontageTheme::ALL {
+                                ui.selectable_value(&mut d.theme, th, th.label());
+                            }
+                        });
+                });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Font:"));
+                    ui.add(egui::TextEdit::singleline(&mut d.font).desired_width(150.0));
+                    for quick in ["Press Start 2P", "Minecraftia", "Impact", "Segoe UI"] {
+                        if ui.small_button(quick).clicked() {
+                            d.font = quick.to_string();
+                        }
+                    }
+                });
+                ui.add(egui::Slider::new(&mut d.size, 16.0..=84.0).text(tr("Font Size")));
+                ui.add(egui::Slider::new(&mut d.location_y, 0.08..=0.88).text(tr("Vertical Height")));
+                ui.add(egui::Slider::new(&mut d.glow_amount, 0.0..=160.0).text(tr("Neon Super Glow")));
+                ui.add(egui::Slider::new(&mut d.aberration, 0.0..=6.0).text(tr("RGB Chromatic Fringe")));
+                ui.add(
+                    egui::Slider::new(&mut d.line_secs, 0.5..=5.0)
+                        .suffix(" s")
+                        .text(tr("Default Line Duration")),
+                );
+                ui.separator();
+                ui.label(
+                    RichText::new(format!(
+                        "Parsed {} lyric line(s) · creates a glowing top Lyrics track.",
+                        parsed.len()
+                    ))
+                    .strong(),
+                );
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            !parsed.is_empty(),
+                            egui::Button::new(RichText::new(tr("Insert Glowing Lyrics Track")).strong()),
+                        )
+                        .clicked()
+                    {
+                        insert = true;
+                    }
+                    if ui.button(tr("Cancel")).clicked() {
+                        close = true;
+                    }
+                });
+            });
+
+        if close {
+            open = false;
+        }
+        if insert && !parsed.is_empty() {
+            let spec = LyricSequenceSpec {
+                lines: parsed,
+                style: d.style,
+                theme: d.theme,
+                font: d.font.clone(),
+                size: f64::from(d.size),
+                location_y: f64::from(d.location_y),
+                glow_amount: f64::from(d.glow_amount),
+                aberration: f64::from(d.aberration),
+            };
+            let (_, created) = self.modify(|p| montage_kit::add_lyric_sequence(p, &spec));
+            self.notify(trf!(
+                "Inserted {} glowing lyric event(s).",
+                created.len()
+            ));
+            return;
+        }
+        if open {
+            self.youtuber.lyrics = Some(d);
+        }
+    }
+
+    fn pip_drop_window(&mut self, ctx: &egui::Context) {
+        let Some(mut d) = self.youtuber.pip_drop.take() else {
+            return;
+        };
+        let mut open = true;
+        let mut close = false;
+        let mut apply = false;
+
+        crate::floating::Window::new(tr("PiP Chorus Drop (Cosmic Backdrop)"))
+            .id(egui::Id::new("youtube-pip-drop"))
+            .open(&mut open)
+            .default_size([420.0, 265.0])
+            .resizable(false)
+            .collapsible(false)
+            .show(ctx, |ui| {
+                ui.label(
+                    RichText::new(tr(
+                        "Shrinks gameplay into a framed PiP box over an animated cosmic starry/bokeh backdrop.",
+                    ))
+                    .size(12.0)
+                    .color(theme::text_dim()),
+                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(tr("Start (s):"));
+                    ui.add(egui::DragValue::new(&mut d.start_secs).speed(0.1).range(0.0..=36000.0));
+                    ui.label(tr("End (s):"));
+                    ui.add(egui::DragValue::new(&mut d.end_secs).speed(0.1).range(0.1..=36000.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Cosmic Theme:"));
+                    egui::ComboBox::from_id_salt("pip-theme-box")
+                        .selected_text(d.theme.label())
+                        .show_ui(ui, |ui| {
+                            for th in MontageTheme::ALL {
+                                ui.selectable_value(&mut d.theme, th, th.label());
+                            }
+                        });
+                });
+                ui.add(
+                    egui::Slider::new(&mut d.scale, 0.45..=0.90)
+                        .text(tr("PiP Box Scale")),
+                );
+                ui.horizontal(|ui| {
+                    ui.label(tr("Drop Entry Hit:"));
+                    let current_label = d.entry_impact.map_or("None", ImpactStyle::label);
+                    egui::ComboBox::from_id_salt("pip-impact-box")
+                        .selected_text(current_label)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut d.entry_impact, None, tr("None"));
+                            for s in ImpactStyle::ALL {
+                                ui.selectable_value(&mut d.entry_impact, Some(s), s.label());
+                            }
+                        });
+                });
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            d.end_secs > d.start_secs,
+                            egui::Button::new(RichText::new(tr("Create PiP Chorus Drop")).strong()),
+                        )
+                        .clicked()
+                    {
+                        apply = true;
+                    }
+                    if ui.button(tr("Cancel")).clicked() {
+                        close = true;
+                    }
+                });
+            });
+
+        if close {
+            open = false;
+        }
+        if apply {
+            let spec = PipDropSpec {
+                start: Tick::from_seconds_f64(d.start_secs.max(0.0)),
+                end: Tick::from_seconds_f64(d.end_secs.max(0.0)),
+                video_track: None,
+                theme: d.theme,
+                scale: f64::from(d.scale),
+                entry_impact: d.entry_impact,
+            };
+            match self.modify(|p| montage_kit::add_pip_chorus_drop(p, &spec)) {
+                Ok((_, affected)) => {
+                    self.notify(trf!(
+                        "Created {} PiP Chorus Drop ({} clip(s)).",
+                        d.theme.label(),
+                        affected.len()
+                    ));
+                    return;
+                }
+                Err(e) => self.report_error(e),
+            }
+        }
+        if open {
+            self.youtuber.pip_drop = Some(d);
         }
     }
 
