@@ -4,6 +4,11 @@ What changed in each public build of Regas. The
 [Releases page](https://github.com/MichaelStetson/Regas-26/releases) has the
 downloads, and each release's notes say how to install it.
 
+## 26.12.14 — 2026-12-14
+
+### Fixes
+- **Fixed Windows HDR / VRR focus flickering**: Switched the Windows DirectX 12 window surface to DirectComposition (`DxgiFromVisual`, still overridable via `WGPU_DX12_PRESENTATION_SYSTEM`) with strict FIFO VSync and triple-buffered swapchain pacing (`desired_maximum_frame_latency = 2`). This prevents Windows DWM from promoting the focused borderless window into Hardware Independent Flip / MPO / windowed VRR, eliminating the black-to-gray near-black brightness flicker on HDR displays while keeping full GPU performance.
+
 ## 26.12.13 — 2026-12-11
 
 ### Highlights — Lyric & Neon Montage Engine (Human UI + AI MCP)

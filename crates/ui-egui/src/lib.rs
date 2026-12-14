@@ -219,6 +219,20 @@ fn interface_graphics(graphics: safe_start::Graphics) -> eframe::egui_wgpu::Wgpu
     {
         setup.instance_descriptor.backends = backends;
     }
+    #[cfg(windows)]
+    {
+        // Present through DirectComposition instead of a raw HWND flip
+        // swapchain (`CreateSwapChainForHwnd`). On Windows HDR + VRR
+        // (G-Sync / FreeSync) monitors, a focused borderless HWND flip
+        // swapchain gets promoted into Hardware Independent Flip / MPO,
+        // causing near-black gamma flicker when reactive UI repaints start
+        // and stop. `WGPU_DX12_PRESENTATION_SYSTEM` still overrides this.
+        setup
+            .instance_descriptor
+            .backend_options
+            .dx12
+            .presentation_system = eframe::wgpu::Dx12SwapchainKind::DxgiFromVisual.with_env();
+    }
     eframe::egui_wgpu::WgpuSetup::CreateNew(setup)
 }
 
@@ -250,14 +264,21 @@ pub fn run() -> eframe::Result {
     if let Some(icon) = window_icon() {
         viewport = viewport.with_icon(icon);
     }
+    #[cfg(windows)]
+    let surface = eframe::SurfaceConfig {
+        // Strict FIFO VSync with 3 swapchain buffers (`latency = 2`) keeps DWM
+        // presentation steady on HDR / VRR displays without 2-buffer stalls.
+        present_mode: eframe::wgpu::PresentMode::Fifo,
+        desired_maximum_frame_latency: Some(2),
+    };
+    #[cfg(not(windows))]
+    let surface = eframe::SurfaceConfig::LOW_LATENCY;
+
     let options = eframe::NativeOptions {
         viewport,
         renderer: eframe::Renderer::Wgpu,
-        // One frame waiting to be shown at most, as egui advises for
-        // interfaces (eframe's default lets two wait): what is dragged
-        // follows the pointer a frame sooner.
         wgpu_options: eframe::WgpuConfiguration {
-            surface: eframe::SurfaceConfig::LOW_LATENCY,
+            surface,
             wgpu_setup: interface_graphics(graphics),
             ..Default::default()
         },
