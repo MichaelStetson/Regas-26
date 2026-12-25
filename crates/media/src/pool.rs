@@ -563,9 +563,21 @@ fn work(
             Some(l) if forward && (ask.time - l.time).0 * 2 > frame.0 * 3 => ask.time - l.time,
             _ => frame,
         };
-        // Steps that vary tell nothing of the next one.
+        // Steady steps prefetch ahead at full stride; smoothly varying velocity
+        // ramps prefetch conservatively using the smaller of the last two steps
+        // so the decoder never overshoots into a backward keyframe seek.
         let steady = step == frame || (step - stepped).abs() <= Tick(64);
-        stride = if steady { step } else { Tick::ZERO };
+        let smooth_ramp = forward
+            && step > Tick::ZERO
+            && stepped > Tick::ZERO
+            && (step - stepped).abs() <= frame.max(Tick::from_seconds_f64(0.01));
+        stride = if steady {
+            step
+        } else if smooth_ramp {
+            step.min(stepped)
+        } else {
+            Tick::ZERO
+        };
         stepped = step;
         // Backward: the stretch before it, once the last one is used up.
         let stretch = last.map_or_else(Vec::new, |l| stretch_behind(l, ask));

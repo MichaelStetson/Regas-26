@@ -725,13 +725,13 @@ fn render_text_layer(
     params.insert("outlineColor".into(), num(vec![0.0, 0.0, 0.0, 1.0]));
     params.insert("shadowEnable".into(), num(vec![if shadow { 1.0 } else { 0.0 }]));
     params.insert("shadowColor".into(), num(vec![0.0, 0.0, 0.0, 0.85]));
-    params.insert("shadowOffsetX".into(), num(vec![0.06]));
-    params.insert("shadowOffsetY".into(), num(vec![0.08]));
-    params.insert("shadowBlur".into(), num(vec![0.18]));
+    params.insert("shadowOffsetX".into(), num(vec![0.015]));
+    params.insert("shadowOffsetY".into(), num(vec![0.018]));
+    params.insert("shadowBlur".into(), num(vec![0.03]));
 
     let fx = PluginFx {
         id: bv_engine::plugins::TITLES_ID.to_string(),
-        version: [1, 0],
+        version: [2, 0],
         name: "Titles & Text".to_string(),
         params,
     };

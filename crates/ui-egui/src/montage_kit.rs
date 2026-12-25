@@ -209,6 +209,17 @@ pub(crate) struct LyricLine {
     pub(crate) text: String,
 }
 
+/// Returns `false` for pixel/bitmap-style fonts (like Minecraft) that look
+/// sharp in Regular weight and overly chunky when forced Bold, and `true`
+/// for standard headline fonts.
+pub(crate) fn default_bold_for_font(font: &str) -> bool {
+    let low = font.to_ascii_lowercase();
+    !(low.contains("minecraft")
+        || low.contains("mojangles")
+        || low.contains("pixel")
+        || low.contains("press start"))
+}
+
 /// Parameters for generating a complete glowing kinetic lyric track.
 #[derive(Clone, Debug)]
 pub(crate) struct LyricSequenceSpec {
@@ -216,6 +227,7 @@ pub(crate) struct LyricSequenceSpec {
     pub(crate) style: LyricStyle,
     pub(crate) theme: MontageTheme,
     pub(crate) font: String,
+    pub(crate) bold: bool,
     pub(crate) size: f64,
     pub(crate) location_y: f64,
     pub(crate) glow_amount: f64,
@@ -861,6 +873,7 @@ fn polygon_wipe_fx(sides: f64) -> PluginFx {
 struct TitlesOpts<'a> {
     text: &'a str,
     font: &'a str,
+    bold: bool,
     size: f64,
     loc_y: f64,
     color: [f64; 4],
@@ -878,7 +891,7 @@ fn titles_plugin_ext(o: TitlesOpts<'_>) -> PluginFx {
     params.insert("text".into(), text_param(o.text));
     params.insert("font".into(), text_param(o.font));
     params.insert("size".into(), num_param(vec![o.size]));
-    params.insert("bold".into(), num_param(vec![1.0]));
+    params.insert("bold".into(), num_param(vec![if o.bold { 1.0 } else { 0.0 }]));
     params.insert("justification".into(), num_param(vec![1.0])); // Center
     params.insert("anchor".into(), num_param(vec![4.0])); // Center
     params.insert("location".into(), num_param(vec![0.5, o.loc_y]));
@@ -900,9 +913,9 @@ fn titles_plugin_ext(o: TitlesOpts<'_>) -> PluginFx {
         num_param(vec![if o.shadow { 1.0 } else { 0.0 }]),
     );
     params.insert("shadowColor".into(), num_param(vec![0.0, 0.0, 0.0, 0.85]));
-    params.insert("shadowOffsetX".into(), num_param(vec![0.05]));
-    params.insert("shadowOffsetY".into(), num_param(vec![0.07]));
-    params.insert("shadowBlur".into(), num_param(vec![0.18]));
+    params.insert("shadowOffsetX".into(), num_param(vec![0.012]));
+    params.insert("shadowOffsetY".into(), num_param(vec![0.015]));
+    params.insert("shadowBlur".into(), num_param(vec![0.025]));
     if let Some(st) = o.styles
         && !st.is_empty()
     {
@@ -915,7 +928,7 @@ fn titles_plugin_ext(o: TitlesOpts<'_>) -> PluginFx {
     }
     PluginFx {
         id: bv_engine::plugins::TITLES_ID.to_string(),
-        version: [1, 0],
+        version: [2, 0],
         name: "Titles & Text".to_string(),
         params,
     }
@@ -933,14 +946,15 @@ fn titles_plugin(
     titles_plugin_ext(TitlesOpts {
         text,
         font,
+        bold: default_bold_for_font(font),
         size,
         loc_y,
         color: [color[0], color[1], color[2], 1.0],
         styles,
         tracking,
         animation: None,
-        outline_width: 4.0,
-        shadow: true,
+        outline_width: 0.0,
+        shadow: false,
         bg_corner_radius: 0.0,
         bg_padding: 0.0,
     })
@@ -975,9 +989,6 @@ pub(crate) fn add_lyric_sequence(
         t.name = format!("Lyrics ({})", spec.style.label());
         if spec.glow_amount > 0.5 {
             t.effects.push(super_glow_fx(spec.theme, spec.glow_amount));
-        }
-        if spec.style == LyricStyle::WaveBounce {
-            t.effects.push(drop_shadow_fx(2.2, -55.0, 2.0, 80.0));
         }
         if spec.aberration.abs() > 0.05 {
             t.effects.push(aberration_fx(spec.aberration));
@@ -1014,13 +1025,14 @@ pub(crate) fn add_lyric_sequence(
                     let fx = titles_plugin_ext(TitlesOpts {
                         text: &line.text,
                         font: &spec.font,
+                        bold: spec.bold,
                         size: spec.size,
                         loc_y: spec.location_y,
                         color: [0.98, 0.98, 1.0, 1.0],
                         styles: Some(style_run),
                         tracking: 0.0,
                         animation: None,
-                        outline_width: 4.0,
+                        outline_width: 2.0,
                         shadow: true,
                         bg_corner_radius: 0.45,
                         bg_padding: 0.16,
@@ -1042,15 +1054,21 @@ pub(crate) fn add_lyric_sequence(
                     c.primary
                 };
                 let tilt = if line_idx % 2 == 0 { -6.5 } else { 6.5 };
-                let fx = titles_plugin(
-                    &line.text,
-                    &spec.font,
-                    spec.size * 1.28,
-                    spec.location_y,
-                    color,
-                    None,
-                    0.04,
-                );
+                let fx = titles_plugin_ext(TitlesOpts {
+                    text: &line.text,
+                    font: &spec.font,
+                    bold: spec.bold,
+                    size: spec.size * 1.28,
+                    loc_y: spec.location_y,
+                    color: [color[0], color[1], color[2], 1.0],
+                    styles: None,
+                    tracking: 0.04,
+                    animation: None,
+                    outline_width: 0.0,
+                    shadow: false,
+                    bg_corner_radius: 0.0,
+                    bg_padding: 0.0,
+                });
                 let info = MediaInfo::generated(Generator::Plugin(Box::new(fx)), &p.settings);
                 let m = p.add_media(info);
                 if let Ok(ids) = p.insert_media(m, line.start, Some(track_id), None)
@@ -1069,15 +1087,21 @@ pub(crate) fn add_lyric_sequence(
                 } else {
                     c.primary
                 };
-                let fx = titles_plugin(
-                    &line.text,
-                    &spec.font,
-                    spec.size * 1.35,
-                    spec.location_y,
-                    color,
-                    None,
-                    0.18,
-                );
+                let fx = titles_plugin_ext(TitlesOpts {
+                    text: &line.text,
+                    font: &spec.font,
+                    bold: spec.bold,
+                    size: spec.size * 1.35,
+                    loc_y: spec.location_y,
+                    color: [color[0], color[1], color[2], 1.0],
+                    styles: None,
+                    tracking: 0.18,
+                    animation: None,
+                    outline_width: 0.0,
+                    shadow: false,
+                    bg_corner_radius: 0.0,
+                    bg_padding: 0.0,
+                });
                 let info = MediaInfo::generated(Generator::Plugin(Box::new(fx)), &p.settings);
                 let m = p.add_media(info);
                 if let Ok(ids) = p.insert_media(m, line.start, Some(track_id), None)
@@ -1099,14 +1123,15 @@ pub(crate) fn add_lyric_sequence(
                 let fx = titles_plugin_ext(TitlesOpts {
                     text: &line.text,
                     font: &spec.font,
+                    bold: spec.bold,
                     size: spec.size * 1.15,
                     loc_y: spec.location_y,
                     color: [color[0], color[1], color[2], 1.0],
                     styles: None,
                     tracking: 0.04,
                     animation: Some("_Wave_Bounce"),
-                    outline_width: 4.5,
-                    shadow: true,
+                    outline_width: 0.0,
+                    shadow: false,
                     bg_corner_radius: 0.0,
                     bg_padding: 0.0,
                 });
@@ -1128,14 +1153,15 @@ pub(crate) fn add_lyric_sequence(
                 let fx = titles_plugin_ext(TitlesOpts {
                     text: &line.text,
                     font: &spec.font,
+                    bold: spec.bold,
                     size: spec.size * 1.2,
                     loc_y: spec.location_y,
                     color: [color[0], color[1], color[2], 1.0],
                     styles: None,
-                    tracking: 0.08,
+                    tracking: 0.06,
                     animation: Some("_Arc_Scatter"),
-                    outline_width: 3.5,
-                    shadow: true,
+                    outline_width: 0.0,
+                    shadow: false,
                     bg_corner_radius: 0.0,
                     bg_padding: 0.0,
                 });
@@ -1153,14 +1179,15 @@ pub(crate) fn add_lyric_sequence(
                 let main_fx = titles_plugin_ext(TitlesOpts {
                     text: &upper,
                     font: &spec.font,
+                    bold: spec.bold,
                     size: spec.size * 1.38,
                     loc_y: spec.location_y,
                     color: [c.primary[0], c.primary[1], c.primary[2], 1.0],
                     styles: None,
                     tracking: 0.22,
                     animation: Some("_Wide_Echo_Pulse"),
-                    outline_width: 3.0,
-                    shadow: true,
+                    outline_width: 0.0,
+                    shadow: false,
                     bg_corner_radius: 0.0,
                     bg_padding: 0.0,
                 });
@@ -1177,6 +1204,7 @@ pub(crate) fn add_lyric_sequence(
                     let ghost_fx = titles_plugin_ext(TitlesOpts {
                         text: &upper,
                         font: &spec.font,
+                        bold: spec.bold,
                         size: spec.size * 1.66,
                         loc_y: (spec.location_y + 0.015).clamp(0.05, 0.95),
                         color: [c.accent[0], c.accent[1], c.accent[2], 0.38],
@@ -1444,7 +1472,7 @@ fn ember_letterbox_hit_fx(intensity: f32, offset: Tick, dur: Tick) -> Vec<Effect
     cparams.insert("location".into(), num_param(vec![0.5, 0.5]));
     let crop = Effect::plugin(PluginFx {
         id: "org.regas.Crop".to_string(),
-        version: [1, 0],
+        version: [2, 0],
         name: "Letterbox Framing (Ember)".to_string(),
         params: cparams,
     });
@@ -1855,91 +1883,74 @@ pub(crate) fn add_pip_chorus_drop(
 pub(crate) fn apply_montage_look(p: &mut Project, track: Option<TrackId>, look: MontageLook) {
     p.settings.resample = ResampleMode::FrameBlend;
 
+    // Keep gameplay crisp and undistorted: clean vibrant color grade without
+    // permanent chromatic aberration smearing or full-time HUD glow blur
+    // (beat impacts and transitions supply punchy glow/RGB flashes).
     let effects = match look {
         MontageLook::NeonMagenta => {
             let mut hs = BTreeMap::new();
             hs.insert("saturation".into(), num_param(vec![114.0]));
             hs.insert("vibrance".into(), num_param(vec![18.0]));
             hs.insert("tint".into(), num_param(vec![1.0, 0.35, 0.92]));
-            hs.insert("tintAmount".into(), num_param(vec![10.0]));
-            vec![
-                Effect::plugin(PluginFx {
-                    id: format!("{}HueSaturation", bv_engine::plugins::PACK_PREFIX),
-                    version: [1, 0],
-                    name: "Hue & Saturation".to_string(),
-                    params: hs,
-                }),
-                super_glow_fx(MontageTheme::NeonMagenta, 42.0),
-                aberration_fx(1.2),
-            ]
+            hs.insert("tintAmount".into(), num_param(vec![8.0]));
+            vec![Effect::plugin(PluginFx {
+                id: format!("{}HueSaturation", bv_engine::plugins::PACK_PREFIX),
+                version: [1, 0],
+                name: "Hue & Saturation".to_string(),
+                params: hs,
+            })]
         }
         MontageLook::CyberCyan => {
             let mut hs = BTreeMap::new();
             hs.insert("saturation".into(), num_param(vec![112.0]));
             hs.insert("vibrance".into(), num_param(vec![16.0]));
-            hs.insert("tint".into(), num_param(vec![0.2, 0.92, 1.0]));
-            hs.insert("tintAmount".into(), num_param(vec![10.0]));
-            vec![
-                Effect::plugin(PluginFx {
-                    id: format!("{}HueSaturation", bv_engine::plugins::PACK_PREFIX),
-                    version: [1, 0],
-                    name: "Hue & Saturation".to_string(),
-                    params: hs,
-                }),
-                super_glow_fx(MontageTheme::CyberCyan, 38.0),
-                aberration_fx(1.1),
-            ]
+            hs.insert("tint".into(), num_param(vec![0.18, 0.94, 1.0]));
+            hs.insert("tintAmount".into(), num_param(vec![8.0]));
+            vec![Effect::plugin(PluginFx {
+                id: format!("{}HueSaturation", bv_engine::plugins::PACK_PREFIX),
+                version: [1, 0],
+                name: "Hue & Saturation".to_string(),
+                params: hs,
+            })]
         }
         MontageLook::Ultraviolet => {
             let mut hs = BTreeMap::new();
             hs.insert("saturation".into(), num_param(vec![114.0]));
             hs.insert("vibrance".into(), num_param(vec![18.0]));
             hs.insert("tint".into(), num_param(vec![0.68, 0.36, 1.0]));
-            hs.insert("tintAmount".into(), num_param(vec![12.0]));
-            vec![
-                Effect::plugin(PluginFx {
-                    id: format!("{}HueSaturation", bv_engine::plugins::PACK_PREFIX),
-                    version: [1, 0],
-                    name: "Hue & Saturation".to_string(),
-                    params: hs,
-                }),
-                super_glow_fx(MontageTheme::Ultraviolet, 40.0),
-                aberration_fx(1.2),
-            ]
+            hs.insert("tintAmount".into(), num_param(vec![9.0]));
+            vec![Effect::plugin(PluginFx {
+                id: format!("{}HueSaturation", bv_engine::plugins::PACK_PREFIX),
+                version: [1, 0],
+                name: "Hue & Saturation".to_string(),
+                params: hs,
+            })]
         }
         MontageLook::EmberOrange => {
             let mut hs = BTreeMap::new();
             hs.insert("saturation".into(), num_param(vec![116.0]));
             hs.insert("vibrance".into(), num_param(vec![20.0]));
             hs.insert("tint".into(), num_param(vec![1.0, 0.48, 0.14]));
-            hs.insert("tintAmount".into(), num_param(vec![13.0]));
-            vec![
-                Effect::plugin(PluginFx {
-                    id: format!("{}HueSaturation", bv_engine::plugins::PACK_PREFIX),
-                    version: [1, 0],
-                    name: "Hue & Saturation".to_string(),
-                    params: hs,
-                }),
-                super_glow_fx(MontageTheme::EmberOrange, 46.0),
-                aberration_fx(1.3),
-            ]
+            hs.insert("tintAmount".into(), num_param(vec![10.0]));
+            vec![Effect::plugin(PluginFx {
+                id: format!("{}HueSaturation", bv_engine::plugins::PACK_PREFIX),
+                version: [1, 0],
+                name: "Hue & Saturation".to_string(),
+                params: hs,
+            })]
         }
         MontageLook::ToxicLime => {
             let mut hs = BTreeMap::new();
             hs.insert("saturation".into(), num_param(vec![118.0]));
             hs.insert("vibrance".into(), num_param(vec![22.0]));
             hs.insert("tint".into(), num_param(vec![0.50, 1.0, 0.12]));
-            hs.insert("tintAmount".into(), num_param(vec![12.0]));
-            vec![
-                Effect::plugin(PluginFx {
-                    id: format!("{}HueSaturation", bv_engine::plugins::PACK_PREFIX),
-                    version: [1, 0],
-                    name: "Hue & Saturation".to_string(),
-                    params: hs,
-                }),
-                super_glow_fx(MontageTheme::ToxicLime, 44.0),
-                aberration_fx(1.4),
-            ]
+            hs.insert("tintAmount".into(), num_param(vec![9.0]));
+            vec![Effect::plugin(PluginFx {
+                id: format!("{}HueSaturation", bv_engine::plugins::PACK_PREFIX),
+                version: [1, 0],
+                name: "Hue & Saturation".to_string(),
+                params: hs,
+            })]
         }
         MontageLook::CleanHighFps => {
             let mut hs = BTreeMap::new();
@@ -1999,7 +2010,7 @@ pub(crate) fn add_story_card(
     let (base_rgba, default_hex, outline_width, shadow) = match req.stage {
         StoryStageStyle::WhiteStudio => ([0.10, 0.10, 0.10, 1.0], "#1A1A1A", 0.0, false),
         StoryStageStyle::DarkVoid => ([0.96, 0.96, 0.96, 1.0], "#F5F5F5", 0.0, true),
-        StoryStageStyle::TransparentOverlay => ([0.98, 0.98, 0.98, 1.0], "#FAFAFA", 3.5, true),
+        StoryStageStyle::TransparentOverlay => ([0.98, 0.98, 0.98, 1.0], "#FAFAFA", 2.0, true),
     };
 
     let (plain, styles) = parse_colored_markup(req.text.trim(), default_hex);
@@ -2103,6 +2114,7 @@ pub(crate) fn add_story_card(
     let title_fx = titles_plugin_ext(TitlesOpts {
         text: &plain,
         font: &req.font,
+        bold: default_bold_for_font(&req.font),
         size: req.size.clamp(12.0, 120.0),
         loc_y,
         color: base_rgba,
@@ -2248,6 +2260,7 @@ pub(crate) fn add_polaroid_showcase(
             let fx = titles_plugin_ext(TitlesOpts {
                 text: &plain,
                 font: &req.font,
+                bold: default_bold_for_font(&req.font),
                 size: 32.0,
                 loc_y,
                 color: [0.96, 0.96, 0.96, 1.0],
@@ -2541,6 +2554,7 @@ mod tests {
             style: LyricStyle::Karaoke,
             theme: MontageTheme::ToxicLime,
             font: "Impact".into(),
+            bold: true,
             size: 36.0,
             location_y: 0.22,
             glow_amount: 80.0,
@@ -2551,10 +2565,11 @@ mod tests {
         let track = p.track(tid).unwrap();
         assert_eq!(track.effects.len(), 2); // SuperGlow + Aberration
 
-        // Verify Karaoke uses per-run `color=` inside `styles`.
+        // Verify Karaoke uses per-run `color=` inside `styles` and v2 TitlesText.
         let first_clip = p.clip(clips[0]).unwrap();
         let media = p.media(first_clip.media).unwrap();
         if let bv_timeline::MediaSource::Generated(Generator::Plugin(fx)) = &media.source {
+            assert_eq!(fx.version, [2, 0], "TitlesText must be v2 to avoid v1 upgrade scaling");
             let styles = match &fx.params["styles"].value {
                 PluginValue::Text(s) => s.as_str(),
                 _ => "",
@@ -2565,13 +2580,13 @@ mod tests {
             panic!("expected generated TitlesText");
         }
 
-        // WaveBounce adds DropShadow + `_Wave_Bounce` animation.
+        // WaveBounce uses clean neon glow (no heavy black outline/drop shadow blob).
         let mut wave_spec = spec.clone();
         wave_spec.style = LyricStyle::WaveBounce;
         wave_spec.theme = MontageTheme::EmberOrange;
         let (wtid, wclips) = add_lyric_sequence(&mut p, &wave_spec);
         assert_eq!(wclips.len(), 1);
-        assert_eq!(p.track(wtid).unwrap().effects.len(), 3); // SuperGlow + DropShadow + Aberration
+        assert_eq!(p.track(wtid).unwrap().effects.len(), 2); // SuperGlow + Aberration
 
         // WideGhost creates both main track and translucent ghost echo track.
         let mut ghost_spec = spec;
@@ -2743,9 +2758,9 @@ mod tests {
         let mut p = Project::default();
         let vid_track = p.insert_track_at(TrackKind::Video, 0);
         apply_montage_look(&mut p, Some(vid_track), MontageLook::EmberOrange);
-        assert_eq!(p.track(vid_track).unwrap().effects.len(), 3);
+        assert_eq!(p.track(vid_track).unwrap().effects.len(), 1);
         apply_montage_look(&mut p, Some(vid_track), MontageLook::ToxicLime);
-        assert_eq!(p.track(vid_track).unwrap().effects.len(), 3);
+        assert_eq!(p.track(vid_track).unwrap().effects.len(), 1);
         assert_eq!(p.settings.resample, ResampleMode::FrameBlend);
     }
 }

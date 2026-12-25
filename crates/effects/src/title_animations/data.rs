@@ -3534,16 +3534,16 @@ const WAVE_BOUNCE: Animation = Animation {
         },
         Row { at: Element::Char(0, 0, 0), property: Property::OffsetY, stagger: Some(0),
             keys: &[
-                key(0.0, -1.2, Fast), key(0.09, 0.55, Linear), key(1.0, 0.55, Linear),
+                key(0.0, -0.75, Fast), key(0.09, 0.24, Linear), key(1.0, 0.24, Linear),
             ],
             // Damping 0.0 produces a continuous undamped cosine wave centered around 0.
-            waves: &[spring(0.08, 0.92, 0.55, 1.0, 3.5, 0.0)],
+            waves: &[spring(0.08, 0.92, 0.24, 1.0, 2.8, 0.0)],
         },
         Row { at: Element::Char(0, 0, 0), property: Property::Rotation, stagger: Some(0),
             keys: &[
-                key(0.0, -0.08, Smooth), key(0.09, 0.075, Linear), key(1.0, 0.075, Linear),
+                key(0.0, -0.04, Smooth), key(0.09, 0.032, Linear), key(1.0, 0.032, Linear),
             ],
-            waves: &[spring(0.08, 0.92, 0.075, 1.0, 3.5, 0.0)],
+            waves: &[spring(0.08, 0.92, 0.032, 1.0, 2.8, 0.0)],
         },
     ],
 };
@@ -3566,15 +3566,15 @@ const ARC_SCATTER: Animation = Animation {
             points: &[
                 PathPoint {
                     x: [-2.0, 0.0, 2.8],
-                    y: [1.3, 0.75, -0.45],
+                    y: [0.55, 0.35, -0.15],
                 },
                 PathPoint {
                     x: [3.4, 5.0, 6.6],
-                    y: [-1.15, -1.15, -1.15],
+                    y: [-0.38, -0.38, -0.38],
                 },
                 PathPoint {
                     x: [7.2, 10.0, 12.0],
-                    y: [-0.45, 0.75, 1.3],
+                    y: [-0.15, 0.35, 0.55],
                 },
             ],
             wrap: false,

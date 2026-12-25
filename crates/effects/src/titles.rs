@@ -1158,7 +1158,7 @@ pub(crate) fn picture_in(s: &Settings, view: draw::View) -> Option<Picture> {
     // The pixels the letters, their outline and their shadow can reach.
     let px = |v: f64| v * k[1];
     let stroke = if s.outline_width > 0.0 {
-        px(s.outline_width * STROKE * fh * s.scale.max(0.0)).max(THINNEST)
+        px(s.outline_width.min(25.0) * STROKE * fh * s.scale.max(0.0)).max(THINNEST)
     } else {
         0.0
     };
@@ -1806,6 +1806,49 @@ fn render(fx: Fx, args: Props) -> OfxStatus {
     };
     let straight = out.channels == 4 && out.unpremultiplied;
     let columns = x1.max(out.bounds[0])..x2.min(out.bounds[2]);
+    let rows = y1.max(out.bounds[1])..y2.min(out.bounds[3]);
+    let plain_float = !straight && out.depth == crate::ofx::Depth::Float && out.channels == 4;
+    // Fast path for transparent-background float RGBA titles (almost all lyrics
+    // and overlays): SIMD-zero empty spans and blit only the text region instead
+    // of running per-pixel compositing over millions of transparent pixels.
+    if plain_float && back[3] <= 0.0 {
+        let bx0 = out.bounds[0];
+        let bw = (out.bounds[2] - bx0).max(0) as usize;
+        let c0 = (columns.start - bx0).max(0) as usize;
+        let c1 = (columns.end - bx0).max(0).min(bw as i32) as usize;
+        let fill = |y: c_int| {
+            let Some(row) = out.row(y) else { return };
+            // SAFETY: `row` belongs exclusively to this scanline of `out`, `bw` pixels wide.
+            let dst = unsafe { std::slice::from_raw_parts_mut(row as *mut [f32; 4], bw) };
+            let fy = h as i64 - 1 - (y - first[1]) as i64;
+            if let Some(p) = &pic {
+                let j = fy - p.region.y;
+                if j >= 0 && (j as usize) < p.region.h {
+                    let px_start = (p.region.x + first[0] as i64).max(columns.start as i64);
+                    let px_end =
+                        (p.region.x + p.region.w as i64 + first[0] as i64).min(columns.end as i64);
+                    if px_end > px_start {
+                        let d0 = (px_start - bx0 as i64) as usize;
+                        let d1 = (px_end - bx0 as i64) as usize;
+                        if d0 > c0 {
+                            dst[c0..d0].fill([0.0; 4]);
+                        }
+                        let src_off =
+                            j as usize * p.region.w + (px_start - first[0] as i64 - p.region.x) as usize;
+                        dst[d0..d1].copy_from_slice(&p.rgba[src_off..src_off + (d1 - d0)]);
+                        if c1 > d1 {
+                            dst[d1..c1].fill([0.0; 4]);
+                        }
+                        return;
+                    }
+                }
+            }
+            dst[c0..c1].fill([0.0; 4]);
+        };
+        for_rows(rows, &fill);
+        drop(out);
+        return kOfxStatOK;
+    }
     let fill = |y: c_int| {
         let Some(row) = out.row(y) else { return };
         // The frame's row, from its top.
@@ -1843,7 +1886,7 @@ fn render(fx: Fx, args: Props) -> OfxStatus {
             unsafe { crate::colors::put_pixel(&out, row, x, v) };
         }
     };
-    for_rows(y1.max(out.bounds[1])..y2.min(out.bounds[3]), &fill);
+    for_rows(rows, &fill);
     drop(out);
     kOfxStatOK
 }

@@ -990,6 +990,7 @@ impl BananaApp {
                 lines: parsed,
                 style: d.style,
                 theme: d.theme,
+                bold: montage_kit::default_bold_for_font(&d.font),
                 font: d.font.clone(),
                 size: f64::from(d.size),
                 location_y: f64::from(d.location_y),

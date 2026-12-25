@@ -84,7 +84,7 @@ pub(crate) fn shadow_of(s: &Settings, view: View) -> ([f64; 2], [f64; 2]) {
         s.shadow_offset[0] / 10.0 * base[0] * scale[0],
         s.shadow_offset[1] / 10.0 * base[1] * scale[1],
     ];
-    let blur = s.shadow_blur.max(0.0) / 10.0;
+    let blur = s.shadow_blur.clamp(0.0, 1.0) / 10.0;
     (shift, view.sigmas([blur, blur]))
 }
 
@@ -428,7 +428,7 @@ impl<'a> Drawer<'a> {
         // The outline's stroke: a part of the frame's height for each unit
         // of its width, scaled with the letter, a pixel at least.
         let width = if line_a > 0.0 {
-            (s.outline_width * STROKE * self.view.frame[1] * scale_px).max(THINNEST)
+            (s.outline_width.min(25.0) * STROKE * self.view.frame[1] * scale_px).max(THINNEST)
         } else {
             0.0
         };

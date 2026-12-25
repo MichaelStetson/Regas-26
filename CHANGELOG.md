@@ -4,6 +4,13 @@ What changed in each public build of Regas. The
 [Releases page](https://github.com/MichaelStetson/Regas-26/releases) has the
 downloads, and each release's notes say how to install it.
 
+## 26.12.17 — 2026-12-25
+
+### Fixes & Performance
+- **Fixed kinetic text & lyric black blob + severe playback stall on save/reopen**: `Titles & Text` and `Crop` created by Montage Studio, Story Cards, 3D Polaroid Showcases, and Thumbnail Studio now write v2.0 plugin versions and true v2 shadow units (`shadowBlur`, `shadowOffsetX/Y`), preventing legacy v1→v2 unit upgrades from inflating `outlineWidth` into massive opaque halos or triggering multi-second CPU distance transforms per frame. Added defensive `outlineWidth`/`shadowBlur` clamps and pixel-font Regular weight auto-detection (`bold` option in MCP `add_lyric_sequence`).
+- **Fixed permanent gameplay distortion in Montage Looks**: Removed full-time radial Chromatic Aberration and heavy full-time Super Glow from `apply_montage_look` so gameplay and HUD stay crisp and undistorted while beat-hit impacts and transitions deliver glow/RGB flashes. Refined `_Wave_Bounce` and `_Arc_Scatter` text animation curves for tighter readability.
+- **Playback performance optimizations**: Added a SIMD fast-path in `Titles & Text` for transparent-background float RGBA frames, reused existing VRAM upload buffers in the GPU compositor for animated titles (eliminating per-frame buffer allocation churn), enabled conservative ahead-prefetching across smooth velocity ramps in `VideoPool`, and capped preview pace lead spikes so single cut seeks cannot trigger frame-skip cascades.
+
 ## 26.12.16 — 2026-12-25
 
 ### Improvements

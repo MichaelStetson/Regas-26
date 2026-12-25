@@ -585,8 +585,11 @@ impl Compositor {
     }
 
     /// An image from the processor (kept for later frames when `owner` is
-    /// an event).
+    /// an event). Reuses the owner's existing VRAM buffer when its size
+    /// matches and it was not already read earlier in the same frame,
+    /// avoiding 33 MB/frame DX12 buffer allocation churn on animated titles.
     fn upload(&mut self, owner: Option<u64>, img: &Arc<ImageRgbaF32>) -> Img {
+        let already_seen = owner.is_some_and(|o| self.seen.contains(&o));
         if let Some(o) = owner {
             self.seen.push(o);
             if let Some((a, i)) = self.uploaded.get(&o)
@@ -596,11 +599,21 @@ impl Compositor {
             }
         }
         let bytes: &[u8] = bytemuck::cast_slice(&img.data);
+        let need = (bytes.len() as u64).max(16);
         let buf = match owner {
+            Some(o)
+                if !already_seen
+                    && self
+                        .uploaded
+                        .get(&o)
+                        .is_some_and(|(_, i)| i.buf.size() == need) =>
+            {
+                self.uploaded[&o].1.buf.clone()
+            }
             // Kept apart from the frame's buffers.
             Some(_) => self.gpu.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("picture"),
-                size: (bytes.len() as u64).max(16),
+                size: need,
                 usage: wgpu::BufferUsages::STORAGE
                     | wgpu::BufferUsages::COPY_SRC
                     | wgpu::BufferUsages::COPY_DST,

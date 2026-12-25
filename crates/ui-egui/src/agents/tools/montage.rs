@@ -70,7 +70,8 @@ pub(super) fn tools() -> Vec<Tool> {
                         &["neon_magenta", "cyber_cyan", "ultraviolet", "gold_ember", "ember_orange", "toxic_lime"],
                         "Neon glow and highlight palette (default: neon_magenta)."
                     ),
-                    "font": arg("string", "Font family name (e.g. \"Impact\", \"Press Start 2P\", \"Segoe UI\")."),
+                    "font": arg("string", "Font family name (e.g. \"Minecraft\", \"Impact\", \"Segoe UI\")."),
+                    "bold": arg("boolean", "Use bold weight (defaults to false for pixel/Minecraft fonts, true otherwise)."),
                     "size": arg("number", "Base font size in Regas title points (default 36)."),
                     "y": arg("number", "Vertical position 0.0 (bottom) to 1.0 (top) (default 0.24)."),
                     "glow": arg("number", "Super Glow strength 0–200 (default 78)."),
@@ -294,6 +295,10 @@ fn add_lyric_sequence(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         None => MontageTheme::NeonMagenta,
     };
     let font = a.opt_str("font")?.unwrap_or("Impact").to_string();
+    let bold = match a.opt_bool("bold")? {
+        Some(b) => b,
+        None => montage_kit::default_bold_for_font(&font),
+    };
     let size = a.opt_f64("size")?.unwrap_or(36.0).clamp(12.0, 110.0);
     let y = a.opt_f64("y")?.unwrap_or(0.24).clamp(0.05, 0.92);
     let glow = a.opt_f64("glow")?.unwrap_or(78.0).clamp(0.0, 200.0);
@@ -335,6 +340,7 @@ fn add_lyric_sequence(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         style,
         theme,
         font,
+        bold,
         size,
         location_y: y,
         glow_amount: glow,

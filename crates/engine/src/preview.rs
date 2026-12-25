@@ -660,9 +660,10 @@ impl State {
         };
         // A little longer than typical frames take lately (median resists
         // single cut/seek spikes that would otherwise cause a frame-skip
-        // death spiral), and the screen's refresh.
+        // death spiral), capped so one transient stall never catapults the
+        // decoder seconds ahead into another cold seek.
         let typical = self.pace.typical();
-        let lead = Tick::from_seconds_f64((typical * 1.25 + 0.008) * speed);
+        let lead = Tick::from_seconds_f64(((typical * 1.25 + 0.008).min(1.5)) * speed);
         // Frames slower than `LOOKAHEAD` are still drawn, for when they
         // show (none would be drawn again for the whole playback).
         let horizon = req.time
