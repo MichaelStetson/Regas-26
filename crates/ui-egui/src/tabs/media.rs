@@ -252,11 +252,23 @@ pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
     let tree = Rect::from_min_max(body.min, pos2(tree_right, body.bottom()));
     let list = Rect::from_min_max(pos2(tree_right + 4.0, body.top()), body.max);
     let painter = ui.painter();
-    painter.hline(
-        area.x_range(),
-        info.top() + 0.5,
-        Stroke::new(1.0, theme::panel_dark()),
-    );
+    if theme::is_legacy() {
+        painter.rect_filled(tree.shrink(0.5), 0.0, theme::bg());
+        theme::paint_bevel_rect(painter, tree.shrink(0.5), true);
+        painter.rect_filled(list.shrink(0.5), 0.0, theme::bg());
+        theme::paint_bevel_rect(painter, list.shrink(0.5), true);
+        painter.hline(
+            area.x_range(),
+            info.top() + 0.5,
+            Stroke::new(1.0, theme::separator()),
+        );
+    } else {
+        painter.hline(
+            area.x_range(),
+            info.top() + 0.5,
+            Stroke::new(1.0, theme::panel_dark()),
+        );
+    }
     ui.scope_builder(
         UiBuilder::new().max_rect(tree.shrink2(vec2(4.0, 3.0))),
         |ui| {

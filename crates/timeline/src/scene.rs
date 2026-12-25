@@ -1262,7 +1262,7 @@ fn frame_blend(
     let rate = info.video?.frame_rate;
     let other_rate = rate != project.settings.frame_rate;
     let stretched = (clip.rate - 1.0).abs() > 1e-9 || clip.velocity().is_some();
-    if !other_rate && !stretched {
+    if mode != crate::ResampleMode::ForceResample && !other_rate && !stretched {
         return None;
     }
     let i = rate.frame_at(time);

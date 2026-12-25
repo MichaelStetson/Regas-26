@@ -425,9 +425,22 @@ fn slider_response(
     resp.widget_info(|| egui::WidgetInfo::slider(true, f64::from(pos), tip));
     let painter = ui.painter();
     let y = rect.center().y + if thumb == Thumb::Triangle { 3.0 } else { 0.0 };
-    let line = Rect::from_min_max(pos2(rect.left(), y - 1.0), pos2(rect.right(), y + 1.0));
-    painter.rect_filled(line, 1.0, Color32::from_gray(0x8A));
     let x = rect.left() + rect.width() * pos.clamp(0.0, 1.0);
+    if theme::is_legacy() {
+        let groove = Rect::from_min_max(pos2(rect.left(), y - 2.0), pos2(rect.right(), y + 2.0));
+        painter.rect_filled(groove, 0.0, theme::panel_dark());
+        if thumb == Thumb::Knob && x > groove.left() + 1.0 {
+            painter.rect_filled(
+                Rect::from_min_max(pos2(groove.left() + 1.0, y - 1.0), pos2(x, y + 1.0)),
+                0.0,
+                theme::selection().gamma_multiply(0.8),
+            );
+        }
+        theme::paint_bevel_rect(painter, groove, true);
+    } else {
+        let line = Rect::from_min_max(pos2(rect.left(), y - 1.0), pos2(rect.right(), y + 1.0));
+        painter.rect_filled(line, 1.0, Color32::from_gray(0x8A));
+    }
     let hot = resp.hovered() || resp.dragged();
     match thumb {
         Thumb::Knob => {
@@ -521,10 +534,24 @@ fn level_slider(
     let resp = ui.interact(rect, id, Sense::click_and_drag());
     let painter = ui.painter();
     let y = rect.center().y;
-    let line = Rect::from_min_max(pos2(rect.left(), y - 1.0), pos2(rect.right(), y + 1.0));
-    painter.rect_filled(line, 1.0, Color32::from_gray(0x8A));
     let steps = (level.clamp(0.0, 1.0) * LEVEL_STEPS as f32).round() as i32;
     let x_of = |n: i32| rect.left() + rect.width() * n as f32 / LEVEL_STEPS as f32;
+    if theme::is_legacy() {
+        let groove = Rect::from_min_max(pos2(rect.left(), y - 2.0), pos2(rect.right(), y + 2.0));
+        painter.rect_filled(groove, 0.0, theme::panel_dark());
+        let kx = x_of(steps);
+        if kx > groove.left() + 1.0 {
+            painter.rect_filled(
+                Rect::from_min_max(pos2(groove.left() + 1.0, y - 1.0), pos2(kx, y + 1.0)),
+                0.0,
+                theme::selection().gamma_multiply(0.8),
+            );
+        }
+        theme::paint_bevel_rect(painter, groove, true);
+    } else {
+        let line = Rect::from_min_max(pos2(rect.left(), y - 1.0), pos2(rect.right(), y + 1.0));
+        painter.rect_filled(line, 1.0, Color32::from_gray(0x8A));
+    }
     let knob = Rect::from_center_size(pos2(x_of(steps), y), vec2(9.0, 13.0));
     crate::widgets::paint_knob(painter, knob, resp.hovered() || resp.dragged());
     if automation {
@@ -657,7 +684,23 @@ fn header_button(
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, name));
     let painter = ui.painter();
     let back = rect.shrink2(vec2(2.0, 0.0));
-    if on {
+    if theme::is_legacy() {
+        let fill = if on {
+            theme::tab_on()
+        } else if resp.hovered() && enabled {
+            theme::hover()
+        } else {
+            theme::panel().lerp_to_gamma(theme::hover(), 0.35)
+        };
+        painter.rect_filled(back, 1.0, fill);
+        painter.rect_stroke(
+            back,
+            1.0,
+            Stroke::new(1.0, theme::separator()),
+            egui::StrokeKind::Inside,
+        );
+        theme::paint_bevel_rect(painter, back, on);
+    } else if on {
         painter.rect_filled(back, 2.0, theme::tab_on());
     } else if resp.hovered() && enabled {
         painter.rect_filled(back, 2.0, theme::hover());
@@ -896,7 +939,23 @@ pub(super) fn letter_button(
 ) -> bool {
     let resp = ui.interact(rect, id, Sense::click());
     let painter = ui.painter();
-    if on {
+    if theme::is_legacy() {
+        let fill = if on {
+            on_color
+        } else if resp.hovered() {
+            theme::hover()
+        } else {
+            theme::panel().lerp_to_gamma(theme::hover(), 0.35)
+        };
+        painter.rect_filled(rect, 1.0, fill);
+        painter.rect_stroke(
+            rect,
+            1.0,
+            Stroke::new(1.0, theme::separator()),
+            egui::StrokeKind::Inside,
+        );
+        theme::paint_bevel_rect(painter, rect, on);
+    } else if on {
         painter.rect_filled(rect, 2.0, on_color);
     } else if resp.hovered() {
         painter.rect_filled(rect, 2.0, theme::hover());
@@ -988,6 +1047,9 @@ pub(crate) fn paint_meter_across(
     let painter = ui.painter();
     let floor = range.floor();
     painter.rect_filled(rect.expand(1.0), 0.0, Color32::from_gray(0x14));
+    if theme::is_legacy() {
+        theme::paint_bevel_rect(painter, rect.expand(1.5), true);
+    }
     let x_of = |db: f32| rect.left() + (1.0 - (db / floor).clamp(0.0, 1.0)) * rect.width();
     let h = (rect.height() - 1.0) / 2.0;
     let zones = [
@@ -1071,6 +1133,9 @@ pub(crate) fn paint_meter_scaled(
     use crate::tabs::master::meter_gradient;
     let painter = ui.painter();
     painter.rect_filled(rect.expand(1.0), 0.0, Color32::from_gray(0x14));
+    if theme::is_legacy() {
+        theme::paint_bevel_rect(painter, rect.expand(1.5), true);
+    }
     meter_gradient(painter, rect, 0.0, floor, false, floor);
     let channels: Vec<usize> = match only {
         Some(i) => vec![i],
@@ -1176,15 +1241,42 @@ pub(crate) fn ui(
         }
 
         let painter = ui.painter().clone();
+        let legacy = theme::is_legacy();
         let selected = picked.contains(&track.id);
         let fill = match (selected, app.key_focus == crate::keymap::Context::TrackList) {
             (true, true) => theme::header_selected_focused(),
             (true, false) => theme::header_selected(),
             _ => theme::panel(),
         };
-        painter.rect_filled(r.shrink2(vec2(0.0, 0.5)), 0.0, fill);
+        let header_box = r.shrink2(vec2(0.0, 0.5));
+        if legacy {
+            theme::paint_vgrad(
+                &painter,
+                header_box,
+                theme::chrome_grad_top(fill),
+                theme::chrome_grad_bottom(fill),
+            );
+            theme::paint_bevel_rect(&painter, header_box, false);
+        } else {
+            painter.rect_filled(header_box, 0.0, fill);
+        }
         let strip = Rect::from_min_size(r.min, vec2(STRIP_W, r.height() - 1.0));
-        painter.rect_filled(strip, 0.0, app.settings.prefs.color_of(track));
+        let strip_color = if legacy && track.color.is_none() {
+            match row.kind {
+                TrackKind::Video => theme::legacy_video_track_strip(),
+                TrackKind::Audio => theme::legacy_audio_track_strip(),
+            }
+        } else {
+            app.settings.prefs.color_of(track)
+        };
+        painter.rect_filled(strip, 0.0, strip_color);
+        if legacy {
+            painter.vline(
+                strip.right(),
+                strip.y_range(),
+                Stroke::new(1.0, theme::panel_dark()),
+            );
+        }
         // A compositing child: a bracket for each level it is in.
         for k in 0..track.composite_depth {
             let x = strip.right() + 3.5 + 5.0 * k as f32;
@@ -1426,9 +1518,13 @@ pub(crate) fn ui(
             );
             rename_field(view, ui, app, field, track.id, id("nome"));
         } else if name_rect.width() > 8.0 {
+            if legacy && name_rect.width() > 24.0 {
+                painter.rect_filled(name_rect, 1.0, theme::panel_dark());
+                theme::paint_bevel_rect(&painter, name_rect, true);
+            }
             crate::widgets::fit_text(
                 &painter,
-                pos2(name_rect.left() + 2.0, name_rect.center().y),
+                pos2(name_rect.left() + if legacy { 4.0 } else { 2.0 }, name_rect.center().y),
                 Align2::LEFT_CENTER,
                 scribble_name(track),
                 FontId::proportional(12.5),
@@ -1437,7 +1533,7 @@ pub(crate) fn ui(
                 } else {
                     theme::text()
                 },
-                name_rect.width() - 2.0,
+                name_rect.width() - if legacy { 6.0 } else { 2.0 },
             );
         }
         // The second row's buttons (a video track's compositing ones) at its

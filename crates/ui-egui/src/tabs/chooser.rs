@@ -147,10 +147,34 @@ pub(crate) fn frame(
     let list = Rect::from_min_max(body.min, pos2(list_right, body.bottom()));
     let grid = Rect::from_min_max(pos2(list_right + SPLITTER, body.top()), body.max);
     let painter = ui.painter();
-    // The dark lines between the parts, as VEGAS's.
-    let dark = theme::panel_dark();
-    painter.hline(full.x_range(), strip.bottom() - 0.5, Stroke::new(1.0, dark));
-    painter.hline(full.x_range(), about.top() + 0.5, Stroke::new(1.0, dark));
+    if theme::is_legacy() {
+        let base = theme::panel();
+        theme::paint_vgrad(
+            painter,
+            strip,
+            theme::chrome_grad_top(base),
+            theme::chrome_grad_bottom(base),
+        );
+        painter.rect_filled(list.shrink(1.0), 0.0, theme::bg());
+        theme::paint_bevel_rect(painter, list.shrink(0.5), true);
+        painter.rect_filled(grid.shrink(1.0), 0.0, theme::bg());
+        theme::paint_bevel_rect(painter, grid.shrink(0.5), true);
+        painter.hline(
+            full.x_range(),
+            strip.bottom() - 0.5,
+            Stroke::new(1.0, theme::separator()),
+        );
+        painter.hline(
+            full.x_range(),
+            about.top() + 0.5,
+            Stroke::new(1.0, theme::separator()),
+        );
+    } else {
+        // The dark lines between the parts, as VEGAS's.
+        let dark = theme::panel_dark();
+        painter.hline(full.x_range(), strip.bottom() - 0.5, Stroke::new(1.0, dark));
+        painter.hline(full.x_range(), about.top() + 0.5, Stroke::new(1.0, dark));
+    }
 
     let (refresh, explore) = strip_ui(ui, strip, id, state, categories, plugins);
     let shown = shown(state, favorites, categories, plugins);
@@ -390,16 +414,48 @@ fn strip_ui(
             )
         });
         let selected = state.category == i;
-        if selected {
-            ui.painter().rect_filled(r, 0.0, theme::selection());
-        } else if resp.hovered() && ready {
-            ui.painter().rect_filled(r, 0.0, theme::hover());
+        if theme::is_legacy() {
+            let tab_r = egui::CornerRadius {
+                nw: 2,
+                ne: 2,
+                sw: 0,
+                se: 0,
+            };
+            let tab_rect = r.shrink2(vec2(1.0, 0.0));
+            if selected {
+                ui.painter().rect_filled(tab_rect, tab_r, theme::selection());
+                ui.painter().rect_stroke(
+                    tab_rect,
+                    tab_r,
+                    Stroke::new(1.0, theme::banana()),
+                    egui::StrokeKind::Inside,
+                );
+            } else {
+                let bg = if resp.hovered() && ready {
+                    theme::hover()
+                } else {
+                    theme::panel().lerp_to_gamma(theme::panel_dark(), 0.28)
+                };
+                ui.painter().rect_filled(tab_rect, tab_r, bg);
+                ui.painter().rect_stroke(
+                    tab_rect,
+                    tab_r,
+                    Stroke::new(1.0, theme::separator()),
+                    egui::StrokeKind::Inside,
+                );
+            }
+        } else {
+            if selected {
+                ui.painter().rect_filled(r, 0.0, theme::selection());
+            } else if resp.hovered() && ready {
+                ui.painter().rect_filled(r, 0.0, theme::hover());
+            }
+            ui.painter().vline(
+                r.right() + 0.5,
+                r.y_range(),
+                Stroke::new(1.0, theme::panel_dark()),
+            );
         }
-        ui.painter().vline(
-            r.right() + 0.5,
-            r.y_range(),
-            Stroke::new(1.0, theme::panel_dark()),
-        );
         let color = if selected {
             Color32::WHITE
         } else if ready {

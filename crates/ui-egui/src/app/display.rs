@@ -23,6 +23,8 @@ impl BananaApp {
                 "Medium" => p.interface = theme::Interface::Medium,
                 "Light" => p.interface = theme::Interface::Light,
                 "White" => p.interface = theme::Interface::White,
+                "Modern" => p.ui_style = theme::UiStyle::Modern,
+                "Legacy" => p.ui_style = theme::UiStyle::LegacyVegas17,
                 "tabs at top" => p.tabs_at_top = true,
                 "statistics" => p.system_stats = true,
                 "hide dock" => p.auto_hide_dock = true,
@@ -44,17 +46,19 @@ impl BananaApp {
         });
         theme::set_button_highlight(p.button_highlight);
         theme::set_icon_strength(p.icon_strength);
-        // The brightness the Preferences window shows while it is open (its
-        // slider's), else the one kept.
-        let brightness = self
-            .look_preview
-            .unwrap_or(p.interface_brightness)
-            .clamp(-40, 40);
-        let look = (p.interface, brightness);
+        // The UI style and brightness the Preferences window shows while it is
+        // open (live preview), else the ones kept.
+        let (ui_style, brightness) = match self.look_preview {
+            Some((style, b)) => (style, b.clamp(-40, 40)),
+            None => (p.ui_style, p.interface_brightness.clamp(-40, 40)),
+        };
+        let look = (ui_style, p.interface, brightness);
         if self.look_applied != Some(look)
+            || theme::ui_style() != ui_style
             || theme::interface() != p.interface
             || theme::brightness() != brightness
         {
+            theme::set_ui_style(ui_style);
             theme::set_interface(p.interface);
             theme::set_brightness(brightness);
             theme::apply_kind(ctx, p.interface);

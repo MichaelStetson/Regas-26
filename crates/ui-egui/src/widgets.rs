@@ -231,7 +231,33 @@ pub fn paint_check_box(ui: &Ui, rect: Rect, on: bool, radio: bool, enabled: bool
 
 fn draw_button(ui: &Ui, rect: Rect, resp: &Response, icon: Icon, on: bool, enabled: bool) {
     let painter = ui.painter();
-    if on {
+    if theme::is_legacy() {
+        let pressed = resp.is_pointer_button_down_on() && enabled;
+        if on {
+            let fill = theme::button_highlight();
+            painter.rect_filled(rect, 2.0, fill);
+            theme::paint_bevel_rect(painter, rect, true);
+            painter.rect_stroke(
+                rect,
+                2.0,
+                Stroke::new(1.0, fill.lerp_to_gamma(theme::selection(), 0.45)),
+                egui::StrokeKind::Inside,
+            );
+        } else if (resp.hovered() || pressed) && enabled {
+            let base = if pressed {
+                theme::widget_open()
+            } else {
+                theme::hover()
+            };
+            theme::paint_vgrad(
+                painter,
+                rect.shrink(1.0),
+                theme::chrome_grad_top(base),
+                theme::chrome_grad_bottom(base),
+            );
+            theme::paint_bevel_rect(painter, rect, pressed);
+        }
+    } else if on {
         // Options › Preferences › Display › "Button Highlight Color".
         let fill = theme::button_highlight();
         painter.rect_filled(rect, 3.0, fill);
@@ -493,15 +519,38 @@ pub(crate) fn zoom_scrollbar(
     let painter = ui.painter_at(rect);
     let body = thumb.shrink2(vec2(0.0, 2.0));
     let hot = resp.hovered() || resp.dragged();
-    painter.rect_filled(
-        body,
-        3.0,
-        if hot {
-            theme::text_dim()
+    if theme::is_legacy() {
+        painter.rect_filled(rect, 0.0, theme::panel_dark());
+        theme::paint_bevel_rect(&painter, rect, true);
+        let base = if hot {
+            theme::hover()
         } else {
-            theme::separator()
-        },
-    );
+            theme::widget()
+        };
+        theme::paint_vgrad(
+            &painter,
+            body,
+            theme::chrome_grad_top(base),
+            theme::chrome_grad_bottom(base),
+        );
+        painter.rect_stroke(
+            body,
+            1.0,
+            Stroke::new(1.0, theme::separator()),
+            egui::StrokeKind::Inside,
+        );
+        theme::paint_bevel_rect(&painter, body, false);
+    } else {
+        painter.rect_filled(
+            body,
+            3.0,
+            if hot {
+                theme::text_dim()
+            } else {
+                theme::separator()
+            },
+        );
+    }
     // Its ends, which zoom.
     for (x, end) in [
         (body.left() + 2.0, BarPart::Start),
@@ -557,17 +606,44 @@ pub(crate) fn vertical_scrollbar(
         ui.data_mut(|d| d.insert_temp(id, grip));
     }
     let hot = resp.hovered() || held;
-    ui.painter_at(rect).rect_filled(
-        thumb.shrink2(vec2(2.0, 0.0)),
-        4.0,
-        if held {
-            theme::knob()
+    let painter = ui.painter_at(rect);
+    if theme::is_legacy() {
+        painter.rect_filled(rect, 0.0, theme::panel_dark());
+        theme::paint_bevel_rect(&painter, rect, true);
+        let body = thumb.shrink2(vec2(1.5, 1.0));
+        let base = if held {
+            theme::hover()
         } else if hot {
-            theme::text_dim()
+            theme::widget_hover()
         } else {
-            theme::separator()
-        },
-    );
+            theme::widget()
+        };
+        theme::paint_vgrad(
+            &painter,
+            body,
+            theme::chrome_grad_top(base),
+            theme::chrome_grad_bottom(base),
+        );
+        painter.rect_stroke(
+            body,
+            1.0,
+            Stroke::new(1.0, theme::separator()),
+            egui::StrokeKind::Inside,
+        );
+        theme::paint_bevel_rect(&painter, body, false);
+    } else {
+        painter.rect_filled(
+            thumb.shrink2(vec2(2.0, 0.0)),
+            4.0,
+            if held {
+                theme::knob()
+            } else if hot {
+                theme::text_dim()
+            } else {
+                theme::separator()
+            },
+        );
+    }
     let grip = ui.data(|d| d.get_temp::<f32>(id))?;
     let Some(p) = pointer else {
         ui.data_mut(|d| d.remove::<f32>(id));
@@ -583,10 +659,25 @@ pub(crate) fn vertical_scrollbar(
 /// Separador vertical fino para barras de ferramentas.
 pub fn toolbar_separator(ui: &mut Ui) {
     let (rect, _) = ui.allocate_exact_size(vec2(9.0, 20.0), Sense::hover());
-    ui.painter().line_segment(
-        [rect.center_top(), rect.center_bottom()],
-        Stroke::new(1.0, theme::separator()),
-    );
+    if theme::is_legacy() {
+        let x = rect.center().x.round() - 0.5;
+        ui.painter().line_segment(
+            [pos2(x, rect.top() + 1.0), pos2(x, rect.bottom() - 1.0)],
+            Stroke::new(1.0, theme::panel_dark()),
+        );
+        ui.painter().line_segment(
+            [
+                pos2(x + 1.0, rect.top() + 1.0),
+                pos2(x + 1.0, rect.bottom() - 1.0),
+            ],
+            Stroke::new(1.0, theme::separator()),
+        );
+    } else {
+        ui.painter().line_segment(
+            [rect.center_top(), rect.center_bottom()],
+            Stroke::new(1.0, theme::separator()),
+        );
+    }
 }
 
 /// Converte dB numa posição 0–1 do fader (escala que dá mais espaço perto de 0 dB).
@@ -651,15 +742,29 @@ fn fader_body(
     // a light knob of two squares, each with a line across.
     let y = track.bottom() - db_to_pos(*db, min, max) * track.height();
     let x = rect.center().x;
-    let line = |top: f32, bottom: f32, color: Color32| {
-        painter.rect_filled(
-            Rect::from_min_max(pos2(x - 1.0, top), pos2(x + 1.0, bottom)),
-            0.0,
-            color,
+    if theme::is_legacy() {
+        let groove = Rect::from_min_max(
+            pos2(x - 2.5, track.top()),
+            pos2(x + 2.5, track.bottom()),
         );
-    };
-    line(track.top(), y, theme::panel_dark());
-    line(y, track.bottom(), Color32::from_gray(0x78));
+        painter.rect_filled(groove, 0.0, theme::panel_dark());
+        painter.rect_filled(
+            Rect::from_min_max(pos2(x - 1.5, y), pos2(x + 1.5, track.bottom() - 1.0)),
+            0.0,
+            theme::selection().gamma_multiply(0.75),
+        );
+        theme::paint_bevel_rect(painter, groove, true);
+    } else {
+        let line = |top: f32, bottom: f32, color: Color32| {
+            painter.rect_filled(
+                Rect::from_min_max(pos2(x - 1.0, top), pos2(x + 1.0, bottom)),
+                0.0,
+                color,
+            );
+        };
+        line(track.top(), y, theme::panel_dark());
+        line(y, track.bottom(), Color32::from_gray(0x78));
+    }
     let hot = resp.hovered() || resp.dragged();
     let fill = match (tint, hot) {
         (Some(t), false) => t,
@@ -1000,7 +1105,7 @@ pub fn tab_button(ui: &mut Ui, text: &str, on: bool, enabled: bool, min_width: f
     } else {
         theme::text_disabled()
     };
-    let button = egui::Button::new(egui::RichText::new(text).color(color))
+    let mut button = egui::Button::new(egui::RichText::new(text).color(color))
         .fill(if on { theme::tab_on() } else { theme::panel() })
         .stroke(Stroke::new(
             1.0,
@@ -1012,6 +1117,14 @@ pub fn tab_button(ui: &mut Ui, text: &str, on: bool, enabled: bool, min_width: f
         ))
         .min_size(vec2(min_width, 24.0))
         .selected(on);
+    if theme::is_legacy() {
+        button = button.corner_radius(egui::CornerRadius {
+            nw: 2,
+            ne: 2,
+            sw: 0,
+            se: 0,
+        });
+    }
     ui.add_enabled(enabled, button)
         .on_disabled_hover_text(tr("Coming soon to Regas"))
 }
@@ -1149,7 +1262,23 @@ pub fn paint_knob(painter: &egui::Painter, rect: Rect, hot: bool) {
     } else {
         theme::knob()
     };
-    painter.rect_filled(rect, 2.0, fill);
+    if theme::is_legacy() {
+        theme::paint_vgrad(
+            painter,
+            rect,
+            fill.lerp_to_gamma(Color32::WHITE, 0.25),
+            fill.lerp_to_gamma(Color32::BLACK, 0.2),
+        );
+        painter.rect_stroke(
+            rect,
+            1.0,
+            Stroke::new(1.0, theme::panel_dark()),
+            egui::StrokeKind::Inside,
+        );
+        theme::paint_bevel_rect(painter, rect.shrink(0.5), false);
+    } else {
+        painter.rect_filled(rect, 2.0, fill);
+    }
     let c = rect.center();
     for dx in [-1.5, 1.5] {
         painter.line_segment(

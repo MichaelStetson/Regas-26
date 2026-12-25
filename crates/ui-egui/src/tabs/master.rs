@@ -204,6 +204,9 @@ pub(crate) fn reset_pointer(ui: &egui::Ui, meter: &egui::Response) {
 /// lit from the bottom up to `db`; the peak held as a line.
 fn vegas_meter(painter: &egui::Painter, rect: Rect, db: f32, hold: f32) {
     painter.rect_filled(rect.expand(1.0), 0.0, Color32::from_gray(0x14));
+    if theme::is_legacy() {
+        theme::paint_bevel_rect(painter, rect.expand(1.5), true);
+    }
     gradient(painter, rect, 0.0, FLOOR, false);
     if db > FLOOR {
         gradient(painter, rect, db.min(0.0), FLOOR, true);
@@ -679,7 +682,23 @@ fn letter(ui: &mut egui::Ui, text: &str, on: bool, enabled: bool, tip: &str) -> 
         },
     );
     let painter = ui.painter();
-    if on {
+    if theme::is_legacy() {
+        let fill = if on {
+            theme::error()
+        } else if resp.hovered() && enabled {
+            theme::hover()
+        } else {
+            theme::panel().lerp_to_gamma(theme::hover(), 0.35)
+        };
+        painter.rect_filled(rect.shrink(1.0), 1.0, fill);
+        painter.rect_stroke(
+            rect.shrink(1.0),
+            1.0,
+            Stroke::new(1.0, theme::separator()),
+            egui::StrokeKind::Inside,
+        );
+        theme::paint_bevel_rect(painter, rect.shrink(1.0), on);
+    } else if on {
         painter.rect_filled(rect, 2.0, theme::error());
     } else if resp.hovered() && enabled {
         painter.rect_filled(rect, 2.0, theme::hover());

@@ -2265,14 +2265,17 @@ pub const SMART_THRESHOLDS: [f32; 2] = [0.03, 0.10];
 /// sped up —, as VEGAS's Resample mode says.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ResampleMode {
-    /// The frames before and after the instant shown mixed, by how near it
-    /// is to each.
+    /// Smart resample (Frame Blend): automatically blends all source frames
+    /// spanning an output frame when the media runs at a different rate than
+    /// the project/export (e.g. 240/360fps+ -> 60/30fps) or is sped up/slowed.
     FrameBlend,
+    /// Force resample (VEGAS 15/17/18 classic): always blends frames across
+    /// the output shutter window even when source and project frame rates match.
+    ForceResample,
     /// Frames made by following what moves: the frame between made along
     /// the dense optical flow from the frame before to the next.
     OpticalFlow,
-    /// The frame of the instant shown, as it is: VEGAS's default for new
-    /// projects.
+    /// The frame of the instant shown, as it is.
     #[default]
     Disable,
 }

@@ -1,18 +1,18 @@
 # Regas AI Editing Guide (MCP)
 
-This guide teaches AI agents how to edit, trim, sync, color grade, add effects/transitions, mix audio, and render videos in **Regas** using its built-in **Model Context Protocol (MCP)** server.
+This guide teaches AI agents how to edit, trim, sync, color grade, animate, add effects/transitions, mix audio, and render videos in **Regas** using its built-in **Model Context Protocol (MCP)** server.
 
-Regas also serves this entire guide natively via MCP as resource `regas://guide/ai-editing` and prompt `editing-guide`.
+Regas serves this guide natively via MCP as resource `regas://guide/ai-editing` and prompt `editing-guide` (alongside `regas://guide/quickstart`, `regas://project/summary`, and `regas://effects/catalog`).
 
 ---
 
 ## 1. Connecting an AI Client to Regas MCP
 
-Regas ships with a built-in MCP server over stdio JSON-RPC 2.0 — no extra server or Python wrapper required.
+Regas ships with a built-in MCP server over stdio JSON-RPC 2.0 — no extra server or wrapper required.
 
 ### Option A — Live Window Mode (`--live`) (Watch the AI edit live!)
 1. Open **Regas**, go to **Options → Regas Mods…**, and enable **AI agents (MCP)** (or click **Copy MCP configuration**).
-2. Add this to your MCP client config (Claude Desktop, Cursor, Antigravity, Claude Code, Codex, Windsurf, etc.):
+2. Add this to your MCP client config:
 
 ```json
 {
@@ -26,10 +26,10 @@ Regas ships with a built-in MCP server over stdio JSON-RPC 2.0 — no extra serv
 ```
 
 > On Linux/macOS, point `"command"` to `./Regas-linux-x86_64` or `/Applications/Regas.app/Contents/MacOS/regas`.
-> In `--live` mode, every edit is an undo step (`Ctrl+Z`), and `save_project`, `render`, `new_project`, and `open_project` ask the user for confirmation inside the window.
+> In `--live` mode, every edit is an undo step (`Ctrl+Z`), and `save_project`, `render`, `render_wait`, `new_project`, and `open_project` ask the user for confirmation inside the window.
 
 ### Option B — Headless Mode (Fully autonomous batch editing & rendering)
-Runs Regas without a GUI window (great for automated pipelines, batch renders, or unattended edits):
+Runs Regas without a GUI window (ideal for automated pipelines, batch renders, or unattended edits):
 
 ```json
 {
@@ -42,7 +42,7 @@ Runs Regas without a GUI window (great for automated pipelines, batch renders, o
 }
 ```
 
-In headless mode, start by calling `new_project` or `open_project`, make edits, call `save_project` if you want to keep the `.regas` project file, and call `render` + `render_status` to export video.
+In headless mode, start by calling `new_project` or `open_project`, make edits, call `save_project` if you want to keep the `.regas` file, and call `render_wait` (or `render` + `render_status`) to export video.
 
 ---
 
@@ -52,229 +52,313 @@ In headless mode, start by calling `new_project` or `open_project`, make edits, 
 - **Tracks are 0-indexed from top to bottom**:
   - Video tracks composite top-over-bottom (Track `0` covers Track `1`).
   - Audio tracks sum together.
-  - Standard layout for clean edits:
-    - Track `0` (`video`): Main Footage / Highlights
-    - Track `1` (`audio`): Clip Audio / Game SFX (lower gain when music is playing)
-    - Track `2` (`audio`): Music / Voiceover
 - **Media vs. Events**:
-  - `import_media` adds files to the Project Media bin and returns `media` IDs. It does **not** place them on the timeline.
-  - `add_event` places a slice of a `media` item onto a track:
-    - `at`: timeline start position (seconds)
-    - `length`: clip duration on the timeline (seconds)
-    - `media_offset`: start time **inside the source media file** (seconds) — use this to skip boring intros and drop straight into the best moment!
-    - `video` / `audio`: booleans to place only video or only audio on separate tracks.
-- **Every edit tool is one Undo step** (`undo` / `redo`).
-- **Always visually verify your work** with `preview_frame` (returns a PNG image directly into your context!) before rendering.
+  - `probe_media` inspects any file on disk **without** importing it.
+  - `import_media` adds files to Project Media and returns `media` IDs (does not place them on the timeline).
+  - `add_event` places a slice of a `media` item onto a track (`at`, `length`, `media_offset`, `video`, `audio`).
+- **Atomic Undo & `batch`**:
+  - Every edit tool is 1 undo step. Wrap multi-step sequences in `batch` so they commit as **one atomic undo step** with automatic rollback on error!
+- **Visual & Technical QA**:
+  - Inspect raw footage before cutting with `preview_media_frame` or a contact sheet via `preview_strip`.
+  - Inspect timeline moments with `preview_frame` / `preview_strip`, and run `diagnose_project` before export to catch offline media, black gaps, micro-slivers, high-FPS resample issues, and chapter warnings.
 
 ---
 
-## 3. Step-by-Step Editing Workflows
+## 3. Cookbook 1 — Documentary / Storytelling Style
 
-### Workflow A — Beat-Synced Montage (Cut Boring Parts, Keep Only Highlights)
+Clean, retention-focused YouTube storytelling (white studio title cards, inline color-highlighted keywords, dark void reveals, framed gameplay insets, 3D Polaroid evidence shelves, punch-in callouts, tight jump-cut voiceover, `-14 LUFS` audio polish).
 
-1. **Create & configure the project**:
+### Step 1: Project Setup & Source Inspection
+1. Create a 1080p60 (or 4K60) project:
    ```json
    // new_project
-   {"width": 1920, "height": 1080, "frame_rate": 60, "sample_rate": 48000, "resample": "frame_blend", "tempo": 124}
+   {"width": 1920, "height": 1080, "frame_rate": 60, "sample_rate": 48000, "resample": "frame_blend"}
    ```
-   - `resample: "frame_blend"` automatically blends all sub-frames in linear light on export whenever source footage has a higher FPS than the project (e.g., 120/144/240/360/480 fps → 60 fps, or 60 → 30 fps) for smooth motion.
-2. **Create clean tracks**:
-   - `add_track` (`kind: "video", name: "Gameplay"`) → index `0`
-   - `add_track` (`kind: "audio", name: "Game SFX"`) → index `1`
-   - `add_track` (`kind: "audio", name: "Music"`) → index `2`
-3. **Import clips & music**:
-   - `import_media` with `paths: ["D:/clips/clip1.mp4", "D:/music/song.m4a"]`.
-   - Record the returned `id` and `duration` of each media item.
-4. **Inspect footage before cutting** (never cut blindly!):
-   - Place the clip temporarily or inspect timestamps using `preview_frame` (`at: 5.0`, `10.0`, `15.0`, …) to identify action highlights vs. boring sections (menus, walking, silence, inventory/looting).
-   - Pick exact `[media_offset, duration]` highlight slices.
-5. **Place the song & mark beats**:
-   - Place the music on Track `2` starting at the best drop/chorus via `media_offset`.
-   - Add beat/section markers with `add_marker` (`at`, `name`) so cuts align tightly to the beat.
-6. **Place highlight clips with transition overlaps**:
-   - **Important**: To apply a transition of length `L` (usually `0.22–0.30s`) between Clip A and Clip B, **overlap Clip B's start by `L` seconds** before Clip A ends!
-   - Example (`L = 0.26s`):
-     - Clip 1: `at: 0.00, length: 3.00` (ends at `3.00`)
-     - Clip 2: `at: 2.74, length: 3.00` (overlaps `2.74..3.00`)
-     - Call `set_transition` on Clip 2: `{"event": <clip2_id>, "side": "in", "effect": "org.regas.fx.BlurDissolve", "length": 0.26}`.
-   - Also place matching clip audio on Track `1` at low gain (`set_event` with `level: 0.18`, `fade_in: 0.06`, `fade_out: 0.06`) so hit sounds stay audible without overpowering the music.
-7. **Keep visuals clean unless the user asks for heavy stylization**:
-   - Do **not** blindly stack heavy vignettes, strong sharpen, or camera shakes unless requested — clean source footage + smooth transitions + frame blending looks far better than over-processed clips.
-8. **Preview key frames & transitions**:
-   - Call `preview_frame` on at least 3–5 moments (intro, a transition midpoint, climax, ending) to confirm framing, brightness, and timing.
-9. **Save & render** (see Section 6).
+   *(Switch later anytime with `switch_aspect_preset`: `"1080p60"`, `"4k60"`, `"shorts_9_16"`, `"square_1_1"`.)*
+2. Probe & import voiceover, gameplay B-roll, screenshots, and background music (`probe_media` → `import_media`).
+3. Check available clean sans-serif fonts with `list_fonts` (e.g. `"Segoe UI"`, `"Montserrat"`, `"Inter"`, `"Arial"`).
+
+### Step 2: Clean Voiceover Jump Cuts, Vocal Polish & Auto-Ducking
+1. Place voiceover on Track `1` (Audio) and background music on Track `2` (Audio).
+2. Strip dead air automatically in 1 atomic undo step:
+   ```json
+   // remove_silence
+   {"track": 1, "threshold_db": -34.0, "min_silence_ms": 420, "padding_ms": 80, "ripple": true, "grouped": true}
+   ```
+   *(Preview ranges first with `detect_silence` if you want to inspect before cutting.)*
+3. Polish the voice track with Regas's 4-stage broadcast chain (80Hz HPF → Vocal Compressor → 3-Band Presence EQ → Limiter):
+   ```json
+   // apply_voice_polish
+   {"track": 1}
+   ```
+4. Duck background music automatically whenever the narrator speaks:
+   ```json
+   // configure_ducking
+   {"controller_track": 1, "listener_tracks": [2], "floor_db": -14.0, "peak": 0.2}
+   ```
+
+### Step 3: Studio Stage Cards & Inline Color/Pill Highlights
+Use `add_story_card` to build crisp documentary narrative beats with inline `{color:word}` and `{pill:color:BADGE}` markup:
+- **White Studio Stage (soft vignetted paper + charcoal text + vivid inline keywords)**:
+  ```json
+  // add_story_card
+  {
+    "text": "he just has {red:one} problem.",
+    "stage": "white_studio",
+    "start": 0.0,
+    "end": 3.2,
+    "animation": "typewriter_fade",
+    "font": "Segoe UI",
+    "size": 42
+  }
+  ```
+- **White Studio + Framed Gameplay Inset (caption above, framed clip with Drop Shadow below)**:
+  ```json
+  // add_story_card
+  {
+    "text": "he runs on {crimson:962} lines of {pill:gold:CODE}",
+    "stage": "white_studio",
+    "start": 3.2,
+    "end": 7.5,
+    "animation": "typewriter_fade",
+    "inset_media": 4,
+    "inset_scale": 0.56,
+    "iris_wipe_in": true
+  }
+  ```
+- **Dark Void Dramatic Reveal (`recede_fade`) or Gameplay Overlay (`overlay`)**:
+  ```json
+  // add_story_card
+  {
+    "text": "until {green:500} stars changed everything.",
+    "stage": "dark_void",
+    "start": 7.5,
+    "end": 10.8,
+    "animation": "recede_fade"
+  }
+  ```
+  Supported inline markup tags: `red`, `crimson`, `pink`, `green`, `emerald`, `lime`, `cyan`, `blue`, `gold`, `yellow`, `orange`, `purple`, `white`, `gray`, `#RRGGBB`, `#RRGGBBAA`, and pill badges `{pill:gold:HUGE}` / `{pill:#E62229:ALERT}`.
+
+### Step 4: 3D Polaroid Card & 3-Card Perspective Shelf
+Showcase screenshots, clips, or evidence floating in 3D space over a Dark Void backdrop with gentle yaw/roll drift:
+```json
+// add_polaroid_showcase
+{
+  "media": [5, 6, 7],
+  "start": 11.0,
+  "end": 16.0,
+  "layout": "shelf_3d",
+  "top_caption": "the {red:three} turning points",
+  "bottom_caption": "{gold:2026} archive",
+  "font": "Segoe UI"
+}
+```
+Use `"layout": "hero"` for a single large gently-tilted Polaroid card.
+
+### Step 5: Punch-In Zoom Callouts & Subtitles
+- Draw viewer focus to a UI element, chat line, or detail on any video event:
+  ```json
+  // add_punch_zoom
+  {"event": 18, "start": 21.0, "end": 23.8, "zoom": 2.1, "x": 0.35, "y": -0.25, "ease": 0.28}
+  ```
+- Import timed `.srt` / `.vtt` captions onto a clean top track via `import_subtitles`, or export them with `export_subtitles`.
+
+### Step 6: Loudness, Chapters, QA & Export
+1. Add chapter markers (`add_marker`) and validate YouTube's rules with `youtube_chapters`.
+2. Normalize the full mix to YouTube's exact `-14 LUFS` target + safety limiter:
+   ```json
+   // normalize_loudness
+   {"target_lufs": -14.0, "add_limiter": true}
+   ```
+3. Run `preview_strip` across key timestamps + `diagnose_project`, then export with `render_wait`.
 
 ---
 
-### Workflow B — Removing Boring Parts / Dead Air From a Single Video
+## 4. Cookbook 2 — After Effects-Style Hyper-Edit Montage
 
-When trimming one continuous recording (gameplay, tutorial, vlog, stream VOD):
+High-energy, frame-blended gaming/music montages with exact BPM beat detection, glowing kinetic lyrics (`WaveBounce`, `ArcScatter`, `WideGhost`, accent-colored `Karaoke`), tilted/curved floating PiP chorus drops over `AcidBokeh` or `WarpStreaks`, mirrored `TileWhip` & `ZoomPunch` transitions, mid-clip hits, and up to `+1000%` velocity ramps.
 
-1. Import and place the full recording on Track `0` (video) & Track `1` (audio) at `at: 0.0`.
-2. Scan timestamps with `preview_frame` (and check audio peaks if needed) to find dead sections `[t_start, t_end]`.
-3. **Cut from right-to-left (latest timestamps first)** OR re-query `list_events` after each ripple delete so timestamps never shift underneath you:
-   - `split_event` at `t_start`
-   - `split_event` at `t_end`
-   - `list_events` to find the middle event ID between `t_start` and `t_end`
-   - `delete_events` with `{"events": [<id>], "ripple": true}` — automatically closes the gap!
-4. Add tiny audio crossfades (`fade_in: 0.04, fade_out: 0.04`) on remaining audio events to prevent clicks at cut points.
-
----
-
-### Workflow C — Applying GPU Video FX, Color Grading & Keyframes
-
-1. **Discover effects**: call `list_available_effects` with `kind: "video"` (or `"transition"`, `"audio"`, `"generator"`) and optional `search`.
-2. **Add an effect** to an event, track, media, or master video output:
-   - Event-only FX: `add_effect({"event": <id>, "effect": "<effect_id>"})`
-   - Whole-track FX: `add_effect({"track": 0, "effect": "<effect_id>"})`
-3. **Inspect its exact parameter names & ranges**:
-   - Call `get_effect({"track": 0, "index": 0})` — NEVER guess parameter names!
-4. **Set static or keyframed values**:
-   - Static value: `set_effect({"track": 0, "index": 0, "values": {"amount": 25.0}})`
-   - Keyframe animation: pass `"at"` (seconds) and `"curve"` (`"linear"`, `"smooth"`, `"fast"`, `"slow"`, `"sharp"`, `"hold"`):
-     ```json
-     {"event": 12, "index": 0, "at": 0.0, "curve": "smooth", "values": {"amount": 0.0}}
-     {"event": 12, "index": 0, "at": 0.4, "curve": "smooth", "values": {"amount": 40.0}}
-     ```
-5. **Verify visually** with `preview_frame` so effects are subtle and never blow out highlights or crush shadows.
-
----
-
-### Workflow D — Audio Mixing, Fades & Voiceover Ducking
-
-- **Track volume guidelines**:
-  - Voiceover / main dialogue: `level: 1.0` (0 dB)
-  - Background music under voice: `level: 0.20–0.30` (-14 to -10 dB)
-  - Background music (montage lead): `level: 0.92–0.98`
-  - Game SFX under montage music: `level: 0.15–0.25`
-- **Smooth fades**: always put `fade_in` (`0.15–0.30s`) at video start and `fade_out` (`0.40–1.00s`) at video end on the music event via `set_event`.
-- **Dynamic ducking**: use `set_envelope` on the music track (`kind: "volume"`) to smoothly dip music volume down during speech and raise it back up afterward.
-
----
-
-### Workflow E — Lyric-Synced Neon Gaming Montage (1-Call High-Level Tools)
-
-Use Regas's dedicated montage MCP tools to build glowing kinetic-lyric & PiP chorus-drop montages in just a few deterministic calls (all single-step undoable):
-
-1. **Detect exact BPM & beat timestamps automatically**:
+### Step 1: High-FPS Frame-Blended Timeline & Beat Detection
+1. Create a 60 fps project with linear-light `frame_blend` (smoothly averages 120/240/360/480 fps gameplay sub-frames on export):
+   ```json
+   // new_project
+   {"width": 1920, "height": 1080, "frame_rate": 60, "sample_rate": 48000, "resample": "frame_blend"}
+   ```
+2. Import your song and gameplay clips (`import_media`).
+3. Detect exact BPM, place beat markers, and sync the project's musical tempo grid in 1 call:
    ```json
    // detect_beats
-   {"media": 2, "sensitivity": 0.55, "add_markers": true}
+   {"media": 2, "sensitivity": 0.55, "add_markers": true, "set_tempo": true}
    ```
-   Returns exact `bpm` and `beats` array in seconds, and places timeline markers so you never have to guess beat timings.
-2. **Apply a cohesive Neon Look + Frame Blending**:
+   *(Use `analyze_audio_peaks` on the music media to find the exact chorus drop / loudest peak timestamp, and `detect_scenes` or `preview_strip` to pick highlight moments from raw gameplay.)*
+
+### Step 2: Beat-Synced Cuts & Mirrored Whip / Punch Transitions
+1. Place highlight clips on Track `0` (Gameplay) and optional low-gain game SFX on Track `1` (`level: 0.18`), or snap placed clips cleanly onto your beat markers with `beat_sync_clips`.
+2. Connect clips with fast, overlapping transitions using `insert_transition_between` (automatically overlaps `event_b` onto `event_a` and ripples downstream clips!):
    ```json
-   // apply_montage_look
-   {"track": 0, "look": "neon_magenta"}
+   // insert_transition_between
+   {"event_a": 10, "event_b": 11, "effect": "org.regas.fx.TileWhip", "length": 0.24, "ripple": true}
    ```
-   Supports `"neon_magenta"`, `"cyber_cyan"`, `"ultraviolet"`, and `"clean_high_fps"`, and automatically enables linear-light `frame_blend` for smooth 240/360fps → 60fps motion blur.
-3. **Drop keyframed beat hits on cuts** (`zoom_blur`, `kaleidoscope`, `neon_flash`, `camera_shake`, `velocity_ramp`):
-   ```json
-   // add_beat_impact
-   {"events": [14, 18, 22], "style": "zoom_blur", "intensity": 1.0}
-   ```
-4. **Create a framed PiP Chorus Drop over an animated cosmic backdrop**:
-   ```json
-   // add_pip_chorus_drop
-   {"start": 47.0, "end": 62.0, "theme": "neon_magenta", "scale": 0.72, "entry_impact": "kaleidoscope"}
-   ```
-   Automatically splits the gameplay clip at `start`/`end`, animates smooth `PictureInPicture` shrink & expand back to fullscreen, adds subtle vignette framing, and creates an animated `NightSky` + `BokehLights` cosmic particle backdrop track right underneath!
-5. **Generate a glowing Kinetic / Karaoke Lyric track**:
-   ```json
-   // add_lyric_sequence
-   {
-     "style": "karaoke",
-     "theme": "neon_magenta",
-     "font": "Press Start 2P",
-     "size": 36,
-     "y": 0.22,
-     "lines": [
-       {"start": 47.2, "end": 49.0, "text": "Too hot for you to leave her"},
-       {"start": 49.0, "end": 50.6, "text": "Who's that Chick?"}
-     ]
-   }
-   ```
-   Also accepts `"lrc": "[0:47.20] Too hot for you to leave her\n[0:49.00] Who's that Chick?"` and styles `"karaoke"` (word-by-word highlight), `"chorus_pop"` (tilted pop-in snaps), and `"stretched_glow"` (wide vocal hits with zoom-blur bloom). Automatically stacks tuned `SuperGlow` + `Aberration` on the top `Lyrics` track!
+   Great montage transitions: `org.regas.fx.TileWhip`, `org.regas.fx.ZoomPunch`, `org.regas.fx.ElasticWhip`, `org.regas.fx.AberrationDissolve`, `org.regas.fx.GlowDissolve`, `org.regas.fx.BlurDissolve`.
+
+### Step 3: Cohesive Neon / Acid / Ember Color Look
+Apply a cohesive look + guaranteed `frame_blend` resampling (automatically replaces any prior look pass cleanly so you can experiment freely):
+```json
+// apply_montage_look
+{"track": 0, "look": "ember_orange"}
+```
+Available looks: `"neon_magenta"`, `"cyber_cyan"`, `"ultraviolet"`, `"ember_orange"`, `"toxic_lime"`, `"clean_high_fps"`.
+
+### Step 4: Beat Impact Hits & +1000% Velocity Ramps (Clip Start or Mid-Clip!)
+Hit cut starts OR exact mid-clip beat timestamps (`"at"`):
+```json
+// Mid-clip Tile Whip kick
+{"event": 14, "style": "tile_whip", "intensity": 1.2, "at": 18.45}
+
+// +450% to +850% Velocity Ramp spike into slow-mo dip (uses -100%..+1000% Velocity envelope)
+{"event": 15, "style": "velocity_ramp", "intensity": 1.4, "at": 21.10}
+
+// Ember letterbox pulse on chorus build
+{"event": 16, "style": "ember_letterbox", "intensity": 1.0}
+```
+All `add_beat_impact` styles: `"zoom_blur"`, `"kaleidoscope"`, `"neon_flash"`, `"camera_shake"`, `"velocity_ramp"`, `"tile_whip"`, `"ember_letterbox"`.
+
+### Step 5: Tilted / Curved PiP Chorus Drop Over Acid Bokeh or Warp Streaks
+Float gameplay in a tilted, subtly curved, drop-shadowed frame over an animated neon backdrop during the chorus:
+```json
+// add_pip_chorus_drop
+{
+  "start": 32.0,
+  "end": 44.0,
+  "theme": "toxic_lime",
+  "backdrop": "acid_bokeh",
+  "scale": 0.72,
+  "tilt_deg": -8.0,
+  "curve_warp": true,
+  "drop_shadow": true,
+  "entry_impact": "tile_whip"
+}
+```
+Backdrops: `"cosmic_stars"`, `"acid_bokeh"`, `"warp_streaks"`. Themes: `"neon_magenta"`, `"cyber_cyan"`, `"ultraviolet"`, `"gold_ember"`, `"ember_orange"`, `"toxic_lime"`.
+
+### Step 6: Glowing Kinetic Lyrics (`wave_bounce`, `arc_scatter`, `wide_ghost`, `karaoke`)
+```json
+// add_lyric_sequence
+{
+  "style": "wave_bounce",
+  "theme": "ember_orange",
+  "font": "Impact",
+  "size": 38,
+  "y": 0.22,
+  "lrc": "[0:32.00] Light up the night\n[0:34.10] Never slow down"
+}
+```
+Styles:
+- `"karaoke"`: Crisp white phrase with active word highlighted in vivid theme accent color + rounded pill badge.
+- `"wave_bounce"`: `_Wave_Bounce` kinetic stagger + `SuperGlow` + `DropShadow` + `Aberration`.
+- `"arc_scatter"`: `_Arc_Scatter` curved dispersion + dual-tone `SuperGlow`.
+- `"wide_ghost"`: Wide-tracked uppercase `_Wide_Echo_Pulse` main layer + translucent offset ghost echo track underneath.
+- `"chorus_pop"`: Alternating tilted scale-snap callouts.
+- `"stretched_glow"`: Wide vocal hits with zoom-blur bloom entry.
+
+### Step 7: Custom Keyframe Polish, QA & Export
+- Fine-tune any FX with `get_effect` → `set_effect` (supports batch `keyframes` with Bézier handles!) or 3D camera moves via `set_track_motion`.
+- Add subtle Video Bus motion blur if desired via `set_video_bus`.
+- Visually verify beats & transitions with `preview_strip`, run `diagnose_project`, and export with `render_wait`.
 
 ---
 
-## 4. Curated Built-In FX & Transitions Cheat Sheet
+## 5. Curated Built-In FX, Generators & Transitions Cheat Sheet
 
-Call `list_available_effects` to see all 550+ installed FX (including any OpenFX / Sapphire / VST3 plugins on the machine). Reliable built-in IDs that work out of the box on every Regas install:
+Call `list_available_effects` to search all 550+ installed FX (including OpenFX / VST3 plugins), and `list_effect_presets` + `apply_effect_preset` to browse and apply factory presets.
 
-### Smooth Transitions (`set_transition`)
+### Transitions (`insert_transition_between` / `set_transition`)
 | Effect ID | Best Use |
 | --- | --- |
-| `org.regas.fx.BlurDissolve` | Clean, smooth motion-blurred crossfade (great default) |
-| `org.regas.fx.DefocusDissolve` | Soft lens-defocus transition |
-| `org.regas.fx.CrossDissolve` | Eased classic dissolve |
-| `org.regas.fx.AberrationDissolve` | RGB chromatic-split hype transition |
-| `org.regas.fx.ElasticWhip` | Fast directional whip-pan transition |
-| `org.regas.fx.WhipPan` | Smooth horizontal whip pan |
+| `org.regas.fx.TileWhip` | Mirrored-tile directional motion-blur whip with RGB spread & optional cinema bars |
 | `org.regas.fx.ZoomPunch` | Punchy zoom-in cut for beat drops |
 | `org.regas.fx.ZoomThrough` | Smooth zoom-through cut |
+| `org.regas.fx.ElasticWhip` | Fast elastic directional whip pan |
+| `org.regas.fx.WhipPan` | Clean horizontal whip pan |
+| `org.regas.fx.BlurDissolve` | Smooth motion-blurred crossfade (great clean default) |
+| `org.regas.fx.DefocusDissolve` | Soft lens-defocus transition |
+| `org.regas.fx.AberrationDissolve` | RGB chromatic-split hype transition |
 | `org.regas.fx.GlowDissolve` | Bright glow bloom cut for climaxes |
-| `org.regas.fx.ExposureDissolve` | Clean film exposure flash cut |
-| `org.regas.Dissolve` | Simple linear crossfade |
+| `org.regas.fx.ExposureDissolve` | Film exposure flash cut |
+| `org.regas.fx.PolygonWipe` | Geometric hexagon/octagon iris portal wipe |
+| `org.regas.fx.CrossDissolve` | Eased classic dissolve |
 
 ### Video FX (`add_effect`)
 | Effect ID | Best Use |
 | --- | --- |
+| `org.regas.fx.PolaroidFrame` | Floating 3D Polaroid photo card with yaw/pitch/roll & drop shadow |
+| `org.regas.fx.DropShadow` | Soft shadow behind transparent titles or PiP frames |
+| `org.regas.fx.SuperGlow` | Multi-band neon glow (near/middle/far tintable bands) |
+| `org.regas.fx.Aberration` | Radial/directional RGB chromatic aberration |
+| `org.regas.fx.DirectionalBlur` | Fast directional motion smear (supports mirrored edges) |
+| `org.regas.fx.Transform` | 2D position/scale/turn/skew with mirrored edge tiling |
+| `org.regas.fx.Fisheye` | Curved-screen / wide-lens bulge |
+| `org.regas.fx.ZoomSpinBlur` | Radial zoom + spin blur beat impact |
+| `org.regas.fx.Kaleidoscope` | Mirrored kaleidoscope drop flash |
+| `org.regas.fx.CameraShake` | Procedural handheld / impact camera shake |
+| `org.regas.fx.HueSaturation` | Saturation, vibrance & tint grading |
+| `org.regas.fx.LensVignette` | Soft edge vignette (keep `amount` modest, 20–35) |
 | `org.regas.ColorGrading` | Full color wheels, LUTs & exposure grading |
-| `org.regas.BrightnessContrast` | Quick brightness & contrast tweak |
-| `org.regas.fx.HueSaturation` | Vibrance / saturation boost |
-| `org.regas.fx.Glow` | Soft highlight bloom |
-| `org.regas.fx.AuraGlow` | Stylized aura glow |
-| `org.regas.fx.Sharpen` | Detail sharpen (keep `amount` modest, e.g. 20–35; default 80 is strong) |
-| `org.regas.fx.LensVignette` | Corner vignette (only add when requested; keep `amount` subtle, 20–40) |
-| `org.regas.fx.Aberration` | Chromatic aberration accent |
-| `org.regas.fx.CameraShake` | Camera shake (only use if explicitly requested) |
-| `org.regas.GaussianBlur` | Background blur |
-| `org.regas.RadialBlur` | Radial zoom blur |
+| `org.regas.PictureInPicture` | Keyframeable floating PiP framing |
+| `org.regas.Crop` | Clean letterbox / edge crop |
+
+### Generators (`add_generated_media`)
+| Generator ID | Best Use |
+| --- | --- |
+| `org.regas.TitlesText` | Rich inline-colored text (`color=#RRGGBB`, `bg=#RRGGBBAA`), rounded pills, & 56 kinetic animations (`_Wave_Bounce`, `_Arc_Scatter`, `_Typewriter_Fade`, `_Recede_Fade`, `_Wide_Echo_Pulse`, `_Popup`) |
+| `org.regas.fx.AcidBokeh` | Glowing neon bokeh orbs drifting over dark space |
+| `org.regas.fx.WarpStreaks` | High-speed dual-color neon warp streak lines |
+| `org.regas.fx.NightSky` | Animated starry sky & milky way backdrop |
+| `org.regas.SolidColor` | Clean studio paper / dark void color stage |
 
 ---
 
-## 5. Rendering & Exporting
+## 6. Rendering & Exporting
 
-1. Call `list_render_templates` to check which hardware encoders (`ready: true`) are available on this PC.
+1. Call `list_render_templates` to see available hardware encoders (`ready: true`).
 2. Preferred templates (pick `nvenc` / `qsv` / `videotoolbox` when `ready: true`, otherwise `cpu`):
    - **1080p 60 fps (NVIDIA GPU)**: `avc:1920x1080:60-1:nvenc`
    - **1080p 60 fps (CPU fallback)**: `avc:1920x1080:60-1:cpu`
    - **1440p 60 fps (NVIDIA GPU)**: `hevc:2560x1440:60-1:nvenc`
    - **4K 2160p 60 fps (NVIDIA GPU)**: `hevc:3840x2160:60-1:nvenc`
    - **4K 2160p 60 fps 10-bit (NVIDIA GPU)**: `hevc10:3840x2160:60-1:nvenc`
-3. Start the render:
+3. Export synchronously with `render_wait` (or asynchronously with `render` + `render_status` / `cancel_render`):
    ```json
-   // render
+   // render_wait
    {"path": "D:/Exports/final.mp4", "template": "avc:1920x1080:60-1:nvenc", "overwrite": true}
    ```
-   - Optional `"from"` and `"to"` (seconds) render just a test range first!
-4. Poll `render_status` until `"state": "done"` (or `"failed"`).
+   Optional `"from"` and `"to"` (seconds) render a quick test slice first.
 
 ---
 
-## 6. Tool Quick Reference
+## 7. Complete MCP Tool Quick Reference
 
 | Category | Tools |
 | --- | --- |
-| **Project** | `project_info`, `new_project`, `open_project`, `save_project`, `set_project_settings` |
-| **Media** | `import_media`, `list_media`, `remove_media` |
-| **Tracks** | `list_tracks`, `add_track`, `delete_track`, `set_track` |
-| **Events** | `list_events`, `add_event`, `move_event`, `trim_event`, `split_event`, `delete_events`, `set_event`, `group_events` |
-| **Markers & Envelopes** | `list_markers`, `add_marker`, `add_region`, `delete_marker`, `list_envelopes`, `set_envelope` |
-| **Navigation & Window** | `set_cursor`, `select_events`, `set_loop_region`, `list_commands`, `run_command` *(live only)* |
-| **FX & Transitions** | `list_available_effects`, `list_effects`, `add_effect`, `remove_effect`, `get_effect`, `set_effect`, `set_transition` |
-| **Montage & Lyrics** | `detect_beats`, `add_lyric_sequence`, `add_pip_chorus_drop`, `add_beat_impact`, `apply_montage_look` |
-| **Generators** | `add_generated_media`, `get_generated_media`, `set_generated_media` |
-| **Preview & Render** | `preview_frame`, `export_frame`, `list_render_templates`, `render`, `render_status`, `cancel_render` |
-| **History & Raw Model** | `undo`, `redo`, `project_json`, `patch_project` |
+| **Project & Media** | `project_info`, `new_project`, `open_project`, `save_project`, `set_project_settings`, `switch_aspect_preset`, `probe_media`, `import_media`, `list_media`, `remove_media` |
+| **Analysis & QA** | `detect_beats`, `detect_silence`, `detect_scenes`, `analyze_audio_peaks`, `measure_loudness`, `diagnose_project`, `list_fonts` |
+| **Tracks & Events** | `list_tracks`, `add_track`, `delete_track`, `set_track`, `list_events`, `add_event`, `move_event`, `trim_event`, `split_event`, `delete_events`, `set_event`, `group_events`, `duplicate_event`, `close_gaps`, `copy_effects` |
+| **Transitions, FX & Presets** | `list_available_effects`, `list_effects`, `add_effect`, `remove_effect`, `get_effect`, `set_effect` *(supports batch Bézier `keyframes`)*, `set_transition`, `insert_transition_between`, `list_effect_presets`, `apply_effect_preset`, `set_video_bus` |
+| **Framing & 3D Motion** | `get_pan_crop`, `set_pan_crop`, `get_track_motion`, `set_track_motion`, `add_punch_zoom` |
+| **Storytelling & AE Montage** | `add_story_card`, `add_polaroid_showcase`, `add_lyric_sequence`, `add_pip_chorus_drop`, `add_beat_impact`, `apply_montage_look`, `beat_sync_clips` |
+| **Audio, Captions & YouTube** | `remove_silence`, `apply_voice_polish`, `configure_ducking`, `normalize_loudness`, `import_subtitles`, `export_subtitles`, `youtube_chapters` |
+| **Markers, Envelopes & Generators** | `list_markers`, `add_marker`, `add_region`, `delete_marker`, `list_envelopes`, `set_envelope`, `add_generated_media`, `get_generated_media`, `set_generated_media` |
+| **Preview & Render** | `preview_frame`, `preview_media_frame`, `preview_strip`, `export_frame`, `list_render_templates`, `render`, `render_wait`, `render_status`, `cancel_render` |
+| **Transactions, Window & Raw Model** | `batch`, `undo`, `redo`, `history_info`, `set_cursor`, `select_events`, `set_loop_region`, `play`, `stop`, `list_commands`, `run_command` *(live only)*, `project_json`, `patch_project` |
 
 ---
 
-## 7. Common Pitfalls & Pro Tips
+## 8. Common Pitfalls & Pro Tips
 
-- **Transitions need overlapping clips**: if Clip B starts right where Clip A ends (`gap = 0`), a transition has nothing to dissolve from. Overlap Clip B by `0.25–0.30s` before calling `set_transition`.
-- **High-FPS clips looking choppy at 60 fps**: make sure `resample` is `"frame_blend"` in `set_project_settings` — Regas automatically averages all sub-frames in linear light on export.
-- **Avoid unrequested heavy defaults**: `LensVignette` defaults to `amount: 70` and `Sharpen` defaults to `amount: 80`. Always check with `get_effect` and dial them down, or leave raw clips clean when appropriate.
-- **Inspect with `preview_frame`**: never guess whether a cut, transition, or grade looks good — inspect frames directly before starting a full render.
-- **Anything not covered by a dedicated tool** (like custom Video Bus settings, Pan/Crop keyframes, or track composite modes) can be read with `project_json` (RFC 6901 pointer) and edited safely with `patch_project` (RFC 6902 patch, validated before applying).
+- **Use `insert_transition_between` instead of manual overlaps**: it automatically overlaps `event_b` onto `event_a`, ripples later clips, and applies the transition in 1 undo step.
+- **Always use `batch` for multi-step edits**: if step 5 of 8 fails, steps 1–4 roll back cleanly and your edit stays 1 undo step in `--live` mode.
+- **High-FPS clips looking choppy at 60 fps**: set `resample: "frame_blend"` in `new_project` / `set_project_settings` (or via `apply_montage_look`).
+- **Never guess effect parameter names or font names**: inspect with `get_effect` / `list_effect_presets` and `list_fonts`.
+- **Keep clean footage clean**: avoid heavy unrequested vignettes/sharpen unless stylizing intentionally.
+- **Visually verify with `preview_strip` / `preview_frame`** and run `diagnose_project` before calling `render_wait`.
+- **Velocity envelope range**: `EnvelopeKind::Velocity` supports `-1.0` (`-100%` reverse) up to `+10.0` (`+1000%` fast-forward) via `set_envelope` or `add_beat_impact` (`velocity_ramp`).

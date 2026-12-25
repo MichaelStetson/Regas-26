@@ -8,8 +8,8 @@ use bv_core::Tick;
 use bv_engine::plugins::{TRANSITION_PARAM, filter_context, plugin_value};
 use bv_ofx::{Context, ParamInfo, ParamType, PluginInfo, Value as OfxValue};
 use bv_timeline::{
-    ClipId, Effect, EffectKind, Generator, KeyCurve, MediaSource, PluginFx, PluginKey, PluginParam,
-    Project,
+    ClipId, Effect, EffectKind, Generator, KeyCurve, KeyHandles, MediaSource, PluginFx, PluginKey,
+    PluginParam, Project,
 };
 use serde_json::{Map, Value, json};
 
@@ -53,7 +53,7 @@ fn kind_of_effect(e: &Effect) -> &'static str {
 }
 
 /// The chain a tool's arguments name, and whether it is a sound's.
-fn target(app: &BananaApp, a: &Args<'_>) -> Result<FxTarget, String> {
+pub(super) fn target(app: &BananaApp, a: &Args<'_>) -> Result<FxTarget, String> {
     let p = app.project();
     let output = a.bool_or("output", false)?;
     let master = a.bool_or("master", false)?;
@@ -100,7 +100,7 @@ fn target(app: &BananaApp, a: &Args<'_>) -> Result<FxTarget, String> {
 }
 
 /// The arguments naming a chain, for the tools' schemas.
-fn target_args(index: bool) -> Map<String, Value> {
+pub(super) fn target_args(index: bool) -> Map<String, Value> {
     let mut m = Map::new();
     m.insert("event".into(), arg("integer", "An event's chain (its id)."));
     m.insert(
@@ -133,7 +133,7 @@ fn target_args(index: bool) -> Map<String, Value> {
     m
 }
 
-fn chain_of(app: &BananaApp, t: FxTarget) -> Result<Vec<Effect>, String> {
+pub(super) fn chain_of(app: &BananaApp, t: FxTarget) -> Result<Vec<Effect>, String> {
     t.chain(app.project())
         .ok_or_else(|| tr("That has no effects chain.").to_string())
 }
@@ -212,7 +212,7 @@ fn from_ofx(info: &ParamInfo, v: &OfxValue) -> Value {
 }
 
 /// A color from "#rrggbb" or "#rrggbbaa".
-fn hex_color(s: &str) -> Option<Vec<f64>> {
+pub(super) fn hex_color(s: &str) -> Option<Vec<f64>> {
     let h = s.strip_prefix('#')?;
     if !(h.len() == 6 || h.len() == 8) || !h.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
@@ -347,17 +347,87 @@ fn param_json(info: &ParamInfo, fx: &PluginFx, place: &FxPlace) -> Value {
                 .iter()
                 .map(|k| {
                     let v = bv_engine::plugins::value(&k.value);
-                    json!({
+                    let mut kf = json!({
                         "at": origin.map(|o| secs(o + k.at)),
                         "local": secs(k.at),
                         "value": from_ofx(info, &v),
                         "curve": key_curve_name(k.curve),
-                    })
+                    });
+                    if !k.handles.is_empty() {
+                        kf["handles"] = json!(
+                            k.handles
+                                .iter()
+                                .map(|h| json!({
+                                    "in_x": secs(h.before.0),
+                                    "in_y": h.before.1,
+                                    "out_x": secs(h.after.0),
+                                    "out_y": h.after.1,
+                                }))
+                                .collect::<Vec<_>>()
+                        );
+                    }
+                    kf
                 })
                 .collect::<Vec<_>>()
         );
     }
     j
+}
+
+/// Parses optional Bézier handles from `{in_x, in_y, out_x, out_y}` (or an
+/// array of those, one per numeric component).
+fn parse_handles(v: Option<&Value>) -> Result<Vec<KeyHandles>, String> {
+    let Some(v) = v.filter(|v| !v.is_null()) else {
+        return Ok(Vec::new());
+    };
+    let one = |o: &Map<String, Value>| -> Result<KeyHandles, String> {
+        let num = |k: &str| {
+            o.get(k)
+                .and_then(Value::as_f64)
+                .filter(|x| x.is_finite())
+                .unwrap_or(0.0)
+        };
+        let in_x = num("in_x").min(0.0);
+        let in_y = num("in_y");
+        let out_x = num("out_x").max(0.0);
+        let out_y = num("out_y");
+        Ok(KeyHandles {
+            before: (Tick::from_seconds_f64(in_x), in_y),
+            after: (Tick::from_seconds_f64(out_x), out_y),
+        })
+    };
+    match v {
+        Value::Object(o) => Ok(vec![one(o)?]),
+        Value::Array(arr) => arr
+            .iter()
+            .map(|item| {
+                item.as_object()
+                    .ok_or_else(|| {
+                        tr("\"handles\" items must be objects {in_x, in_y, out_x, out_y}.")
+                            .to_string()
+                    })
+                    .and_then(one)
+            })
+            .collect(),
+        _ => Err(tr("\"handles\" must be {in_x, in_y, out_x, out_y} or an array of them.").into()),
+    }
+}
+
+/// Parses `remove_at` as either a single timestamp or a list of timestamps (in seconds).
+fn parse_remove_at(v: Option<&Value>) -> Result<Vec<Tick>, String> {
+    let Some(v) = v.filter(|v| !v.is_null()) else {
+        return Ok(Vec::new());
+    };
+    let to_tick = |x: &Value| {
+        x.as_f64()
+            .filter(|s| (0.0..1e9).contains(s))
+            .map(Tick::from_seconds_f64)
+            .ok_or_else(|| tr("\"remove_at\" must be a time in seconds (>= 0) or an array of them.").to_string())
+    };
+    match v {
+        Value::Array(arr) => arr.iter().map(to_tick).collect(),
+        other => Ok(vec![to_tick(other)?]),
+    }
 }
 
 /// `v` set on parameter `info` of `fx`: at once, or as a keyframe at
@@ -369,6 +439,7 @@ fn set_ofx(
     place: &FxPlace,
     v: OfxValue,
     keyed: Option<KeyCurve>,
+    handles: &[KeyHandles],
 ) -> Result<(), String> {
     let animated = fx
         .params
@@ -405,14 +476,30 @@ fn set_ofx(
     {
         p.keys.push(PluginKey::new(start.time, b, curve));
     }
+    let expanded_handles = if handles.is_empty() {
+        Vec::new()
+    } else if let bv_timeline::PluginValue::Num(ref nums) = value {
+        if handles.len() == 1 {
+            vec![handles[0]; nums.len().max(1)]
+        } else {
+            handles.to_vec()
+        }
+    } else {
+        Vec::new()
+    };
     match p.keys.iter_mut().find(|k| k.at == place.time) {
         Some(k) => {
             k.value = value;
             k.curve = curve;
+            if !expanded_handles.is_empty() {
+                k.handles = expanded_handles;
+            }
         }
         None => {
             let i = p.keys.partition_point(|k| k.at < place.time);
-            p.keys.insert(i, PluginKey::new(place.time, value, curve));
+            let mut key = PluginKey::new(place.time, value, curve);
+            key.handles = expanded_handles;
+            p.keys.insert(i, key);
         }
     }
     Ok(())
@@ -530,7 +617,7 @@ fn place(p: &Project, t: FxTarget, at: Tick) -> FxPlace {
     crate::ofx::place_of(t, p, at)
 }
 
-fn effect_json(p: &Project, t: FxTarget, index: usize, e: &Effect, at: Tick) -> Value {
+pub(super) fn effect_json(p: &Project, t: FxTarget, index: usize, e: &Effect, at: Tick) -> Value {
     let mut j = json!({
         "index": index,
         "id": effect_id(e),
@@ -727,7 +814,7 @@ fn list_effects(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
 }
 
 /// The effect at `index` of `t`'s chain.
-fn index_in(chain: &[Effect], a: &Args<'_>) -> Result<usize, String> {
+pub(super) fn index_in(chain: &[Effect], a: &Args<'_>) -> Result<usize, String> {
     let i = a.u64("index")? as usize;
     if i >= chain.len() {
         return Err(trf!(
@@ -819,13 +906,15 @@ fn get_effect(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
 }
 
 /// `values` set on `fx` (a plug-in of `ctx`) at `place`, keyframed with
-/// `keyed`; parameters in `clear` lose their keyframes first.
+/// `keyed` and optional Bézier `handles`; parameters in `clear` lose their
+/// keyframes first.
 fn set_plugin_values(
     fx: &mut PluginFx,
     ctx: Context,
     place: &FxPlace,
     values: &Map<String, Value>,
     keyed: Option<KeyCurve>,
+    handles: &[KeyHandles],
     clear: bool,
 ) -> Result<(), String> {
     let info = bv_ofx::registry()
@@ -875,7 +964,7 @@ fn set_plugin_values(
     for (name, v) in values {
         let info = find(name)?;
         let value = to_ofx(&info, v)?;
-        set_ofx(&info, fx, place, value, keyed)?;
+        set_ofx(&info, fx, place, value, keyed, handles)?;
     }
     // Titles & Text: its styled runs follow the text's change.
     if fx.id == bv_engine::plugins::TITLES_ID
@@ -894,6 +983,89 @@ fn set_plugin_values(
     Ok(())
 }
 
+/// Removes keyframes at local times `remove_times` on the named parameters
+/// (or all parameters if `filter_names` is empty).
+fn remove_plugin_keys(
+    fx: &mut PluginFx,
+    ctx: Context,
+    filter_names: &Map<String, Value>,
+    remove_local: &[Tick],
+) -> Result<(), String> {
+    if remove_local.is_empty() {
+        return Ok(());
+    }
+    let info = bv_ofx::registry()
+        .info(&fx.id)
+        .ok_or_else(|| trf!("The plug-in {} is not on this computer.", fx.id))?;
+    let params = params_of(&info, ctx);
+    let target_names: Vec<String> = if filter_names.is_empty() {
+        fx.params.keys().cloned().collect()
+    } else {
+        filter_names
+            .keys()
+            .map(|name| {
+                params
+                    .iter()
+                    .find(|p| {
+                        p.name == *name
+                            || plain(&p.name) == plain(name)
+                            || plain(&p.label) == plain(name)
+                    })
+                    .map(|p| p.name.clone())
+                    .ok_or_else(|| {
+                        trf!(
+                            "The effect has no parameter \"{}\" (get_effect lists them).",
+                            name
+                        )
+                    })
+            })
+            .collect::<Result<_, _>>()?
+    };
+    let tol = Tick::from_seconds_f64(0.002);
+    for n in target_names {
+        if let Some(p) = fx.params.get_mut(&n) {
+            p.keys
+                .retain(|k| !remove_local.iter().any(|&rt| (k.at - rt).abs() <= tol));
+            if p.keys.len() == 1 {
+                p.value = p.keys[0].value.clone();
+                p.keys.clear();
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Applies batch `keyframes: [{at, values, curve, handles}, ...]` onto `fx`.
+fn apply_batch_keyframes(
+    fx: &mut PluginFx,
+    ctx: Context,
+    keyframes: &[Value],
+    place_at: impl Fn(Tick) -> FxPlace,
+    frame_rate: bv_core::FrameRate,
+) -> Result<(), String> {
+    for (idx, item) in keyframes.iter().enumerate() {
+        let Some(obj) = item.as_object() else {
+            return Err(format!("keyframes[{idx}] must be an object {{at, values, curve?, handles?}}."));
+        };
+        let Some(at_s) = obj.get("at").and_then(Value::as_f64).filter(|s| (0.0..1e9).contains(s)) else {
+            return Err(format!("keyframes[{idx}] needs numeric \"at\" (>= 0)."));
+        };
+        let Some(vals) = obj.get("values").and_then(Value::as_object) else {
+            return Err(format!("keyframes[{idx}] needs object \"values\"."));
+        };
+        let curve = key_curve(
+            obj.get("curve")
+                .and_then(Value::as_str)
+                .unwrap_or("linear"),
+        );
+        let handles = parse_handles(obj.get("handles"))?;
+        let snapped = frame_rate.snap_nearest(Tick::from_seconds_f64(at_s));
+        let pl = place_at(snapped);
+        set_plugin_values(fx, ctx, &pl, vals, Some(curve), &handles, false)?;
+    }
+    Ok(())
+}
+
 fn set_effect(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
     let t = target(app, a)?;
     let mut chain = chain_of(app, t)?;
@@ -905,11 +1077,13 @@ fn set_effect(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         .unwrap_or_default();
     let at = a.opt_time("at")?;
     let keyed = at.map(|_| key_curve(a.opt_str("curve").ok().flatten().unwrap_or("linear")));
+    let handles = parse_handles(a.get("handles"))?;
+    let remove_at = parse_remove_at(a.get("remove_at"))?;
+    let batch_kfs = a.get("keyframes").and_then(Value::as_array).cloned();
     let clear = a.bool_or("clear_keyframes", false)?;
-    let when = at.map_or(app.cursor, |t| {
-        app.project().settings.frame_rate.snap_nearest(t)
-    });
-    let place = place(app.project(), t, when);
+    let rate = app.project().settings.frame_rate;
+    let when = at.map_or(app.cursor, |t| rate.snap_nearest(t));
+    let pl = place(app.project(), t, when);
     let e = &mut chain[i];
     if let Some(on) = a.opt_bool("enabled")? {
         e.enabled = on;
@@ -920,9 +1094,22 @@ fn set_effect(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
             .ok_or_else(|| trf!("The plug-in {} is not on this computer.", fx.id))?;
         let ctx = context_in(t, &info)
             .ok_or_else(|| tr("That plug-in has no settings here.").to_string())?;
-        set_plugin_values(fx, ctx, &place, &values, keyed, clear)?;
+        if clear || !values.is_empty() {
+            set_plugin_values(fx, ctx, &pl, &values, keyed, &handles, clear)?;
+        }
+        if !remove_at.is_empty() {
+            let local_times: Vec<Tick> = remove_at
+                .iter()
+                .map(|&rt| place(app.project(), t, rate.snap_nearest(rt)).time)
+                .collect();
+            remove_plugin_keys(fx, ctx, &values, &local_times)?;
+        }
+        if let Some(kfs) = &batch_kfs {
+            let proj = app.project();
+            apply_batch_keyframes(fx, ctx, kfs, |when| place(proj, t, when), rate)?;
+        }
     } else if e.vst.is_some() {
-        if at.is_some() {
+        if at.is_some() || batch_kfs.is_some() || !remove_at.is_empty() {
             return Err(tr(
                 "A VST effect's parameters change over time through envelopes, not keyframes here.",
             )
@@ -932,7 +1119,7 @@ fn set_effect(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
             set_vst(e, name, v)?;
         }
     } else {
-        if at.is_some() {
+        if at.is_some() || batch_kfs.is_some() || !remove_at.is_empty() {
             return Err(tr(
                 "This effect's parameters change over time through envelopes, not keyframes here.",
             )
@@ -980,12 +1167,15 @@ fn set_transition(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         return Err(tr("Give \"effect\" (a transition), \"length\" or \"remove\".").into());
     }
     if !out {
-        if let Some(fx) = &fx {
-            crate::tabs::transitions::apply_plugin(app, &[id], fx);
-        }
-        if let Some(l) = length {
-            app.agent_edit(|p| p.set_fades(id, Some(l), None))?;
-        }
+        app.as_one_undo(|app| -> Result<(), String> {
+            if let Some(fx) = &fx {
+                crate::tabs::transitions::apply_plugin(app, &[id], fx);
+            }
+            if let Some(l) = length {
+                app.agent_edit(|p| p.set_fades(id, Some(l), None))?;
+            }
+            Ok(())
+        })?;
     } else {
         let len = length.unwrap_or(Tick::from_seconds(1));
         app.agent_edit(|p| -> Result<(), bv_timeline::EditError> {
@@ -1039,38 +1229,12 @@ fn generator_of(p: &Project, id: ClipId) -> Result<(bv_timeline::MediaId, Plugin
 }
 
 fn add_generated_media(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
-    let id = a.str("generator")?;
-    let info = bv_ofx::registry()
-        .info(id)
-        .filter(|i| bv_engine::plugins::generator_context(i).is_some())
-        .ok_or_else(|| {
-            trf!(
-                "{} is not a generator: list_available_effects with kind \"generator\" gives them.",
-                id
-            )
-        })?;
-    let Generator::Plugin(mut fx) = crate::ofx::new_generator(&info) else {
-        return Err(trf!(
-            "{} is not a generator: list_available_effects with kind \"generator\" gives them.",
-            id
-        ));
-    };
+    let raw_id = a.str("generator")?;
     let values = a
         .get("values")
         .and_then(Value::as_object)
         .cloned()
         .unwrap_or_default();
-    let p = app.project();
-    let place = FxPlace {
-        rate: p.settings.frame_rate,
-        time: Tick::ZERO,
-        duration: Generator::DURATION,
-        size: (p.settings.width, p.settings.height),
-        map: crate::ofx::place_of(FxTarget::VideoOutput, p, Tick::ZERO).map,
-        span: (Tick::ZERO, Generator::DURATION),
-        origin: None,
-    };
-    set_plugin_values(&mut fx, Context::Generator, &place, &values, None, false)?;
     let track = match a.opt_u64("track")? {
         Some(t) => Some(track_at(app.project(), t)?.id),
         None => None,
@@ -1079,9 +1243,69 @@ fn add_generated_media(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         app.project().settings.frame_rate.snap_nearest(t)
     });
     let length = a.opt_time("length")?;
+
+    let lower = raw_id.to_ascii_lowercase();
+    let (generator, plugin_id): (Generator, Option<String>) = if lower == "adjustment" {
+        (Generator::Adjustment, None)
+    } else if lower == "test_tone" {
+        let freq = values
+            .get("frequency_hz")
+            .or_else(|| values.get("frequency"))
+            .and_then(Value::as_f64)
+            .unwrap_or(1000.0)
+            .clamp(20.0, 20000.0) as f32;
+        let level_db = values
+            .get("level_db")
+            .or_else(|| values.get("level"))
+            .and_then(Value::as_f64)
+            .unwrap_or(-12.0)
+            .clamp(-60.0, 0.0) as f32;
+        (
+            Generator::TestTone {
+                frequency_hz: freq,
+                level_db,
+            },
+            None,
+        )
+    } else {
+        let resolved_id = if lower == "solid_color" {
+            "org.regas.SolidColor"
+        } else {
+            raw_id
+        };
+        let info = bv_ofx::registry()
+            .info(resolved_id)
+            .filter(|i| bv_engine::plugins::generator_context(i).is_some())
+            .ok_or_else(|| {
+                trf!(
+                    "{} is not a generator: use \"adjustment\", \"solid_color\", \"test_tone\", or an id from list_available_effects with kind \"generator\".",
+                    raw_id
+                )
+            })?;
+        let Generator::Plugin(mut fx) = crate::ofx::new_generator(&info) else {
+            return Err(trf!(
+                "{} is not a generator: list_available_effects with kind \"generator\" gives them.",
+                raw_id
+            ));
+        };
+        let p = app.project();
+        let place = FxPlace {
+            rate: p.settings.frame_rate,
+            time: Tick::ZERO,
+            duration: Generator::DURATION,
+            size: (p.settings.width, p.settings.height),
+            map: crate::ofx::place_of(FxTarget::VideoOutput, p, Tick::ZERO).map,
+            span: (Tick::ZERO, Generator::DURATION),
+            origin: None,
+        };
+        set_plugin_values(&mut fx, Context::Generator, &place, &values, None, &[], false)?;
+        let pid = fx.id.clone();
+        (Generator::Plugin(fx), Some(pid))
+    };
+
     let before = app.history.revision();
     app.as_one_undo(|app| {
-        app.add_generator(Generator::Plugin(fx), at, track);
+        app.add_generator(generator, at, track);
         if let Some(l) = length {
             let ids: Vec<ClipId> = app.selection.iter().copied().collect();
             app.agent_modify(|p| {
@@ -1095,7 +1319,22 @@ fn add_generated_media(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         return Err(tr("Nothing was placed.").into());
     }
     let ids: Vec<ClipId> = app.selection.iter().copied().collect();
-    done(json!({"events": ids.iter().map(|&id| event_json_of(app, id)).collect::<Vec<_>>()}))
+    let mut resp = json!({
+        "events": ids.iter().map(|&id| event_json_of(app, id)).collect::<Vec<_>>(),
+    });
+    if let (Some(pid), Some(&first_id)) = (plugin_id, ids.first())
+        && let Ok((_, fx)) = generator_of(app.project(), first_id)
+        && let Some(pl) = crate::ofx::generator_place(app.project(), first_id, at)
+        && let Some(info) = bv_ofx::registry().info(&pid)
+    {
+        resp["parameters"] = json!(
+            params_of(&info, Context::Generator)
+                .iter()
+                .map(|i| param_json(i, &fx, &pl))
+                .collect::<Vec<_>>()
+        );
+    }
+    done(resp)
 }
 
 fn get_generated_media(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
@@ -1127,15 +1366,48 @@ fn set_generated_media(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         .unwrap_or_default();
     let at = a.opt_time("at")?;
     let keyed = at.map(|_| key_curve(a.opt_str("curve").ok().flatten().unwrap_or("linear")));
+    let handles = parse_handles(a.get("handles"))?;
+    let remove_at = parse_remove_at(a.get("remove_at"))?;
+    let batch_kfs = a.get("keyframes").and_then(Value::as_array).cloned();
     let clear = a.bool_or("clear_keyframes", false)?;
-    let when = at.map_or(app.cursor, |t| {
-        app.project().settings.frame_rate.snap_nearest(t)
-    });
-    let place = crate::ofx::generator_place(app.project(), c, when)
+    let clone_unique = a.bool_or("clone_unique", false)?;
+    let rate = app.project().settings.frame_rate;
+    let when = at.map_or(app.cursor, |t| rate.snap_nearest(t));
+    let pl = crate::ofx::generator_place(app.project(), c, when)
         .ok_or_else(|| tr("That event's media is not made by a generator plug-in.").to_string())?;
-    set_plugin_values(&mut fx, Context::Generator, &place, &values, keyed, clear)?;
+    if clear || !values.is_empty() {
+        set_plugin_values(&mut fx, Context::Generator, &pl, &values, keyed, &handles, clear)?;
+    }
+    if !remove_at.is_empty() {
+        let local_times: Vec<Tick> = remove_at
+            .iter()
+            .filter_map(|&rt| crate::ofx::generator_place(app.project(), c, rate.snap_nearest(rt)).map(|p| p.time))
+            .collect();
+        remove_plugin_keys(&mut fx, Context::Generator, &values, &local_times)?;
+    }
+    if let Some(kfs) = &batch_kfs {
+        let proj = app.project();
+        apply_batch_keyframes(
+            &mut fx,
+            Context::Generator,
+            kfs,
+            |w| crate::ofx::generator_place(proj, c, w).unwrap_or_else(|| pl.clone()),
+            rate,
+        )?;
+    }
     app.agent_modify(|p| {
-        if let Some(m) = p.media.iter_mut().find(|m| m.id == media) {
+        if clone_unique {
+            if let Some(mut cloned) = p.media(media).cloned() {
+                cloned.source = MediaSource::Generated(Generator::Plugin(Box::new(fx)));
+                let new_id = p.add_media(cloned);
+                if let Some(clip) = p.clip_mut(c) {
+                    clip.media = new_id;
+                    if let Some(take) = clip.takes.get_mut(clip.active_take) {
+                        take.media = new_id;
+                    }
+                }
+            }
+        } else if let Some(m) = p.media.iter_mut().find(|m| m.id == media) {
             m.source = MediaSource::Generated(Generator::Plugin(Box::new(fx)));
         }
     });
@@ -1212,7 +1484,7 @@ pub(super) fn tools() -> Vec<Tool> {
         Tool {
             name: "set_effect",
             title: "Set an effect's parameters",
-            description: "Sets an effect's parameters by name (`values`: {\"name\": value}); numbers, true/false, an option's label, colors as [r, g, b(, a)] from 0 to 1 or \"#rrggbb\", points as [x, y]. With `at` (seconds from the project's start) each becomes a keyframe there — the first one also keeps the value it had at the owner's start. `enabled` turns the effect on or off; `clear_keyframes` takes the keyframes away (of the parameters in `values`, else of all).",
+            description: "Sets an effect's parameters by name (`values`: {\"name\": value}); numbers, true/false, an option's label, colors as [r, g, b(, a)] from 0 to 1 or \"#rrggbb\", points as [x, y]. With `at` (seconds from the project's start) each becomes a keyframe there (supports `bezier`/`bezier_split` with `handles`: {in_x, in_y, out_x, out_y}). Pass `keyframes: [{at, values, curve, handles}, ...]` to author a full multi-keyframe animation in 1 call! `remove_at` deletes keyframes at timestamp(s); `enabled` toggles on/off; `clear_keyframes` removes keyframes first.",
             properties: || {
                 let mut m = target_args(true);
                 m.insert(
@@ -1227,8 +1499,30 @@ pub(super) fn tools() -> Vec<Tool> {
                     "curve".into(),
                     choice(
                         &KEYFRAME_CURVES,
-                        "The keyframes' curve (linear if not given).",
+                        "The keyframes' curve (linear if not given; supports bezier and bezier_split).",
                     ),
+                );
+                m.insert(
+                    "handles".into(),
+                    json!({
+                        "type": ["object", "array"],
+                        "description": "Optional Bézier handles {in_x, in_y, out_x, out_y} (or array per component).",
+                    }),
+                );
+                m.insert(
+                    "keyframes".into(),
+                    json!({
+                        "type": "array",
+                        "description": "Batch keyframes: [{\"at\": sec, \"values\": {...}, \"curve\": \"smooth\", \"handles\": {...}}, ...].",
+                        "items": {"type": "object"},
+                    }),
+                );
+                m.insert(
+                    "remove_at".into(),
+                    json!({
+                        "type": ["number", "array"],
+                        "description": "Delete keyframes at this timestamp (or list of timestamps) in seconds.",
+                    }),
                 );
                 m.insert("enabled".into(), arg("boolean", "The effect on or off."));
                 m.insert(
@@ -1261,12 +1555,12 @@ pub(super) fn tools() -> Vec<Tool> {
         Tool {
             name: "add_generated_media",
             title: "Add generated media",
-            description: "Places media a generator makes (an id from list_available_effects with kind generator: titles and text, solid color, gradients, patterns, credits…) on a video track at `at` (the cursor if not given), with its parameters (`values`, as set_effect takes them; e.g. Titles & Text's \"text\").",
+            description: "Places generated media on a track at `at` (the cursor if not given): any generator id from list_available_effects (`org.regas.TitlesText`, `org.regas.SolidColor`, gradients, patterns…), or built-in aliases \"adjustment\" (Adjustment Event), \"solid_color\", and \"test_tone\" (audio sine wave with frequency_hz & level_db). Returns created events and generator parameters.",
             properties: || {
                 json!({
-                    "generator": arg("string", "The generator's id (Titles & Text: org.regas.TitlesText)."),
+                    "generator": arg("string", "Generator id (e.g. org.regas.TitlesText) or alias: \"adjustment\", \"solid_color\", \"test_tone\"."),
                     "values": arg("object", "{\"parameter name\": value}."),
-                    "track": arg("integer", "The video track (index)."),
+                    "track": arg("integer", "The track (index)."),
                     "at": arg("number", "Where it starts (seconds)."),
                     "length": arg("number", "How long the event is (seconds)."),
                 })
@@ -1292,14 +1586,28 @@ pub(super) fn tools() -> Vec<Tool> {
         Tool {
             name: "set_generated_media",
             title: "Set a generated media's parameters",
-            description: "Sets the parameters of the generator that makes an event's media (every event of that media changes), as set_effect sets an effect's (with `at`, keyframes).",
+            description: "Sets parameters of an event's generator (supports `at`, `curve` including bezier/bezier_split, `handles`, batch `keyframes`, `remove_at`, `clear_keyframes`). Set `clone_unique: true` to clone shared generated media onto this event first so other events sharing it stay untouched.",
             properties: || {
                 json!({
                     "event": arg("integer", "The event's id."),
                     "values": arg("object", "{\"parameter name\": value}."),
                     "at": arg("number", "Keyframes at this time (seconds)."),
-                    "curve": choice(&KEYFRAME_CURVES, "The keyframes' curve (linear if not given)."),
+                    "curve": choice(&KEYFRAME_CURVES, "The keyframes' curve (linear if not given; supports bezier and bezier_split)."),
+                    "handles": {
+                        "type": ["object", "array"],
+                        "description": "Optional Bézier handles {in_x, in_y, out_x, out_y} (or array per component).",
+                    },
+                    "keyframes": {
+                        "type": "array",
+                        "description": "Batch keyframes: [{\"at\": sec, \"values\": {...}, \"curve\": \"smooth\", \"handles\": {...}}, ...].",
+                        "items": {"type": "object"},
+                    },
+                    "remove_at": {
+                        "type": ["number", "array"],
+                        "description": "Delete keyframes at this timestamp (or list of timestamps) in seconds.",
+                    },
                     "clear_keyframes": arg("boolean", "Take the keyframes away first."),
+                    "clone_unique": arg("boolean", "Clone shared media onto this event first so other events are unaffected (default false)."),
                 })
             },
             required: &["event"],

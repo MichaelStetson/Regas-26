@@ -1464,6 +1464,16 @@ pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
         PreviewBackground::Black => Color32::BLACK,
     };
     painter.rect_filled(image_area, 0.0, background);
+    if theme::is_legacy() {
+        theme::paint_bevel_rect(painter, image_area.expand(1.0), true);
+        if transport_bar {
+            painter.hline(
+                full.x_range(),
+                image_area.bottom() + 1.5,
+                Stroke::new(1.0, theme::separator()),
+            );
+        }
+    }
     if let Some(sides) = split {
         paint_split(ui, app, image_area, sides);
     }

@@ -130,6 +130,99 @@ pub fn list() -> Vec<Fx> {
             )
         }),
         fx(
+            "TileWhip",
+            "Tile Whip",
+            "Mirrored-tile directional motion-blur whip transition with color spread and cinema bars.",
+        )
+        .angle("angle", "Angle", 0.0)
+        .num("length", "Slide Distance", 180.0, 50.0, 500.0)
+        .num("blur", "Motion Blur", 120.0, 0.0, 300.0)
+        .within("spread", "Color Spread", 25.0, 0.0, 100.0)
+        .pct("bars", "Cinema Bars", 0.0)
+        .handle(Handle::Arrow("", "angle"))
+        .preset(
+            "Fast Right Whip",
+            &[
+                ("angle", &[0.0]),
+                ("length", &[200.0]),
+                ("blur", &[140.0]),
+                ("spread", &[25.0]),
+                ("bars", &[0.0]),
+            ],
+        )
+        .preset(
+            "Fast Left Whip",
+            &[
+                ("angle", &[180.0]),
+                ("length", &[200.0]),
+                ("blur", &[140.0]),
+                ("spread", &[25.0]),
+                ("bars", &[0.0]),
+            ],
+        )
+        .preset(
+            "Vertical Slam",
+            &[
+                ("angle", &[90.0]),
+                ("length", &[220.0]),
+                ("blur", &[160.0]),
+                ("spread", &[35.0]),
+                ("bars", &[0.0]),
+            ],
+        )
+        .preset(
+            "Ember Cinema Whip",
+            &[
+                ("angle", &[0.0]),
+                ("length", &[240.0]),
+                ("blur", &[150.0]),
+                ("spread", &[55.0]),
+                ("bars", &[85.0]),
+            ],
+        )
+        .draw(|b| {
+            let n = direction(b);
+            let t = progress(b);
+            let (p, v) = whip(t, 1.35);
+            let bell = b.bell();
+            let len = (b.at.shape * n[0].abs() + n[1].abs()) * b.k("length");
+            let off = if b.at.progress < 0.5 { p } else { p - 1.0 };
+            let zoom = 1.0 + 0.05 * bell;
+            let m = plane(
+                [-n[0] * off * len, -n[1] * off * len, 0.0],
+                [0.0; 3],
+                [zoom; 2],
+                [0.0; 2],
+                0.0,
+            );
+            let o = on_plane(b, half(b), m, 0.0, 2);
+            let d = v * len * 0.17 * b.k("blur");
+            let mut o = b.smear(o, [n[0] * d, n[1] * d], 0.0, 2);
+            let s = b.k("spread") * bell;
+            if s > 0.0 {
+                let line = [n[0] * s * 0.14, n[1] * s * 0.14];
+                o = b.run(
+                    k::RAINBOW,
+                    &[o],
+                    nums![[0.0f32; 2], 0.0, 0.0, 0.0, line],
+                    [2, 14, 1, 0],
+                );
+            }
+            let bar_h = b.k("bars") * 0.14 * bell;
+            if bar_h > 1e-4 {
+                let black = b.run(k::FILL, &[o], nums![0.0, 0.0, 0.0, 1.0], [0; 4]);
+                let f = nums![
+                    1.0,
+                    [0.0f32, 0.0],
+                    [b.at.shape + 1.0, (0.5 - bar_h).max(0.05)],
+                    0.0,
+                    0.002,
+                ];
+                o = b.run(k::FINISH, &[black, o], f, [2, 0, 0, 0]);
+            }
+            o
+        }),
+        fx(
             "ZoomPunch",
             "Zoom Punch",
             "Rushes into one picture and out of the other.",

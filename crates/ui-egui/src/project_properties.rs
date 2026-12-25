@@ -1002,9 +1002,26 @@ impl ProjectPropertiesDialog {
                     list_w,
                     &mut s.resample,
                     &[
-                        (bv_timeline::ResampleMode::FrameBlend, tr("Frame Blend").into(), true),
-                        (bv_timeline::ResampleMode::OpticalFlow, tr("Optical Flow").into(), true),
-                        (bv_timeline::ResampleMode::Disable, tr("Disable resample").into(), true),
+                        (
+                            bv_timeline::ResampleMode::FrameBlend,
+                            tr("Smart resample (Frame Blend)").into(),
+                            true,
+                        ),
+                        (
+                            bv_timeline::ResampleMode::ForceResample,
+                            tr("Force resample").into(),
+                            true,
+                        ),
+                        (
+                            bv_timeline::ResampleMode::OpticalFlow,
+                            tr("Optical Flow").into(),
+                            true,
+                        ),
+                        (
+                            bv_timeline::ResampleMode::Disable,
+                            tr("Disable resample").into(),
+                            true,
+                        ),
                     ],
                 );
                 ui.end_row();

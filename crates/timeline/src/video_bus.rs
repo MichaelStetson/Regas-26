@@ -211,8 +211,9 @@ impl Project {
     /// Export sub-frame sampling at `t`: uses explicit Video Bus Motion Blur /
     /// Supersampling when active, otherwise automatically averages all source
     /// frames spanning one output frame interval whenever an active video event
-    /// uses `ResampleMode::FrameBlend` at a higher effective frame rate than the
-    /// project's output rate (e.g. 120/144/240/360 fps -> 60 fps, or 60 -> 30).
+    /// uses `ResampleMode::FrameBlend` (Smart resample) at a higher effective
+    /// frame rate than the output rate (e.g. 240/360/480/720 fps -> 60/30 fps),
+    /// or `ResampleMode::ForceResample` (always blends at least 2 sub-frames).
     pub fn frame_blend_samples_at(&self, t: Tick) -> Option<Vec<(Tick, f32)>> {
         if let Some(samples) = self.motion_blur_at(t) {
             return Some(samples);
@@ -222,6 +223,7 @@ impl Project {
             return None;
         }
         let mut max_ratio = 1.0f64;
+        let mut forced = false;
         for track in &self.tracks {
             if track.kind != crate::TrackKind::Video || track.muted {
                 continue;
@@ -231,7 +233,10 @@ impl Project {
                     continue;
                 }
                 let mode = clip.resample.unwrap_or(self.settings.resample);
-                if mode != crate::ResampleMode::FrameBlend {
+                if !matches!(
+                    mode,
+                    crate::ResampleMode::FrameBlend | crate::ResampleMode::ForceResample
+                ) {
                     continue;
                 }
                 let Some(info) = self.media(clip.media) else {
@@ -243,17 +248,24 @@ impl Project {
                 let Some(video) = info.video else {
                     continue;
                 };
-                let src_fps = video.frame_rate.as_f64() * clip.rate.abs();
+                let vel = clip
+                    .velocity()
+                    .map(|e| e.value_at(t - clip.start).abs() as f64)
+                    .unwrap_or(1.0);
+                let src_fps = video.frame_rate.as_f64() * clip.rate.abs() * vel;
                 let ratio = src_fps / out_fps;
                 if ratio > max_ratio {
                     max_ratio = ratio;
                 }
+                if mode == crate::ResampleMode::ForceResample {
+                    forced = true;
+                }
             }
         }
-        if max_ratio < 1.5 {
+        if !forced && max_ratio < 1.5 {
             return None;
         }
-        let n = (max_ratio.round() as usize).clamp(2, 16);
+        let n = (max_ratio.round() as usize).clamp(2, 32);
         let frame = 1.0 / out_fps;
         let step = frame / n as f64;
         let w = 1.0 / n as f32;
@@ -455,6 +467,18 @@ mod tests {
         // 120fps -> 60fps with FrameBlend: 2 sub-frames.
         let p120 = make_project(120, 60, ResampleMode::FrameBlend);
         assert_eq!(p120.frame_blend_samples_at(t).unwrap().len(), 2);
+
+        // 360fps -> 60fps (6 sub-frames), 360fps -> 30fps (12), 720fps -> 30fps (24).
+        let p360_60 = make_project(360, 60, ResampleMode::FrameBlend);
+        assert_eq!(p360_60.frame_blend_samples_at(t).unwrap().len(), 6);
+        let p360_30 = make_project(360, 30, ResampleMode::FrameBlend);
+        assert_eq!(p360_30.frame_blend_samples_at(t).unwrap().len(), 12);
+        let p720_30 = make_project(720, 30, ResampleMode::FrameBlend);
+        assert_eq!(p720_30.frame_blend_samples_at(t).unwrap().len(), 24);
+
+        // ForceResample blends even when source and output rates match.
+        let p_force = make_project(60, 60, ResampleMode::ForceResample);
+        assert_eq!(p_force.frame_blend_samples_at(t).unwrap().len(), 2);
 
         // 60fps -> 60fps, 24fps -> 60fps, or Disable: no multi-frame averaging.
         let p60 = make_project(60, 60, ResampleMode::FrameBlend);

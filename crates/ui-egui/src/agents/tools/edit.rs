@@ -2,7 +2,7 @@
 //! keyboard map's commands.
 
 use bv_timeline::Project;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::{Args, Kind, Tool, arg};
 use crate::agents::{Outcome, Output, patch};
@@ -13,22 +13,173 @@ fn done(v: Value) -> Outcome {
     Ok(Output::value(v))
 }
 
-fn undo(app: &mut BananaApp, _: &Args<'_>) -> Outcome {
+fn undo(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
+    let count = a.opt_u64("count")?.unwrap_or(1);
+    if !(1..=50).contains(&count) {
+        return Err(tr("count must be between 1 and 50.").into());
+    }
     if !app.history.can_undo() {
         return Err(tr("There is nothing to undo.").into());
     }
-    let what = app.undo_label().map(|l| tr(l).to_string());
-    app.undo();
-    done(json!({"undone": what, "can_undo": app.history.can_undo()}))
+    let mut labels = Vec::new();
+    for _ in 0..count {
+        if !app.history.can_undo() {
+            break;
+        }
+        let what = app.undo_label().map(|l| tr(l).to_string());
+        app.undo();
+        labels.push(what);
+    }
+    let last = labels.last().cloned().flatten();
+    done(json!({
+        "count": labels.len(),
+        "undone": last,
+        "labels": labels,
+        "can_undo": app.history.can_undo(),
+        "can_redo": app.history.can_redo(),
+        "undo_depth": app.history.undo_len(),
+    }))
 }
 
-fn redo(app: &mut BananaApp, _: &Args<'_>) -> Outcome {
+fn redo(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
+    let count = a.opt_u64("count")?.unwrap_or(1);
+    if !(1..=50).contains(&count) {
+        return Err(tr("count must be between 1 and 50.").into());
+    }
     if !app.history.can_redo() {
         return Err(tr("There is nothing to redo.").into());
     }
-    let what = app.redo_label().map(|l| tr(l).to_string());
-    app.redo();
-    done(json!({"redone": what, "can_redo": app.history.can_redo()}))
+    let mut labels = Vec::new();
+    for _ in 0..count {
+        if !app.history.can_redo() {
+            break;
+        }
+        let what = app.redo_label().map(|l| tr(l).to_string());
+        app.redo();
+        labels.push(what);
+    }
+    let last = labels.last().cloned().flatten();
+    done(json!({
+        "count": labels.len(),
+        "redone": last,
+        "labels": labels,
+        "can_undo": app.history.can_undo(),
+        "can_redo": app.history.can_redo(),
+        "undo_depth": app.history.undo_len(),
+    }))
+}
+
+fn history_info(app: &mut BananaApp, _: &Args<'_>) -> Outcome {
+    done(json!({
+        "can_undo": app.history.can_undo(),
+        "can_redo": app.history.can_redo(),
+        "undo_depth": app.history.undo_len(),
+        "undo_label": app.undo_label().map(|l| tr(l).to_string()),
+        "redo_label": app.redo_label().map(|l| tr(l).to_string()),
+        "revision": app.history.revision(),
+        "edits": app.history.edits(),
+        "dirty": app.is_dirty(),
+    }))
+}
+
+fn batch(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
+    let Some(ops) = a.get("operations").and_then(Value::as_array) else {
+        return Err(tr("\"operations\" must be an array of {tool, arguments}.").into());
+    };
+    let stop_on_error = a.bool_or("stop_on_error", true)?;
+    let live = !app.agents.headless;
+    // Validate structure and disallowed tools up front before mutating anything.
+    let mut parsed: Vec<(String, Map<String, Value>)> = Vec::with_capacity(ops.len());
+    for (i, item) in ops.iter().enumerate() {
+        let Some(obj) = item.as_object() else {
+            return Err(format!("Batch operation #{i} must be an object with \"tool\"."));
+        };
+        let Some(tool_name) = obj.get("tool").and_then(Value::as_str) else {
+            return Err(format!("Batch operation #{i} is missing string \"tool\"."));
+        };
+        if tool_name == "batch" {
+            return Err(format!("Batch operation #{i}: nested \"batch\" calls are not allowed."));
+        }
+        let Some(tool) = super::find(tool_name, live) else {
+            return Err(format!("Batch operation #{i}: unknown tool \"{tool_name}\"."));
+        };
+        if matches!(tool.kind, Kind::Replace) {
+            return Err(format!(
+                "Batch operation #{i} ({tool_name}): project-replacing tools cannot run inside batch."
+            ));
+        }
+        if live && matches!(tool.kind, Kind::Write) {
+            return Err(format!(
+                "Batch operation #{i} ({tool_name}): file-writing tools require confirmation in --live mode and cannot run inside batch."
+            ));
+        }
+        let tool_args = match obj.get("arguments") {
+            None | Some(Value::Null) => Map::new(),
+            Some(Value::Object(m)) => m.clone(),
+            Some(_) => {
+                return Err(format!(
+                    "Batch operation #{i} ({tool_name}): \"arguments\" must be an object."
+                ));
+            }
+        };
+        parsed.push((tool_name.to_string(), tool_args));
+    }
+
+    let prev_selection = app.selection.clone();
+    let prev_cursor = app.cursor;
+    let mark = app.history.undo_mark();
+    let mut results = Vec::with_capacity(parsed.len());
+    let mut succeeded = 0usize;
+    let mut failed = 0usize;
+
+    let mut aborted: Option<(usize, String, String)> = None;
+    for (i, (tool_name, tool_args)) in parsed.iter().enumerate() {
+        match super::call(app, tool_name, tool_args, live) {
+            Ok(out) => {
+                succeeded += 1;
+                results.push(json!({
+                    "index": i,
+                    "tool": tool_name,
+                    "ok": true,
+                    "value": out.value,
+                }));
+            }
+            Err(err) => {
+                failed += 1;
+                if stop_on_error {
+                    aborted = Some((i, tool_name.clone(), err));
+                    break;
+                }
+                results.push(json!({
+                    "index": i,
+                    "tool": tool_name,
+                    "ok": false,
+                    "error": err,
+                }));
+            }
+        }
+    }
+
+    // Collapse all edits from this batch into at most a single undo step.
+    app.history.join_since(mark);
+    if let Some((step, tool_name, err)) = aborted {
+        if app.history.undo_mark() > mark {
+            app.undo();
+        }
+        app.selection = prev_selection;
+        app.cursor = prev_cursor;
+        return Err(format!(
+            "Batch failed at step {step} ({tool_name}): {err} (rolled back)"
+        ));
+    }
+
+    done(json!({
+        "count": parsed.len(),
+        "succeeded": succeeded,
+        "failed": failed,
+        "undo_depth": app.history.undo_len(),
+        "results": results,
+    }))
 }
 
 /// The project's model as JSON.
@@ -119,10 +270,35 @@ fn run_command(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
 pub(super) fn tools() -> Vec<Tool> {
     vec![
         Tool {
+            name: "batch",
+            title: "Atomic batch transaction",
+            description: "Runs a sequence of non-batch, non-confirming tools inside a SINGLE undo step. If `stop_on_error` is true (default) and any step fails, all changes made by earlier steps are rolled back cleanly and the failing step index + error are returned.",
+            properties: || {
+                json!({
+                    "operations": {
+                        "type": "array",
+                        "description": "Ordered list of tool calls: [{\"tool\": \"add_track\", \"arguments\": {...}}, ...].",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "tool": {"type": "string"},
+                                "arguments": {"type": "object"}
+                            },
+                            "required": ["tool"]
+                        }
+                    },
+                    "stop_on_error": arg("boolean", "Stop and roll back on the first failing operation (default true)."),
+                })
+            },
+            required: &["operations"],
+            kind: Kind::Edit,
+            run: batch,
+        },
+        Tool {
             name: "undo",
             title: "Undo",
-            description: "Undoes the last edit (the agent's or the user's).",
-            properties: || json!({}),
+            description: "Undoes the last edit (or up to `count` edits, 1-50).",
+            properties: || json!({"count": arg("integer", "How many undo steps to revert (1-50, default 1).")}),
             required: &[],
             kind: Kind::Edit,
             run: undo,
@@ -130,11 +306,20 @@ pub(super) fn tools() -> Vec<Tool> {
         Tool {
             name: "redo",
             title: "Redo",
-            description: "Redoes the last edit undone.",
-            properties: || json!({}),
+            description: "Redoes the last edit undone (or up to `count` edits, 1-50).",
+            properties: || json!({"count": arg("integer", "How many redo steps to reapply (1-50, default 1).")}),
             required: &[],
             kind: Kind::Edit,
             run: redo,
+        },
+        Tool {
+            name: "history_info",
+            title: "Undo/redo history info",
+            description: "Inspects the undo/redo stack state: can_undo, can_redo, undo_depth, next undo/redo labels, revision, edit count, and dirty flag.",
+            properties: || json!({}),
+            required: &[],
+            kind: Kind::Read,
+            run: history_info,
         },
         Tool {
             name: "project_json",

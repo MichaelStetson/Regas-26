@@ -31,7 +31,7 @@ pub(crate) mod scene;
 
 /// The Animation list: each animation's name as a `.veg` keeps it, and
 /// as the list shows it. "None" first: the text stays still.
-pub(crate) const ANIMATIONS: [(&CStr, &CStr); 51] = [
+pub(crate) const ANIMATIONS: [(&CStr, &CStr); 56] = [
     (c"_None", c"None"),
     (c"_Title01", c"Title01"),
     (c"_Title02", c"Title02"),
@@ -83,6 +83,11 @@ pub(crate) const ANIMATIONS: [(&CStr, &CStr); 51] = [
     (c"_Slide", c"Slide"),
     (c"_Speedy", c"Speedy"),
     (c"_Twist_In", c"Twist In"),
+    (c"_Wave_Bounce", c"Wave Bounce"),
+    (c"_Arc_Scatter", c"Arc Scatter"),
+    (c"_Typewriter_Fade", c"Typewriter Fade"),
+    (c"_Recede_Fade", c"Recede Fade"),
+    (c"_Wide_Echo_Pulse", c"Wide Echo Pulse"),
 ];
 
 /// The name of no animation.
@@ -350,6 +355,9 @@ pub(crate) struct Path {
     /// Past its end the letters come back at its start.
     pub wrap: bool,
     pub position: f64,
+    /// When true, the path's X coordinates (in `0..=10`) stretch to fit the
+    /// text's actual width so an arch stays centered for any text length.
+    pub fit_width: bool,
 }
 
 /// A point of a path and its handles: each `[in, at, out]`.

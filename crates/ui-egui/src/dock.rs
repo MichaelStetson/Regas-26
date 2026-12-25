@@ -819,37 +819,91 @@ fn style(ui: &Ui, at_bottom: bool) -> Style {
     style.tab_bar.at_bottom = at_bottom;
     style.tab_bar.shrink_titles_on_overflow = true;
     style.tab_bar.bg_fill = bar;
-    style.tab_bar.hline_color = bar;
-    let t = &mut style.tab;
-    for s in [
-        &mut t.active,
-        &mut t.inactive,
-        &mut t.focused,
-        &mut t.hovered,
-        &mut t.inactive_with_kb_focus,
-        &mut t.active_with_kb_focus,
-        &mut t.focused_with_kb_focus,
-    ] {
-        s.bg_fill = bar;
-        s.outline_color = Color32::TRANSPARENT;
-        s.corner_radius = CornerRadius::ZERO;
-        s.text_color = theme::text_strong();
+    if theme::is_legacy() {
+        style.tab_bar.hline_color = theme::separator();
+        let tab_r = if at_bottom {
+            CornerRadius {
+                nw: 0,
+                ne: 0,
+                sw: 2,
+                se: 2,
+            }
+        } else {
+            CornerRadius {
+                nw: 2,
+                ne: 2,
+                sw: 0,
+                se: 0,
+            }
+        };
+        let inactive_bg = bar.lerp_to_gamma(theme::panel(), 0.32);
+        let t = &mut style.tab;
+        for s in [
+            &mut t.active,
+            &mut t.focused,
+            &mut t.active_with_kb_focus,
+            &mut t.focused_with_kb_focus,
+        ] {
+            s.bg_fill = theme::panel();
+            s.outline_color = theme::separator();
+            s.corner_radius = tab_r;
+            s.text_color = theme::text_strong();
+        }
+        for s in [&mut t.inactive, &mut t.inactive_with_kb_focus] {
+            s.bg_fill = inactive_bg;
+            s.outline_color = theme::separator().gamma_multiply(0.75);
+            s.corner_radius = tab_r;
+            s.text_color = theme::text_dim();
+        }
+        t.hovered.bg_fill = theme::hover();
+        t.hovered.outline_color = theme::separator();
+        t.hovered.corner_radius = tab_r;
+        t.hovered.text_color = theme::text();
+        t.active_strong = true;
+        t.active_line = Stroke::new(2.0, theme::selection());
+        t.close_on_active_only = true;
+        t.spacing = 3.0;
+        t.tab_body.bg_fill = theme::panel();
+        t.tab_body.stroke = Stroke::new(1.0, theme::separator());
+        style.buttons.close_tab_color = theme::text_dim();
+        style.buttons.close_tab_active_color = theme::text_strong();
+        style.buttons.close_tab_bg_fill = theme::hover();
+        style.separator.color_idle = bar;
+        style.separator.color_hovered = theme::selection();
+        style.separator.width = 5.0;
+    } else {
+        style.tab_bar.hline_color = bar;
+        let t = &mut style.tab;
+        for s in [
+            &mut t.active,
+            &mut t.inactive,
+            &mut t.focused,
+            &mut t.hovered,
+            &mut t.inactive_with_kb_focus,
+            &mut t.active_with_kb_focus,
+            &mut t.focused_with_kb_focus,
+        ] {
+            s.bg_fill = bar;
+            s.outline_color = Color32::TRANSPARENT;
+            s.corner_radius = CornerRadius::ZERO;
+            s.text_color = theme::text_strong();
+        }
+        t.inactive.text_color = theme::text_dim();
+        t.inactive_with_kb_focus.text_color = theme::text_dim();
+        t.hovered.text_color = theme::text();
+        t.active_strong = true;
+        t.active_line = Stroke::new(1.5, theme::text_strong());
+        t.close_on_active_only = true;
+        t.spacing = 10.0;
+        t.tab_body.bg_fill = theme::panel();
+        t.tab_body.stroke = Stroke::NONE;
+        style.buttons.close_tab_color = theme::text_dim();
+        style.buttons.close_tab_active_color = theme::text_strong();
+        style.buttons.close_tab_bg_fill = theme::hover();
+        style.separator.color_idle = bar;
+        style.separator.color_hovered = theme::banana_dim();
+        style.separator.width = 4.0;
     }
-    t.inactive.text_color = theme::text_dim();
-    t.inactive_with_kb_focus.text_color = theme::text_dim();
-    t.hovered.text_color = theme::text();
-    t.active_strong = true;
-    t.active_line = Stroke::new(1.5, theme::text_strong());
-    t.close_on_active_only = true;
-    t.spacing = 10.0;
-    t.tab_body.bg_fill = theme::panel();
-    t.tab_body.stroke = Stroke::NONE;
-    style.buttons.close_tab_color = theme::text_dim();
-    style.buttons.close_tab_active_color = theme::text_strong();
-    style.buttons.close_tab_bg_fill = theme::hover();
-    style.separator.color_idle = bar;
-    style.separator.color_hovered = theme::banana_dim();
-    style.separator.width = 4.0;
     // A tab dragged, as Premiere's and Resolve's windows dock: the room it
     // would take lit up as the pointer moves (the middle of a window: a tab
     // beside its own; a side: a window of its own there), the window under

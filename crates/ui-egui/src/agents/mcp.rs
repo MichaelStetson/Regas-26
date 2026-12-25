@@ -30,18 +30,21 @@ pub(crate) const AI_EDITING_GUIDE: &str = include_str!("../../../../AI_EDITING.m
 
 const GUIDE_URI: &str = "regas://guide/ai-editing";
 const QUICKSTART_URI: &str = "regas://guide/quickstart";
+const PROJECT_SUMMARY_URI: &str = "regas://project/summary";
+const EFFECTS_CATALOG_URI: &str = "regas://effects/catalog";
 
 const QUICKSTART_GUIDE: &str = "\
 # Regas MCP Quickstart\n\
-1. Read `regas://guide/ai-editing` before complex edits.\n\
+1. Read `regas://guide/ai-editing` before complex edits, and `regas://project/summary` or `regas://effects/catalog` for live state.\n\
 2. Headless: call `new_project` (or `open_project`) first, `save_project` at the end.\n\
 3. Use `set_project_settings` with `resample: \"frame_blend\"` for smooth high-fps -> 60fps export.\n\
-4. Tracks are 0-indexed top-to-bottom: Track 0 = video, Track 1 = clip audio/SFX, Track 2 = music.\n\
-5. `import_media` adds to Project Media; `add_event` places trimmed slices (`at`, `length`, `media_offset`).\n\
-6. Overlap consecutive video clips by 0.25-0.30s before calling `set_transition`.\n\
-7. For lyric/neon gaming montages, use the 1-call high-level tools: `detect_beats`, `add_lyric_sequence`, `add_pip_chorus_drop`, `add_beat_impact`, and `apply_montage_look`.\n\
-8. Always inspect parameter names with `get_effect` before `set_effect`, and visually check frames with `preview_frame`.\n\
-9. Call `list_render_templates` -> pick a `ready: true` NVENC/hardware template -> `render` -> poll `render_status`.\n";
+4. Inspect raw files with `probe_media`, `preview_media_frame`, `preview_strip`, `detect_silence`, `detect_scenes`, and `analyze_audio_peaks`.\n\
+5. Group multi-step edits in `batch` so they execute in ONE atomic undo step (with automatic rollback on error).\n\
+6. Use `insert_transition_between` for clean overlapping transitions, `set_pan_crop`/`set_track_motion` for 2D/3D framing, and `set_effect` batch `keyframes` with Bézier curves.\n\
+7. Use 1-call creator tools: `remove_silence`, `apply_voice_polish`, `configure_ducking`, `normalize_loudness`, `import_subtitles`, `youtube_chapters`, `beat_sync_clips`, `detect_beats`, `add_lyric_sequence`, `add_pip_chorus_drop`, `add_beat_impact`, and `apply_montage_look`.\n\
+8. Always inspect parameter names with `get_effect` (or `list_effect_presets`) and check installed fonts with `list_fonts`.\n\
+9. Visually QA your timeline with `preview_strip` / `preview_frame` and run `diagnose_project` before export.\n\
+10. Call `list_render_templates` -> pick a `ready: true` NVENC/hardware template -> `render_wait` (or `render` + `render_status`).\n";
 
 /// What an agent is told at the handshake: how Regas's tools work.
 const INSTRUCTIONS: &str = "Regas is a native Rust video editor. Read the MCP resource \
@@ -201,7 +204,7 @@ fn one(backend: &mut dyn Backend, session: &mut Session, message: Value) -> Opti
         }
         "resources/list" => result(id, json!({"resources": resources_list()})),
         "resources/templates/list" => result(id, json!({"resourceTemplates": []})),
-        "resources/read" => match read_resource(&params) {
+        "resources/read" => match read_resource(backend, &params) {
             Ok(v) => result(id, v),
             Err(msg) => error(id, INVALID_PARAMS, &msg),
         },
@@ -214,7 +217,7 @@ fn one(backend: &mut dyn Backend, session: &mut Session, message: Value) -> Opti
     })
 }
 
-/// MCP resources exposing Regas's embedded AI editing guides.
+/// MCP resources exposing Regas's embedded guides and live project/catalog views.
 fn resources_list() -> Value {
     json!([
         {
@@ -228,26 +231,81 @@ fn resources_list() -> Value {
             "uri": QUICKSTART_URI,
             "name": "quickstart",
             "title": "Regas MCP Quickstart",
-            "description": "Short 8-point checklist for editing videos cleanly in Regas via MCP.",
+            "description": "Short 10-point checklist for editing videos cleanly in Regas via MCP.",
             "mimeType": "text/markdown",
+        },
+        {
+            "uri": PROJECT_SUMMARY_URI,
+            "name": "project-summary",
+            "title": "Live Project Summary",
+            "description": "Live JSON snapshot of the open project's settings, tracks, events, media, markers, and regions.",
+            "mimeType": "application/json",
+        },
+        {
+            "uri": EFFECTS_CATALOG_URI,
+            "name": "effects-catalog",
+            "title": "Grouped Effects Catalog",
+            "description": "Live JSON catalog of every available video FX, audio FX, transition, and generator grouped by kind.",
+            "mimeType": "application/json",
         },
     ])
 }
 
-fn read_resource(params: &Value) -> Result<Value, String> {
+fn read_resource(backend: &mut dyn Backend, params: &Value) -> Result<Value, String> {
     let uri = params
         .get("uri")
         .and_then(Value::as_str)
         .ok_or_else(|| "missing resource uri".to_string())?;
-    let text = match uri {
-        GUIDE_URI => AI_EDITING_GUIDE,
-        QUICKSTART_URI => QUICKSTART_GUIDE,
+    let (mime, text) = match uri {
+        GUIDE_URI => ("text/markdown", AI_EDITING_GUIDE.to_string()),
+        QUICKSTART_URI => ("text/markdown", QUICKSTART_GUIDE.to_string()),
+        PROJECT_SUMMARY_URI => {
+            let mut a = Map::new();
+            a.insert("detail".into(), Value::Bool(true));
+            let out = backend.call("project_info", &a)?;
+            let body = serde_json::to_string_pretty(&out.value).unwrap_or_default();
+            ("application/json", body)
+        }
+        EFFECTS_CATALOG_URI => {
+            let out = backend.call("list_available_effects", &Map::new())?;
+            let mut video = Vec::new();
+            let mut audio = Vec::new();
+            let mut transition = Vec::new();
+            let mut generator = Vec::new();
+            if let Some(arr) = out.value.get("effects").and_then(Value::as_array) {
+                for item in arr {
+                    match item.get("kind").and_then(Value::as_str) {
+                        Some("video") => video.push(item.clone()),
+                        Some("audio") => audio.push(item.clone()),
+                        Some("transition") => transition.push(item.clone()),
+                        Some("generator") => generator.push(item.clone()),
+                        _ => {}
+                    }
+                }
+            }
+            let grouped = json!({
+                "counts": {
+                    "video": video.len(),
+                    "audio": audio.len(),
+                    "transition": transition.len(),
+                    "generator": generator.len(),
+                },
+                "video": video,
+                "audio": audio,
+                "transition": transition,
+                "generator": generator,
+            });
+            (
+                "application/json",
+                serde_json::to_string_pretty(&grouped).unwrap_or_default(),
+            )
+        }
         other => return Err(format!("unknown resource uri: {other}")),
     };
     Ok(json!({
         "contents": [{
             "uri": uri,
-            "mimeType": "text/markdown",
+            "mimeType": mime,
             "text": text,
         }]
     }))
@@ -290,6 +348,27 @@ fn prompts_list() -> Value {
                 {"name": "song", "description": "Full path to the song.", "required": true},
                 {"name": "lyrics", "description": "Optional LRC-timestamped lyrics or chorus lines.", "required": false},
                 {"name": "theme", "description": "Color palette: neon_magenta, cyber_cyan, ultraviolet, or gold_ember.", "required": false},
+            ],
+        },
+        {
+            "name": "story-documentary",
+            "title": "Edit a Story / Documentary Video",
+            "description": "Create a crisp storytelling & motion-graphics YouTube video with white-studio/dark-void emphasis title cards, 3D Polaroid showcases, punch-in zooms, silence removal, voice polish, auto-ducking, subtitles, and YouTube chapters.",
+            "arguments": [
+                {"name": "topic", "description": "Video topic or headline.", "required": true},
+                {"name": "clips", "description": "Full path(s) to narration, gameplay, or B-roll files.", "required": true},
+                {"name": "script", "description": "Optional narration script or key beat notes.", "required": false},
+            ],
+        },
+        {
+            "name": "ae-hyper-montage",
+            "title": "Edit an AE-Style Hyper Beat-Synced Montage",
+            "description": "Build a hyper-edited beat-synced lyric montage with Frame Blend, 600% velocity ramps, glowing WaveBounce/ArcScatter/WideGhost lyrics, AcidBokeh/WarpStreaks tilted PiP drops, TileWhip/ZoomPunch transitions, and color looks.",
+            "arguments": [
+                {"name": "clips", "description": "Full path(s) to high-FPS gameplay/action clips.", "required": true},
+                {"name": "song", "description": "Full path to the music track.", "required": true},
+                {"name": "lyrics", "description": "Optional LRC timestamps or lyric lines.", "required": false},
+                {"name": "theme", "description": "Palette: neon_magenta, cyber_cyan, ultraviolet, or gold_ember.", "required": false},
             ],
         },
         {
@@ -390,6 +469,59 @@ fn get_prompt(params: &Value) -> Result<Value, String> {
                     } else {
                         lyrics
                     },
+                ),
+            )
+        }
+        "story-documentary" => {
+            let topic = arg("topic");
+            let clips = arg("clips");
+            let script = arg("script");
+            (
+                "Storytelling & motion-graphics documentary workflow",
+                format!(
+                    "Edit a crisp YouTube storytelling / documentary video in Regas.\n\
+                     - Topic: {topic}\n\
+                     - Clips / voiceover: {clips}\n\
+                     - Script / notes: {}\n\n\
+                     Follow this pro storytelling pipeline:\n\
+                     1. Configure 1920x1080 @ 60fps (`new_project` or `switch_aspect_preset(preset: \"1080p60\")`) with `resample: \"frame_blend\"`.\n\
+                     2. Inspect raw files with `probe_media` and `preview_strip(media: ...)` before placing.\n\
+                     3. Tighten narration with `detect_silence` -> `remove_silence(ripple: true, grouped: true)`, then polish voice with `apply_voice_polish` and duck background music via `configure_ducking(floor_db: -14)`.\n\
+                     4. Build clean white-studio and dark-void chapter title cards using `org.regas.SolidColor` + `org.regas.TitlesText` (use inline emphasis color markup like `{{red:key word}}` and pick an installed font from `list_fonts`).\n\
+                     5. Create 3D Polaroid / tilted screenshot showcases using a video track with `composite_mode: \"3d_source_alpha\"` and `set_track_motion` (3D tilt + 2D drop shadow).\n\
+                     6. Add smooth punch-in zooms and camera pans on key beats using `set_pan_crop` batch `keyframes` with `curve: \"smooth\"`.\n\
+                     7. Add chapter markers (`add_marker`), generate `youtube_chapters`, optionally burn captions via `import_subtitles`, and level audio via `normalize_loudness(target_lufs: -14.0, add_limiter: true)`.\n\
+                     8. Run `diagnose_project` + `preview_strip` to verify zero gaps or issues, then export with `render_wait`.",
+                    if script.is_empty() { "(derive structure from clips)" } else { script },
+                ),
+            )
+        }
+        "ae-hyper-montage" => {
+            let clips = arg("clips");
+            let song = arg("song");
+            let lyrics = arg("lyrics");
+            let theme = if arg("theme").is_empty() {
+                "neon_magenta"
+            } else {
+                arg("theme")
+            };
+            (
+                "After Effects-style hyper beat-synced montage workflow",
+                format!(
+                    "Create an After Effects-style hyper-edited beat-synced montage in Regas.\n\
+                     - High-FPS clips: {clips}\n\
+                     - Song: {song}\n\
+                     - Theme: {theme}\n\
+                     - Lyrics: {}\n\n\
+                     Execute this high-impact pipeline:\n\
+                     1. Create 1920x1080 @ 60fps project with `resample: \"frame_blend\"` (linear-light sub-frame motion blur on 120/240/360fps footage).\n\
+                     2. Import clips & song; run `detect_beats(media: <song>, add_markers: true)` AND `analyze_audio_peaks(media: <song>)` to locate exact drops and loud hits.\n\
+                     3. Scan raw clips with `preview_strip(media: ...)` to pick peak-action slices, align cuts via `beat_sync_clips`, and author 600% speed-up -> slow-mo velocity ramps with `set_envelope(event: ..., kind: \"velocity\")`.\n\
+                     4. Connect major cuts using `insert_transition_between` with `org.regas.fx.TileWhip`, `org.regas.fx.ZoomPunch`, or `org.regas.fx.WhipPan` (0.25-0.30s overlaps).\n\
+                     5. On chorus drops, call `add_pip_chorus_drop(start, end, theme: \"{theme}\")` (paired with AcidBokeh / WarpStreaks backdrops and tilted 3D Track Motion framing).\n\
+                     6. Author glowing WaveBounce / ArcScatter / WideGhost kinetic lyrics with `add_lyric_sequence` (check `list_fonts` for bold/display fonts) and hit drops with `add_beat_impact`.\n\
+                     7. Apply cohesive color grade via `apply_montage_look(look: \"{theme}\")`, bundle repetitive edits inside `batch`, verify with `preview_strip` + `diagnose_project`, normalize with `normalize_loudness`, and export via `render_wait` with a ready NVENC template.",
+                    if lyrics.is_empty() { "(ask user or instrumental hits)" } else { lyrics },
                 ),
             )
         }

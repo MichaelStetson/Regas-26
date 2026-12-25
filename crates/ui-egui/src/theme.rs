@@ -12,6 +12,32 @@ use serde::{Deserialize, Serialize};
 use crate::egui::{self, Color32, CornerRadius, Stroke};
 use crate::i18n::{tr, trc};
 
+/// Options › Preferences › Display › "UI Style".
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UiStyle {
+    #[default]
+    Modern,
+    LegacyVegas17,
+}
+
+impl UiStyle {
+    pub const ALL: [UiStyle; 2] = [UiStyle::Modern, UiStyle::LegacyVegas17];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            UiStyle::Modern => tr("Modern (VEGAS 22)"),
+            UiStyle::LegacyVegas17 => tr("Legacy (VEGAS 17/18)"),
+        }
+    }
+
+    fn index(self) -> usize {
+        match self {
+            UiStyle::Modern => 0,
+            UiStyle::LegacyVegas17 => 1,
+        }
+    }
+}
+
 /// Options › Preferences › Display › "Interface Type".
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Interface {
@@ -39,12 +65,21 @@ impl Interface {
         }
     }
 
+    #[allow(dead_code)]
     pub fn palette(self) -> &'static Palette {
-        match self {
-            Interface::Dark => &DARK,
-            Interface::Medium => &MEDIUM,
-            Interface::Light => &LIGHT,
-            Interface::White => &WHITE,
+        self.palette_for(ui_style())
+    }
+
+    pub fn palette_for(self, style: UiStyle) -> &'static Palette {
+        match (style, self) {
+            (UiStyle::Modern, Interface::Dark) => &DARK,
+            (UiStyle::Modern, Interface::Medium) => &MEDIUM,
+            (UiStyle::Modern, Interface::Light) => &LIGHT,
+            (UiStyle::Modern, Interface::White) => &WHITE,
+            (UiStyle::LegacyVegas17, Interface::Dark) => &LEGACY_DARK,
+            (UiStyle::LegacyVegas17, Interface::Medium) => &LEGACY_MEDIUM,
+            (UiStyle::LegacyVegas17, Interface::Light) => &LEGACY_LIGHT,
+            (UiStyle::LegacyVegas17, Interface::White) => &LEGACY_WHITE,
         }
     }
 }
@@ -281,6 +316,178 @@ const WHITE: Palette = Palette {
     widget_text: rgb(0x151515),
 };
 
+/// Authentic VEGAS Pro 17 default dark palette: classic neutral steel/slate
+/// dark gray chrome (#303030–#3C3C3C), sunken dark wells (#1C1C1C), crisp
+/// #525252 dividers, and classic steel cyan-blue (#428CD4 / #56A4EC) accent.
+const LEGACY_DARK: Palette = Palette {
+    light: false,
+    banana: rgb(0x56A4EC),
+    banana_dim: rgb(0x2E5C8A),
+    bg: rgb(0x2A2A2A),
+    panel: rgb(0x343434),
+    panel_dark: rgb(0x1C1C1C),
+    hover: rgb(0x464646),
+    separator: rgb(0x525252),
+    knob: rgb(0xD0D0D0),
+    track_video: rgb(0x2B2D30),
+    track_audio: rgb(0x2D2A2B),
+    text: rgb(0xE6E6E6),
+    text_dim: rgb(0xA6A6A6),
+    text_disabled: rgb(0x6E6E6E),
+    text_strong: rgb(0xFFFFFF),
+    cursor: rgb(0xFFFFFF),
+    snap: rgb(0x66B8F5),
+    loop_bar: rgb(0x4F98E0),
+    loop_band: rgb(0x3B3B3B),
+    loop_band_hover: rgb(0x494949),
+    loop_strip: rgb(0x4F8CC9),
+    loop_handle: rgb(0xE8C440),
+    loop_tint: Color32::from_rgba_premultiplied(11, 22, 32, 36),
+    loop_below: rgb(0x2F5275),
+    marker: rgb(0xF09B38),
+    region: rgb(0x5AC278),
+    error: rgb(0xFF7B70),
+    header_selected: rgb(0x464B52),
+    header_selected_focused: rgb(0x345274),
+    tab_on: rgb(0x3874B0),
+    selection: rgb(0x428CD4),
+    check_border: rgb(0x8A8A8A),
+    faint_line: Color32::from_rgba_premultiplied(16, 16, 16, 16),
+    grid: rgb(0x4C4C4C),
+    widget: rgb(0x404040),
+    widget_hover: rgb(0x4E4E4E),
+    widget_open: rgb(0x282828),
+    widget_text: rgb(0xE0E0E0),
+};
+
+/// Authentic VEGAS Pro 17 Medium slate palette.
+const LEGACY_MEDIUM: Palette = Palette {
+    light: false,
+    banana: rgb(0x6EC0FF),
+    banana_dim: rgb(0x3A6B9C),
+    bg: rgb(0x484848),
+    panel: rgb(0x565656),
+    panel_dark: rgb(0x3A3A3A),
+    hover: rgb(0x666666),
+    separator: rgb(0x747474),
+    knob: rgb(0xDCDCDC),
+    track_video: rgb(0x4C4F54),
+    track_audio: rgb(0x504B4D),
+    text: rgb(0xF4F4F4),
+    text_dim: rgb(0xC8C8C8),
+    text_disabled: rgb(0x888888),
+    text_strong: rgb(0xFFFFFF),
+    cursor: rgb(0xFFFFFF),
+    snap: rgb(0x7AD0FF),
+    loop_bar: rgb(0x5E9EE0),
+    loop_band: rgb(0x5E5E5E),
+    loop_band_hover: rgb(0x6C6C6C),
+    loop_strip: rgb(0x6098D0),
+    loop_handle: rgb(0xF0CA42),
+    loop_tint: Color32::from_rgba_premultiplied(12, 22, 31, 34),
+    loop_below: rgb(0x41668C),
+    marker: rgb(0xF5A54E),
+    region: rgb(0x6FD08C),
+    error: rgb(0xFF8C80),
+    header_selected: rgb(0x686D74),
+    header_selected_focused: rgb(0x4F6D8E),
+    tab_on: rgb(0x4282BE),
+    selection: rgb(0x4692DA),
+    check_border: rgb(0xB0B0B0),
+    faint_line: Color32::from_rgba_premultiplied(20, 20, 20, 20),
+    grid: rgb(0x727272),
+    widget: rgb(0x646464),
+    widget_hover: rgb(0x727272),
+    widget_open: rgb(0x4E4E4E),
+    widget_text: rgb(0xF2F2F2),
+};
+
+/// Authentic VEGAS Pro 17 Light slate palette.
+const LEGACY_LIGHT: Palette = Palette {
+    light: true,
+    banana: rgb(0x145096),
+    banana_dim: rgb(0x7CAAD4),
+    bg: rgb(0x989898),
+    panel: rgb(0xAAAAAA),
+    panel_dark: rgb(0x8C8C8C),
+    hover: rgb(0xBCBCBC),
+    separator: rgb(0x747474),
+    knob: rgb(0x444444),
+    track_video: rgb(0x9EA2A8),
+    track_audio: rgb(0xA49EA0),
+    text: rgb(0x101010),
+    text_dim: rgb(0x303030),
+    text_disabled: rgb(0x666666),
+    text_strong: rgb(0x000000),
+    cursor: rgb(0x000000),
+    snap: rgb(0x195E98),
+    loop_bar: rgb(0x3B72B8),
+    loop_band: rgb(0x9E9E9E),
+    loop_band_hover: rgb(0xAEAEAE),
+    loop_strip: rgb(0x8BB6E0),
+    loop_handle: rgb(0xB88A08),
+    loop_tint: Color32::from_rgba_premultiplied(7, 17, 28, 36),
+    loop_below: rgb(0x7FA4C8),
+    marker: rgb(0xB8620E),
+    region: rgb(0x23804A),
+    error: rgb(0x9E1C14),
+    header_selected: rgb(0xC0C4CA),
+    header_selected_focused: rgb(0x9AB4D4),
+    tab_on: rgb(0x88B8DC),
+    selection: rgb(0x3B82C8),
+    check_border: rgb(0x4C4C4C),
+    faint_line: Color32::from_black_alpha(26),
+    grid: rgb(0x727272),
+    widget: rgb(0xBDBDBD),
+    widget_hover: rgb(0xCCCCCC),
+    widget_open: rgb(0xA4A4A4),
+    widget_text: rgb(0x141414),
+};
+
+/// Authentic VEGAS Pro 17 White / classic light chrome palette.
+const LEGACY_WHITE: Palette = Palette {
+    light: true,
+    banana: rgb(0x1C68B8),
+    banana_dim: rgb(0x98C0E4),
+    bg: rgb(0xC6C6C6),
+    panel: rgb(0xD8D8D8),
+    panel_dark: rgb(0xBCBCBC),
+    hover: rgb(0xE8E8E8),
+    separator: rgb(0x9C9C9C),
+    knob: rgb(0x484848),
+    track_video: rgb(0xCAD0D6),
+    track_audio: rgb(0xD2CACD),
+    text: rgb(0x101010),
+    text_dim: rgb(0x3C3C3C),
+    text_disabled: rgb(0x828282),
+    text_strong: rgb(0x000000),
+    cursor: rgb(0x000000),
+    snap: rgb(0x1C68B8),
+    loop_bar: rgb(0x3D78C2),
+    loop_band: rgb(0xCECECE),
+    loop_band_hover: rgb(0xDCDCDC),
+    loop_strip: rgb(0x9CC4E8),
+    loop_handle: rgb(0xB88A08),
+    loop_tint: Color32::from_rgba_premultiplied(8, 16, 26, 32),
+    loop_below: rgb(0xA6C4E2),
+    marker: rgb(0xB8620E),
+    region: rgb(0x23804A),
+    error: rgb(0x9E1C14),
+    header_selected: rgb(0xE8ECF0),
+    header_selected_focused: rgb(0xB4CCE8),
+    tab_on: rgb(0x9EC8E6),
+    selection: rgb(0x3D86D0),
+    check_border: rgb(0x5E5E5E),
+    faint_line: Color32::from_black_alpha(20),
+    grid: rgb(0x9E9E9E),
+    widget: rgb(0xE2E2E2),
+    widget_hover: rgb(0xEFEFEF),
+    widget_open: rgb(0xCECECE),
+    widget_text: rgb(0x141414),
+};
+
+/// The active UI style (an index in [`UiStyle::ALL`]).
+static UI_STYLE: AtomicU8 = AtomicU8::new(0);
 /// The interface type shown (an index in [`Interface::ALL`]).
 static INTERFACE: AtomicU8 = AtomicU8::new(0);
 /// Options › Preferences › Display › "Button Highlight Color" (RGBA).
@@ -290,6 +497,24 @@ static ICON_STRENGTH: AtomicU8 = AtomicU8::new(100);
 
 /// Regas's highlight of active toolbar buttons: dim electric blue.
 pub const DEFAULT_HIGHLIGHT: [u8; 4] = [0x1C, 0x5A, 0x94, 0xFF];
+
+pub fn set_ui_style(style: UiStyle) {
+    UI_STYLE.store(style.index() as u8, Ordering::Relaxed);
+}
+
+pub fn ui_style() -> UiStyle {
+    UiStyle::ALL[UI_STYLE.load(Ordering::Relaxed) as usize % UiStyle::ALL.len()]
+}
+
+/// Whether the classic VEGAS Pro 17 UI style is active.
+pub fn is_legacy() -> bool {
+    ui_style() == UiStyle::LegacyVegas17
+}
+
+/// Whether the active palette uses dark text on light panels.
+pub fn is_light() -> bool {
+    palette().light
+}
 
 pub fn set_interface(kind: Interface) {
     let i = Interface::ALL.iter().position(|&k| k == kind).unwrap_or(0);
@@ -342,9 +567,10 @@ fn palette() -> &'static Palette {
 /// Options › Preferences › Display: "Interface brightness" (Regas's own):
 /// the interface type's greys lighter (up to 40 %) or darker.
 static BRIGHTNESS: AtomicI8 = AtomicI8::new(0);
-/// The palettes made for a type and a brightness (−40 to 40), each once
-/// and kept for the program's life.
-static MADE: [[OnceLock<&'static Palette>; 81]; 4] = [const { [const { OnceLock::new() }; 81] }; 4];
+/// The palettes made for a UI style, interface type and brightness (−40 to 40),
+/// each once and kept for the program's life.
+static MADE: [[[OnceLock<&'static Palette>; 81]; 4]; 2] =
+    [const { [const { [const { OnceLock::new() }; 81] }; 4] }; 2];
 
 /// The brightness from now on, −40 to 40 (%).
 pub fn set_brightness(percent: i8) {
@@ -355,17 +581,23 @@ pub fn brightness() -> i8 {
     BRIGHTNESS.load(Ordering::Relaxed)
 }
 
-/// `kind`'s palette at `brightness` (%): its greys — backgrounds, panels,
-/// tracks, widgets, lines — toward white or black; text and accents as
-/// they are.
-pub fn shown(kind: Interface, brightness: i8) -> &'static Palette {
+/// `kind`'s palette for `style` at `brightness` (%): its greys —
+/// backgrounds, panels, tracks, widgets, lines — toward white or black;
+/// text and accents as they are.
+pub fn shown_for(style: UiStyle, kind: Interface, brightness: i8) -> &'static Palette {
     if brightness == 0 {
-        return kind.palette();
+        return kind.palette_for(style);
     }
+    let s = style.index();
     let i = Interface::ALL.iter().position(|&k| k == kind).unwrap_or(0);
     let b = brightness.clamp(-40, 40);
-    MADE[i % 4][(i32::from(b) + 40) as usize]
-        .get_or_init(|| Box::leak(Box::new(brightened(kind.palette(), b))))
+    MADE[s % 2][i % 4][(i32::from(b) + 40) as usize]
+        .get_or_init(|| Box::leak(Box::new(brightened(kind.palette_for(style), b))))
+}
+
+/// `kind`'s palette in the active UI style at `brightness` (%).
+pub fn shown(kind: Interface, brightness: i8) -> &'static Palette {
+    shown_for(ui_style(), kind, brightness)
 }
 
 /// `p` with its greys moved by `percent`: toward white (three quarters of
@@ -508,6 +740,15 @@ pub fn faint_line() -> Color32 {
 pub fn grid() -> Color32 {
     palette().grid
 }
+pub fn widget() -> Color32 {
+    palette().widget
+}
+pub fn widget_hover() -> Color32 {
+    palette().widget_hover
+}
+pub fn widget_open() -> Color32 {
+    palette().widget_open
+}
 
 /// The edit cursor and the selected events while Auto Ripple is on.
 pub fn ripple() -> Color32 {
@@ -535,6 +776,100 @@ pub fn clip_audio() -> Color32 {
 /// The bar over prerendered parts of the timeline.
 pub fn prerendered() -> Color32 {
     rgb(0x3A86FF)
+}
+
+/// Classic VEGAS 17 steel-blue accent strip on video track headers.
+pub fn legacy_video_track_strip() -> Color32 {
+    rgb(0x4E7EB5)
+}
+
+/// Classic VEGAS 17 crimson/rose accent strip on audio track headers.
+pub fn legacy_audio_track_strip() -> Color32 {
+    rgb(0xA84E5C)
+}
+
+/// Classic VEGAS 17 steel-blue video event header strip.
+pub fn legacy_video_event_header() -> Color32 {
+    rgb(0x5A8BC0)
+}
+
+/// Classic VEGAS 17 slate-blue video event body.
+pub fn legacy_video_event_body() -> Color32 {
+    rgb(0x334A66)
+}
+
+/// Classic VEGAS 17 crimson/burgundy audio event body.
+pub fn legacy_audio_event_body() -> Color32 {
+    rgb(0x783641)
+}
+
+/// Classic VEGAS 17 rose-crimson audio event header strip.
+pub fn legacy_audio_event_header() -> Color32 {
+    rgb(0xA64B58)
+}
+
+/// Classic VEGAS 17 light rose/cream audio waveform color.
+pub fn legacy_audio_waveform() -> Color32 {
+    rgb(0xE8B4BC)
+}
+
+/// Subtle lighter top stop for classic VEGAS 17 chrome gradients.
+pub fn chrome_grad_top(base: Color32) -> Color32 {
+    if is_light() {
+        base.lerp_to_gamma(Color32::WHITE, 0.14)
+    } else {
+        base.lerp_to_gamma(Color32::WHITE, 0.08)
+    }
+}
+
+/// Subtle darker bottom stop for classic VEGAS 17 chrome gradients.
+pub fn chrome_grad_bottom(base: Color32) -> Color32 {
+    if is_light() {
+        base.lerp_to_gamma(Color32::BLACK, 0.08)
+    } else {
+        base.lerp_to_gamma(Color32::BLACK, 0.16)
+    }
+}
+
+/// Paints a smooth vertical gradient filling `rect` from `top` to `bottom`.
+pub fn paint_vgrad(painter: &egui::Painter, rect: egui::Rect, top: Color32, bottom: Color32) {
+    if rect.width() <= 0.0 || rect.height() <= 0.0 {
+        return;
+    }
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(rect.left_top(), top);
+    mesh.colored_vertex(rect.right_top(), top);
+    mesh.colored_vertex(rect.right_bottom(), bottom);
+    mesh.colored_vertex(rect.left_bottom(), bottom);
+    mesh.add_triangle(0, 1, 2);
+    mesh.add_triangle(0, 2, 3);
+    painter.add(egui::Shape::mesh(mesh));
+}
+
+/// Paints a classic 1 px beveled border around `rect`: light top/left and
+/// dark bottom/right when raised (`sunken == false`), reversed when sunken.
+pub fn paint_bevel_rect(painter: &egui::Painter, rect: egui::Rect, sunken: bool) {
+    if rect.width() < 2.0 || rect.height() < 2.0 {
+        return;
+    }
+    let hi = if is_light() {
+        Color32::from_white_alpha(135)
+    } else {
+        Color32::from_white_alpha(34)
+    };
+    let lo = if is_light() {
+        Color32::from_black_alpha(90)
+    } else {
+        Color32::from_black_alpha(135)
+    };
+    let (tl, br) = if sunken { (lo, hi) } else { (hi, lo) };
+    let r = rect.shrink(0.5);
+    let top_left = Stroke::new(1.0, tl);
+    let bot_right = Stroke::new(1.0, br);
+    painter.line_segment([r.left_top(), r.right_top()], top_left);
+    painter.line_segment([r.left_top(), r.left_bottom()], top_left);
+    painter.line_segment([r.left_bottom(), r.right_bottom()], bot_right);
+    painter.line_segment([r.right_top(), r.right_bottom()], bot_right);
 }
 
 /// Sets egui's style from the interface type shown.
@@ -585,7 +920,17 @@ pub fn apply_kind(ctx: &egui::Context, kind: Interface) {
         w.open.bg_stroke = Stroke::new(1.0, p.selection);
         w.open.fg_stroke = Stroke::new(1.0, p.text);
         v.slider_trailing_fill = true;
-        let r = CornerRadius::ZERO;
+        let legacy = is_legacy();
+        let r = if legacy {
+            CornerRadius::same(2)
+        } else {
+            CornerRadius::ZERO
+        };
+        if legacy {
+            v.window_stroke = Stroke::new(1.0, p.separator);
+            w.inactive.bg_stroke = Stroke::new(1.0, p.separator);
+            w.hovered.bg_stroke = Stroke::new(1.0, p.banana);
+        }
         v.window_corner_radius = r;
         v.menu_corner_radius = r;
         w.noninteractive.corner_radius = r;
@@ -691,5 +1036,57 @@ mod tests {
             shown(Interface::Light, 99),
             shown(Interface::Light, 40)
         ));
+    }
+
+    #[test]
+    fn legacy_vegas17_palettes_meet_wcag_contrast_and_cache_brightness() {
+        fn lum(c: Color32) -> f32 {
+            let f = |v: u8| {
+                let v = v as f32 / 255.0;
+                if v <= 0.03928 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            let [r, g, b, _] = c.to_array();
+            0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+        }
+        fn contrast(a: Color32, b: Color32) -> f32 {
+            let (x, y) = (lum(a), lum(b));
+            (x.max(y) + 0.05) / (x.min(y) + 0.05)
+        }
+        for kind in Interface::ALL {
+            let p = kind.palette_for(UiStyle::LegacyVegas17);
+            for (what, fg, bg, least) in [
+                ("text on panels", p.text, p.panel, 4.5),
+                ("text on dark panels", p.text, p.panel_dark, 4.5),
+                ("dim text on panels", p.text_dim, p.panel, 3.0),
+                ("button text", p.widget_text, p.widget, 4.5),
+                ("accent text", p.banana, p.panel, 3.0),
+                ("the cursor on the tracks", p.cursor, p.track_video, 3.0),
+            ] {
+                let c = contrast(fg, bg);
+                assert!(c >= least, "LegacyVegas17/{kind:?}: {what} {c:.2}");
+            }
+        }
+        // Distinct from Modern dark charcoal.
+        assert_ne!(
+            Interface::Dark.palette_for(UiStyle::Modern).panel,
+            Interface::Dark.palette_for(UiStyle::LegacyVegas17).panel
+        );
+        // Brightness cache is independent per UI style.
+        let mod_bright = shown_for(UiStyle::Modern, Interface::Dark, 20);
+        let leg_bright = shown_for(UiStyle::LegacyVegas17, Interface::Dark, 20);
+        assert_ne!(mod_bright.panel, leg_bright.panel);
+        assert!(std::ptr::eq(
+            leg_bright,
+            shown_for(UiStyle::LegacyVegas17, Interface::Dark, 20)
+        ));
+        // UiStyle serde round-trip.
+        for style in UiStyle::ALL {
+            let json = serde_json::to_string(&style).unwrap();
+            assert_eq!(serde_json::from_str::<UiStyle>(&json).unwrap(), style);
+        }
     }
 }

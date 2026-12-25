@@ -521,9 +521,17 @@ pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
     let area = ui.available_rect_before_wrap();
     let nav = Rect::from_min_size(area.min, vec2(NAV_WIDTH, area.height()));
     let body = Rect::from_min_max(pos2(nav.right() + 6.0, area.top()), area.max);
-    let line = Stroke::new(1.0, theme::panel_dark());
-    for x in [nav.right() + 1.5, nav.right() + 4.5] {
-        ui.painter().vline(x, area.y_range(), line);
+    if theme::is_legacy() {
+        let p = ui.painter();
+        p.rect_filled(nav.shrink(0.5), 0.0, theme::bg());
+        theme::paint_bevel_rect(p, nav.shrink(0.5), true);
+        let line = Stroke::new(1.0, theme::separator());
+        p.vline(nav.right() + 3.0, area.y_range(), line);
+    } else {
+        let line = Stroke::new(1.0, theme::panel_dark());
+        for x in [nav.right() + 1.5, nav.right() + 4.5] {
+            ui.painter().vline(x, area.y_range(), line);
+        }
     }
     let mut left = ui.new_child(
         UiBuilder::new()
@@ -548,11 +556,26 @@ pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
 /// a dark line under it.
 fn header(ui: &mut egui::Ui, app: &mut BananaApp, cx: Option<&Cx>) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
-    ui.painter().hline(
-        row.x_range(),
-        row.bottom() - 0.5,
-        Stroke::new(1.0, theme::panel_dark()),
-    );
+    if theme::is_legacy() {
+        let base = theme::panel();
+        theme::paint_vgrad(
+            ui.painter(),
+            row,
+            theme::chrome_grad_top(base),
+            theme::chrome_grad_bottom(base),
+        );
+        ui.painter().hline(
+            row.x_range(),
+            row.bottom() - 0.5,
+            Stroke::new(1.0, theme::separator()),
+        );
+    } else {
+        ui.painter().hline(
+            row.x_range(),
+            row.bottom() - 0.5,
+            Stroke::new(1.0, theme::panel_dark()),
+        );
+    }
     let inner = row.shrink2(vec2(6.0, 0.0));
     let mut left = ui.new_child(
         UiBuilder::new()

@@ -1269,6 +1269,92 @@ pub fn list() -> Vec<Fx> {
                 (0.0, 0.0),
             )
         }),
+        fx(
+            "PolaroidFrame",
+            "Polaroid Frame",
+            "Frames the picture inside a floating 3D Polaroid card with a soft drop shadow.",
+        )
+        .num("border", "Border", 5.0, 0.5, 20.0)
+        .num("bottomChin", "Bottom Chin", 18.0, 1.0, 40.0)
+        .color("paperColor", "Paper Color", [0.97, 0.96, 0.93])
+        .angle("yaw", "Yaw", -12.0)
+        .angle("pitch", "Pitch", 4.0)
+        .angle("roll", "Roll", -4.0)
+        .within("scale", "Scale", 68.0, 10.0, 200.0)
+        .num("offsetX", "Offset X", 0.0, -100.0, 100.0)
+        .num("offsetY", "Offset Y", 0.0, -100.0, 100.0)
+        .pct("shadow", "Shadow", 65.0)
+        .preset(
+            "Hero Tilt",
+            &[
+                ("yaw", &[-12.0]),
+                ("pitch", &[4.0]),
+                ("roll", &[-4.0]),
+                ("scale", &[72.0]),
+                ("offsetX", &[0.0]),
+                ("offsetY", &[0.0]),
+                ("shadow", &[70.0]),
+            ],
+        )
+        .preset(
+            "Left Shelf",
+            &[
+                ("yaw", &[22.0]),
+                ("pitch", &[3.0]),
+                ("roll", &[-5.0]),
+                ("scale", &[48.0]),
+                ("offsetX", &[-52.0]),
+                ("offsetY", &[-4.0]),
+                ("shadow", &[65.0]),
+            ],
+        )
+        .preset(
+            "Center Shelf",
+            &[
+                ("yaw", &[0.0]),
+                ("pitch", &[2.0]),
+                ("roll", &[1.5]),
+                ("scale", &[54.0]),
+                ("offsetX", &[0.0]),
+                ("offsetY", &[3.0]),
+                ("shadow", &[75.0]),
+            ],
+        )
+        .preset(
+            "Right Shelf",
+            &[
+                ("yaw", &[-22.0]),
+                ("pitch", &[3.0]),
+                ("roll", &[5.0]),
+                ("scale", &[48.0]),
+                ("offsetX", &[52.0]),
+                ("offsetY", &[-4.0]),
+                ("shadow", &[65.0]),
+            ],
+        )
+        .draw(|b| {
+            let yaw = b.f64("yaw").to_radians() as f32;
+            let pitch = b.f64("pitch").to_radians() as f32;
+            let roll = b.a("roll");
+            let scale = b.k("scale");
+            let ox = b.k("offsetX") * b.at.shape * 0.5;
+            let oy = -b.k("offsetY") * 0.5;
+            let m = plane([ox, oy, 0.0], [yaw, pitch, roll], [scale; 2], [0.0; 2], 0.75);
+            let Some(inv) = inverse(m) else {
+                return b.run(k::FILL, &[b.src()], nums![0.0, 0.0, 0.0, 0.0], [0; 4]);
+            };
+            let sheen = yaw.sin() * 0.06 + pitch.sin() * 0.04;
+            let n = nums![
+                inv,
+                b.k("border"),
+                b.k("bottomChin"),
+                b.color("paperColor"),
+                b.k("shadow"),
+                scale,
+                sheen,
+            ];
+            b.run(k::POLAROID, &[b.src()], n, [0; 4])
+        }),
     ]
 }
 

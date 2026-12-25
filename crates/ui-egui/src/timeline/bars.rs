@@ -682,7 +682,14 @@ pub(crate) fn paint(
     let rgba = |c: [u8; 4]| egui::Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3]);
     let tc_back = own.background.map_or_else(theme::panel_dark, rgba);
     let tc_text = own.text.map_or_else(theme::text, rgba);
-    painter.rect_filled(l.tc_box, 0.0, tc_back);
+    if theme::is_legacy() {
+        painter.rect_filled(l.tc_box, 0.0, theme::panel());
+        let well = l.tc_box.shrink(2.0);
+        painter.rect_filled(well, 1.0, tc_back);
+        theme::paint_bevel_rect(painter, well, true);
+    } else {
+        painter.rect_filled(l.tc_box, 0.0, tc_back);
+    }
     for i in 0..5 {
         painter.circle_filled(
             pos2(l.tc_box.left() + 6.0, l.tc_box.top() + 8.0 + i as f32 * 4.0),
@@ -829,6 +836,13 @@ pub(crate) fn paint(
     }
     // The marker bar's ground (its flags come last, over the bars).
     painter.rect_filled(l.marker_bar, 0.0, theme::panel());
+    if theme::is_legacy() {
+        painter.hline(
+            l.marker_bar.x_range(),
+            l.marker_bar.bottom() - 0.5,
+            Stroke::new(1.0, theme::panel_dark()),
+        );
+    }
     // Tools › Selectively Prerender Video: a bar at the top over each part
     // that plays from its file.
     for r in prerendered {
@@ -844,7 +858,22 @@ pub(crate) fn paint(
     }
 
     // Régua.
-    painter.rect_filled(l.ruler, 0.0, theme::panel());
+    if theme::is_legacy() {
+        let base = theme::panel();
+        theme::paint_vgrad(
+            painter,
+            l.ruler,
+            theme::chrome_grad_top(base),
+            theme::chrome_grad_bottom(base),
+        );
+        painter.hline(
+            l.ruler.x_range(),
+            l.ruler.bottom() - 0.5,
+            Stroke::new(1.0, theme::separator()),
+        );
+    } else {
+        painter.rect_filled(l.ruler, 0.0, theme::panel());
+    }
     let rp = painter.with_clip_rect(l.ruler);
     let end = view.time_at(l, l.ruler.right());
     if app.effective_ruler_format() == crate::timefmt::RulerFormat::MeasuresBeats {

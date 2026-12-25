@@ -12,7 +12,7 @@ use super::Ease::{Auto, Fast, Linear, Slow, Smooth, Tangents};
 use super::*;
 
 /// The animations, in the Animation list's order ("None" aside).
-pub(super) const ALL: [&Animation; 50] = [
+pub(super) const ALL: [&Animation; 55] = [
     &TITLE01,
     &TITLE02,
     &TITLE03,
@@ -63,6 +63,11 @@ pub(super) const ALL: [&Animation; 50] = [
     &SLIDE,
     &SPEEDY,
     &TWIST_IN,
+    &WAVE_BOUNCE,
+    &ARC_SCATTER,
+    &TYPEWRITER_FADE,
+    &RECEDE_FADE,
+    &WIDE_ECHO_PULSE,
 ];
 
 const fn key(at: f64, value: f64, ease: Ease) -> Key {
@@ -3167,6 +3172,7 @@ const SCROLL: Animation = Animation {
             ],
             wrap: true,
             position: -2.0,
+            fit_width: false,
         }),
     },
     nodes: &[],
@@ -3205,6 +3211,7 @@ const SCROLL_LEFT: Animation = Animation {
             ],
             wrap: true,
             position: -2.0,
+            fit_width: false,
         }),
     },
     nodes: &[],
@@ -3383,6 +3390,7 @@ const SLIDE: Animation = Animation {
             ],
             wrap: false,
             position: -0.2372881355932206,
+            fit_width: false,
         }),
     },
     nodes: &[],
@@ -3469,6 +3477,301 @@ const TWIST_IN: Animation = Animation {
         },
         Row { at: Element::Block, property: Property::BlurDown, stagger: None,
             keys: &[key(0.0, 0.09328358208955222, Auto), key(0.2682926829268293, 0.0, Auto)],
+            waves: &[],
+        },
+    ],
+};
+
+/// Wave Bounce: smooth continuous per-character sinusoidal vertical wave,
+/// subtle tilt oscillation, and soft spring pop-in.
+#[rustfmt::skip]
+const WAVE_BOUNCE: Animation = Animation {
+    name: "_Wave_Bounce",
+    block: Template {
+        pivot: Pivot::At(Across::Middle, Down::Middle),
+        rotation: 0.0,
+        shear: [0.0, 0.0],
+        opacity: 1.0,
+        effects: Effects { blur_on: false, blur: [0.0, 0.0], glow_on: false, glow: 0.01 },
+        spacing_floor: false,
+        fade_selection: true,
+        selection: [0.0, 1.0],
+        path: None,
+    },
+    nodes: &[
+        Node { level: Level::Char, index: 0, attrs: Attrs {
+            offset: [0.0, -1.2], scale: [0.25, 0.25], opacity: 0.0,
+            pivot: Pivot::At(Across::Middle, Down::Middle),
+            ..Attrs::PLAIN
+        } },
+    ],
+    staggers: &[
+        Stagger { at: Element::Char(0, 0, 0), list: List::Chars,
+            duration: 0.16, shape: Some(&[
+                key(0.0, 0.0, Linear), key(1.0, 1.0, Linear),
+            ]),
+        },
+    ],
+    rows: &[
+        Row { at: Element::Char(0, 0, 0), property: Property::Opacity, stagger: Some(0),
+            keys: &[
+                key(0.0, 0.0, Fast), key(0.07, 1.0, Linear),
+                key(0.86, 1.0, Smooth), key(0.96, 0.0, Auto),
+            ],
+            waves: &[],
+        },
+        Row { at: Element::Char(0, 0, 0), property: Property::ScaleX, stagger: Some(0),
+            keys: &[
+                key(0.0, 0.25, Fast), key(0.09, 1.12, Smooth), key(0.18, 1.0, Linear),
+            ],
+            waves: &[spring(0.09, 0.18, 0.12, 0.5, 2.0, 0.45)],
+        },
+        Row { at: Element::Char(0, 0, 0), property: Property::ScaleY, stagger: Some(0),
+            keys: &[
+                key(0.0, 0.25, Fast), key(0.09, 1.12, Smooth), key(0.18, 1.0, Linear),
+            ],
+            waves: &[spring(0.09, 0.18, 0.12, 0.5, 2.0, 0.45)],
+        },
+        Row { at: Element::Char(0, 0, 0), property: Property::OffsetY, stagger: Some(0),
+            keys: &[
+                key(0.0, -1.2, Fast), key(0.09, 0.55, Linear), key(1.0, 0.55, Linear),
+            ],
+            // Damping 0.0 produces a continuous undamped cosine wave centered around 0.
+            waves: &[spring(0.08, 0.92, 0.55, 1.0, 3.5, 0.0)],
+        },
+        Row { at: Element::Char(0, 0, 0), property: Property::Rotation, stagger: Some(0),
+            keys: &[
+                key(0.0, -0.08, Smooth), key(0.09, 0.075, Linear), key(1.0, 0.075, Linear),
+            ],
+            waves: &[spring(0.08, 0.92, 0.075, 1.0, 3.5, 0.0)],
+        },
+    ],
+};
+
+/// Arc Scatter: curved arch baseline across the line, snappy spring pop-in,
+/// and gentle upward scatter/fade-out at the end.
+#[rustfmt::skip]
+const ARC_SCATTER: Animation = Animation {
+    name: "_Arc_Scatter",
+    block: Template {
+        pivot: Pivot::At(Across::Middle, Down::Middle),
+        rotation: 0.0,
+        shear: [0.0, 0.0],
+        opacity: 1.0,
+        effects: Effects { blur_on: false, blur: [0.0, 0.0], glow_on: false, glow: 0.01 },
+        spacing_floor: false,
+        fade_selection: true,
+        selection: [0.0, 1.0],
+        path: Some(&Path {
+            points: &[
+                PathPoint {
+                    x: [-2.0, 0.0, 2.8],
+                    y: [1.3, 0.75, -0.45],
+                },
+                PathPoint {
+                    x: [3.4, 5.0, 6.6],
+                    y: [-1.15, -1.15, -1.15],
+                },
+                PathPoint {
+                    x: [7.2, 10.0, 12.0],
+                    y: [-0.45, 0.75, 1.3],
+                },
+            ],
+            wrap: false,
+            position: 0.0,
+            fit_width: true,
+        }),
+    },
+    nodes: &[
+        Node { level: Level::Char, index: 0, attrs: Attrs {
+            scale: [0.05, 0.05], opacity: 0.0,
+            pivot: Pivot::At(Across::Middle, Down::Middle),
+            ..Attrs::PLAIN
+        } },
+    ],
+    staggers: &[
+        Stagger { at: Element::Char(0, 0, 0), list: List::Chars,
+            duration: 0.14, shape: Some(&[
+                key(0.0, 0.0, Linear), key(1.0, 1.0, Linear),
+            ]),
+        },
+    ],
+    rows: &[
+        Row { at: Element::Char(0, 0, 0), property: Property::Opacity, stagger: Some(0),
+            keys: &[
+                key(0.0, 0.0, Fast), key(0.06, 1.0, Linear),
+                key(0.72, 1.0, Smooth), key(0.90, 0.0, Auto),
+            ],
+            waves: &[],
+        },
+        Row { at: Element::Char(0, 0, 0), property: Property::ScaleX, stagger: Some(0),
+            keys: &[
+                key(0.0, 0.05, Fast), key(0.08, 1.16, Smooth), key(0.16, 1.0, Linear),
+                key(0.72, 1.0, Smooth), key(0.92, 1.15, Auto),
+            ],
+            waves: &[spring(0.08, 0.16, 0.14, 0.45, 2.5, 0.5)],
+        },
+        Row { at: Element::Char(0, 0, 0), property: Property::ScaleY, stagger: Some(0),
+            keys: &[
+                key(0.0, 0.05, Fast), key(0.08, 1.16, Smooth), key(0.16, 1.0, Linear),
+                key(0.72, 1.0, Smooth), key(0.92, 1.15, Auto),
+            ],
+            waves: &[spring(0.08, 0.16, 0.14, 0.45, 2.5, 0.5)],
+        },
+        Row { at: Element::Char(0, 0, 0), property: Property::OffsetY, stagger: Some(0),
+            keys: &[
+                key(0.0, -0.8, Fast), key(0.09, 0.0, Linear),
+                key(0.72, 0.0, Slow), key(0.92, 3.2, Auto),
+            ],
+            waves: &[jitter(0.72, 0.22, 1.1, 4.0, 2, &JITTER_42)],
+        },
+        Row { at: Element::Char(0, 0, 0), property: Property::Rotation, stagger: Some(0),
+            keys: &[
+                key(0.0, 0.0, Linear), key(0.72, 0.0, Smooth), key(0.92, 0.16, Auto),
+            ],
+            waves: &[jitter(0.72, 0.22, 0.28, 3.5, 2, &JITTER_420)],
+        },
+    ],
+};
+
+/// Typewriter Fade: crisp character-by-character sequential reveal with fast
+/// per-character fade-in for studio documentary narration.
+#[rustfmt::skip]
+const TYPEWRITER_FADE: Animation = Animation {
+    name: "_Typewriter_Fade",
+    block: Template {
+        pivot: Pivot::At(Across::Middle, Down::Middle),
+        rotation: 0.0,
+        shear: [0.0, 0.0],
+        opacity: 1.0,
+        effects: Effects { blur_on: false, blur: [0.0, 0.0], glow_on: false, glow: 0.01 },
+        spacing_floor: false,
+        fade_selection: true,
+        selection: [0.0, 1.0],
+        path: None,
+    },
+    nodes: &[
+        Node { level: Level::Char, index: 0, attrs: Attrs {
+            offset: [0.0, -0.18], opacity: 0.0,
+            pivot: Pivot::At(Across::Middle, Down::Middle),
+            ..Attrs::PLAIN
+        } },
+    ],
+    staggers: &[
+        Stagger { at: Element::Char(0, 0, 0), list: List::Chars,
+            duration: 0.62, shape: Some(&[
+                key(0.0, 0.0, Linear), key(1.0, 1.0, Linear),
+            ]),
+        },
+    ],
+    rows: &[
+        Row { at: Element::Char(0, 0, 0), property: Property::Opacity, stagger: Some(0),
+            keys: &[key(0.0, 0.0, Fast), key(0.045, 1.0, Linear)],
+            waves: &[],
+        },
+        Row { at: Element::Char(0, 0, 0), property: Property::OffsetY, stagger: Some(0),
+            keys: &[key(0.0, -0.18, Fast), key(0.045, 0.0, Linear)],
+            waves: &[],
+        },
+    ],
+};
+
+/// Recede Fade: enters crisp at full scale, holds cleanly, then smoothly
+/// scales down slightly while lifting upward and fading back into depth.
+#[rustfmt::skip]
+const RECEDE_FADE: Animation = Animation {
+    name: "_Recede_Fade",
+    block: Template {
+        pivot: Pivot::At(Across::Middle, Down::Middle),
+        rotation: 0.0,
+        shear: [0.0, 0.0],
+        opacity: 1.0,
+        effects: Effects { blur_on: false, blur: [0.0, 0.0], glow_on: false, glow: 0.01 },
+        spacing_floor: false,
+        fade_selection: true,
+        selection: [0.0, 1.0],
+        path: None,
+    },
+    nodes: &[],
+    staggers: &[
+        Stagger { at: Element::Line(0), list: List::Lines,
+            duration: 0.0, shape: None,
+        },
+    ],
+    rows: &[
+        Row { at: Element::Line(0), property: Property::Opacity, stagger: Some(0),
+            keys: &[
+                key(0.0, 1.0, Linear), key(0.58, 1.0, Smooth), key(0.95, 0.0, Auto),
+            ],
+            waves: &[],
+        },
+        Row { at: Element::Line(0), property: Property::ScaleX, stagger: Some(0),
+            keys: &[
+                key(0.0, 1.0, Linear), key(0.58, 1.0, Smooth), key(0.95, 0.80, Auto),
+            ],
+            waves: &[],
+        },
+        Row { at: Element::Line(0), property: Property::ScaleY, stagger: Some(0),
+            keys: &[
+                key(0.0, 1.0, Linear), key(0.58, 1.0, Smooth), key(0.95, 0.80, Auto),
+            ],
+            waves: &[],
+        },
+        Row { at: Element::Line(0), property: Property::OffsetY, stagger: Some(0),
+            keys: &[
+                key(0.0, 0.0, Linear), key(0.58, 0.0, Smooth), key(0.95, 2.2, Auto),
+            ],
+            waves: &[],
+        },
+    ],
+};
+
+/// Wide Echo Pulse: bold impactful scale punch-in (1.28 -> 1.0 overshoot
+/// settle) with smooth letter-spacing settle for chorus drops.
+#[rustfmt::skip]
+const WIDE_ECHO_PULSE: Animation = Animation {
+    name: "_Wide_Echo_Pulse",
+    block: Template {
+        pivot: Pivot::At(Across::Middle, Down::Middle),
+        rotation: 0.0,
+        shear: [0.0, 0.0],
+        opacity: 1.0,
+        effects: Effects { blur_on: false, blur: [0.0, 0.0], glow_on: false, glow: 0.01 },
+        spacing_floor: false,
+        fade_selection: true,
+        selection: [0.0, 1.0],
+        path: None,
+    },
+    nodes: &[],
+    staggers: &[
+        Stagger { at: Element::Line(0), list: List::Lines,
+            duration: 0.0, shape: None,
+        },
+    ],
+    rows: &[
+        Row { at: Element::Line(0), property: Property::ScaleX, stagger: Some(0),
+            keys: &[
+                key(0.0, 1.28, Fast), key(0.16, 0.97, Smooth), key(0.28, 1.0, Linear),
+            ],
+            waves: &[spring(0.14, 0.20, 0.03, 0.5, 2.0, 0.55)],
+        },
+        Row { at: Element::Line(0), property: Property::ScaleY, stagger: Some(0),
+            keys: &[
+                key(0.0, 1.28, Fast), key(0.16, 0.97, Smooth), key(0.28, 1.0, Linear),
+            ],
+            waves: &[spring(0.14, 0.20, 0.03, 0.5, 2.0, 0.55)],
+        },
+        Row { at: Element::Line(0), property: Property::Opacity, stagger: Some(0),
+            keys: &[
+                key(0.0, 0.0, Fast), key(0.04, 1.0, Linear),
+                key(0.88, 1.0, Smooth), key(0.98, 0.0, Auto),
+            ],
+            waves: &[],
+        },
+        Row { at: Element::Block, property: Property::Tracking, stagger: None,
+            keys: &[
+                key(0.0, 0.85, Fast), key(0.26, 0.0, Smooth), key(1.0, 0.0, Linear),
+            ],
             waves: &[],
         },
     ],

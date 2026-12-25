@@ -1010,6 +1010,8 @@ pub struct Prefs {
     pub button_highlight: [u8; 4],
     /// Display: "Interface Type".
     pub interface: crate::theme::Interface,
+    /// Display: "UI Style" (Modern VEGAS 22 or Legacy VEGAS 17).
+    pub ui_style: crate::theme::UiStyle,
     /// Display: "Automatically hide docking area", "Position tabs at top
     /// of docked windows", "Allow floating windows to dock (hold Ctrl to
     /// override)", "Use High DPI scaling (where available)", "Show system
@@ -1209,6 +1211,7 @@ impl Default for Prefs {
             interface_brightness: 0,
             button_highlight: crate::theme::DEFAULT_HIGHLIGHT,
             interface: crate::theme::Interface::Dark,
+            ui_style: crate::theme::UiStyle::Modern,
             auto_hide_dock: false,
             tabs_at_top: false,
             floating_dock: false,
@@ -1337,6 +1340,7 @@ impl Prefs {
         self.interface_brightness = d.interface_brightness;
         self.button_highlight = d.button_highlight;
         self.interface = d.interface;
+        self.ui_style = d.ui_style;
         self.auto_hide_dock = d.auto_hide_dock;
         self.tabs_at_top = d.tabs_at_top;
         self.floating_dock = d.floating_dock;
@@ -2251,12 +2255,28 @@ mod tests {
         assert!(old.high_dpi);
         // Default All puts the page back.
         p.interface = crate::theme::Interface::White;
+        p.ui_style = crate::theme::UiStyle::LegacyVegas17;
         p.track_colors[0] = [0, 0, 0, 255];
         p.reset_display();
         let d = Prefs::default();
         assert_eq!(p.interface, d.interface);
+        assert_eq!(p.ui_style, d.ui_style);
         assert_eq!(p.track_colors, d.track_colors);
         assert_eq!(p.envelope_colors, d.envelope_colors);
+    }
+
+    #[test]
+    fn ui_style_round_trips_and_defaults_to_modern_for_older_settings() {
+        let old: Prefs = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.ui_style, crate::theme::UiStyle::Modern);
+
+        let legacy = Prefs {
+            ui_style: crate::theme::UiStyle::LegacyVegas17,
+            ..Prefs::default()
+        };
+        let json = serde_json::to_string(&legacy).unwrap();
+        let back: Prefs = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.ui_style, crate::theme::UiStyle::LegacyVegas17);
     }
 
     #[test]

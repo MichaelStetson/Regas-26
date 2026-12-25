@@ -485,6 +485,11 @@ pub(crate) fn switches_items(
         cmd(
             ui,
             app,
+            Cmd::Resample(Some(bv_timeline::ResampleMode::ForceResample)),
+        );
+        cmd(
+            ui,
+            app,
             Cmd::Resample(Some(bv_timeline::ResampleMode::OpticalFlow)),
         );
         cmd(
@@ -753,14 +758,13 @@ fn tools_menu(ui: &mut Ui, app: &mut BananaApp) {
             app.open_montage_builder();
             ui.close();
         }
-        if ui.button(tr("Kinetic & Karaoke Lyrics Studio…")).clicked() {
-            app.open_lyric_studio();
-            ui.close();
-        }
-        if ui.button(tr("PiP Chorus Drop (Cosmic Backdrop)…")).clicked() {
-            app.open_pip_drop();
-            ui.close();
-        }
+        ui.separator();
+        cmd(ui, app, Cmd::StoryCardStudio);
+        cmd(ui, app, Cmd::PolaroidShowcase);
+        cmd(ui, app, Cmd::PunchZoomCallout);
+        ui.separator();
+        cmd(ui, app, Cmd::LyricStudio);
+        cmd(ui, app, Cmd::PipChorusDrop);
         sub(ui, tr("Add Beat Impact Hit"), true, |ui| {
             use crate::montage_kit::ImpactStyle;
             for style in ImpactStyle::ALL {

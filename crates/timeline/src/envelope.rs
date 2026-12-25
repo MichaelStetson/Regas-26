@@ -27,7 +27,7 @@ pub enum EnvelopeKind {
     /// ("Track Fade to Color"). Video only.
     FadeToColor,
     /// An event's speed (Insert/Remove Envelope › Velocity): 1 = 100 %, 0
-    /// holds the frame, below 0 plays backward (−100 % to 300 %). Video
+    /// holds the frame, below 0 plays backward (−100 % to 1000 %). Video
     /// events only.
     Velocity,
     /// How far an event's entrance transition has gone, 0–1 (without it, a
@@ -148,7 +148,7 @@ impl EnvelopeKind {
             | EnvelopeKind::MotionBlur
             | EnvelopeKind::FxParam { .. }
             | EnvelopeKind::FxBypass(_) => (0.0, 1.0),
-            EnvelopeKind::Velocity => (-1.0, 3.0),
+            EnvelopeKind::Velocity => (-1.0, 10.0),
             EnvelopeKind::Supersampling => (0.0, 8.0),
         }
     }
@@ -198,8 +198,8 @@ impl EnvelopeKind {
             | EnvelopeKind::MotionBlur
             | EnvelopeKind::FxParam { .. } => value.clamp(0.0, 1.0),
             EnvelopeKind::Supersampling => (value / 8.0).clamp(0.0, 1.0),
-            // −100 % at the bottom, 300 % at the top: 100 % in the middle.
-            EnvelopeKind::Velocity => ((value + 1.0) / 4.0).clamp(0.0, 1.0),
+            // −100 % at the bottom, 1000 % at the top.
+            EnvelopeKind::Velocity => ((value + 1.0) / 11.0).clamp(0.0, 1.0),
             EnvelopeKind::Mute | EnvelopeKind::FxBypass(_) => {
                 if value >= 0.5 {
                     1.0
@@ -221,7 +221,7 @@ impl EnvelopeKind {
             | EnvelopeKind::MotionBlur
             | EnvelopeKind::FxParam { .. } => u,
             EnvelopeKind::Supersampling => (u * 8.0).round(),
-            EnvelopeKind::Velocity => u * 4.0 - 1.0,
+            EnvelopeKind::Velocity => u * 11.0 - 1.0,
             EnvelopeKind::Mute | EnvelopeKind::FxBypass(_) => (u >= 0.5) as u8 as f32,
         }
     }
@@ -1476,6 +1476,16 @@ mod tests {
         p.set_envelope_curve(id, EnvelopeKind::Velocity, 0, KeyCurve::Smooth)
             .unwrap();
         assert!(near(shown(&p, id, 2.0), 22.0), "{}", shown(&p, id, 2.0));
+        // High-speed ramp up to 1000 % (10.0x) without capping at 300 %.
+        p.clip_mut(id).unwrap().source_in = s(10);
+        p.set_envelope_point(id, EnvelopeKind::Velocity, Tick::ZERO, 10.0)
+            .unwrap();
+        p.set_envelope_point(id, EnvelopeKind::Velocity, s(2), 10.0)
+            .unwrap();
+        assert!(near(shown(&p, id, 2.0), 30.0), "1000 %: 2 s travels 20 s");
+        assert_eq!(EnvelopeKind::Velocity.range(), (-1.0, 10.0));
+        assert!((EnvelopeKind::Velocity.from_unit(EnvelopeKind::Velocity.to_unit(10.0)) - 10.0).abs() < 1e-4);
+        assert!((EnvelopeKind::Velocity.from_unit(EnvelopeKind::Velocity.to_unit(5.0)) - 5.0).abs() < 1e-4);
         // Points stay within the event; the envelope goes as it came.
         p.set_envelope_point(id, EnvelopeKind::Velocity, s(30), 1.0)
             .unwrap();

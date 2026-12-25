@@ -429,15 +429,17 @@ pub fn builtin() -> Vec<Template> {
     let mut add = |t: Template| out.push(t);
     let r60 = FrameRate::FPS_60;
     let r5994 = FrameRate::FPS_59_94;
+    let r30 = FrameRate::FPS_30;
     let r2997 = FrameRate::FPS_29_97;
     let r23 = FrameRate::FPS_23_976;
     let aac = audio(48_000, 2, 16, false, 192_000);
 
     // Internet MP4: (w, h, rate, AVC bit rate, use cases).
-    let internet: [(u32, u32, FrameRate, u32, &[UseCase]); 21] = [
+    let internet: [(u32, u32, FrameRate, u32, &[UseCase]); 24] = [
         (1920, 1080, r60, 28_000_000, &[YouTube]),
         (1920, 1080, r5994, 20_000_000, &[YouTube]),
         (1920, 1080, FrameRate::FPS_50, 20_000_000, &[]),
+        (1920, 1080, r30, 18_000_000, &[YouTube]),
         (
             1920,
             1080,
@@ -448,9 +450,11 @@ pub fn builtin() -> Vec<Template> {
         (1920, 1080, FrameRate::FPS_25, 16_000_000, &[]),
         (1920, 1080, r23, 12_000_000, &[]),
         (2560, 1440, r60, 45_000_000, &[YouTube]),
+        (2560, 1440, r30, 30_000_000, &[YouTube]),
         (3840, 2160, r60, 68_000_000, &[YouTube]),
         (3840, 2160, r5994, 40_000_000, &[YouTube]),
         (3840, 2160, FrameRate::FPS_50, 40_000_000, &[]),
+        (3840, 2160, r30, 45_000_000, &[YouTube]),
         (3840, 2160, r2997, 30_000_000, &[YouTube]),
         (3840, 2160, FrameRate::FPS_25, 30_000_000, &[]),
         (3840, 2160, r23, 24_000_000, &[]),

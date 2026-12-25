@@ -1518,6 +1518,14 @@ impl TimelineView {
             pos2(l.lanes.left(), l.rate.bottom()),
         );
         ui.painter().rect_filled(edge, 0.0, theme::panel_dark());
+        if theme::is_legacy() {
+            let cx = edge.center().x.round() + 0.5;
+            ui.painter().vline(
+                cx,
+                edge.y_range(),
+                egui::Stroke::new(1.0, theme::separator()),
+            );
+        }
         let resp = ui.interact(
             edge,
             egui::Id::new("track-list-border"),

@@ -255,7 +255,17 @@ impl Welcome {
         painter.rect_filled(rect, 0.0, theme::panel_dark());
         // Single clean VEGAS-style top header bar: centered [R] Regas + right close button.
         let header = Rect::from_min_size(rect.min, vec2(rect.width(), HEADER_H));
-        painter.rect_filled(header, 0.0, Color32::from_rgb(0x12, 0x12, 0x12));
+        if theme::is_legacy() {
+            let base = theme::panel();
+            theme::paint_vgrad(
+                &painter,
+                header,
+                theme::chrome_grad_top(base),
+                theme::panel_dark(),
+            );
+        } else {
+            painter.rect_filled(header, 0.0, theme::panel_dark());
+        }
         paint_logo(&painter, header.center(), 26.0, 20.0, theme::text_strong());
         let close_rect = Rect::from_center_size(
             pos2(header.right() - 22.0, header.center().y),

@@ -590,3 +590,73 @@ fn k_prism(p: vec2<i32>) -> vec4<f32> {
     let light = 1.0 + pf(4u) * k * (cos(mid * 1.7 + 0.6) * 0.6 - ss(0.9, 1.0, within) * 0.5);
     return vec4<f32>(c.xyz * max(light, 0.0), c.w);
 }
+
+// Signed distance to a rounded rectangle centered at the origin with half-size `half`.
+fn polaroid_sdf(v: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
+    let c = min(r, min(half.x, half.y));
+    let q = abs(v) - half + vec2<f32>(c);
+    return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - c;
+}
+
+// Floating 3D-perspective Polaroid photo/video card with soft drop shadow.
+// f0-8: inverse homography from screen pos to local card space; f9: border;
+// f10: bottom chin; f11-13: paper color; f14: shadow strength; f15: card scale;
+// f16: 3D lighting sheen.
+fn k_polaroid(p: vec2<i32>) -> vec4<f32> {
+    let hw = max(P.shape * 0.5, 0.1);
+    let hh = 0.5;
+    let half = vec2<f32>(hw, hh);
+    let corner = 0.014;
+    let b = clamp(pf(9u), 0.002, min(hw * 0.42, 0.32));
+    let chin = clamp(pf(10u), 0.004, 0.62);
+    let left = -hw + b;
+    let right = max(left + 0.04, hw - b);
+    let top = -hh + b;
+    let bottom = max(top + 0.04, hh - chin);
+    let ph_half = vec2<f32>((right - left) * 0.5, (bottom - top) * 0.5);
+    let ph_mid = vec2<f32>((left + right) * 0.5, (top + bottom) * 0.5);
+    let paper_base = pf3(11u);
+    let sheen = pf(16u);
+    var sum = vec4<f32>(0.0);
+    for (var j = 0; j < 2; j++) {
+        for (var i = 0; i < 2; i++) {
+            let o = (vec2<f32>(f32(i), f32(j)) + vec2<f32>(0.5)) * 0.5 - vec2<f32>(0.5);
+            let q = pos(p) + o * px();
+            let w = pf(6u) * q.x + pf(7u) * q.y + pf(8u);
+            if w > 1e-5 {
+                let to = vec2<f32>(pf(0u) * q.x + pf(1u) * q.y + pf(2u), pf(3u) * q.x + pf(4u) * q.y + pf(5u)) / w;
+                let d_card = polaroid_sdf(to, half, corner);
+                if d_card <= 0.0 {
+                    let grad = 1.0 + sheen * (to.x / hw) - 0.025 * (to.y + 0.5);
+                    let paper = clamp(paper_base * grad, vec3<f32>(0.0), vec3<f32>(2.0));
+                    let d_ph = polaroid_sdf(to - ph_mid, ph_half, 0.003);
+                    if d_ph <= 0.0 {
+                        let u = clamp((to.x - left) / max(right - left, 1e-4), 0.0, 1.0);
+                        let v = clamp((to.y - top) / max(bottom - top, 1e-4), 0.0, 1.0);
+                        let pic = pic0_uv(vec2<f32>(u, v), 1);
+                        let inset = 1.0 - 0.12 * exp(d_ph * 90.0);
+                        let col = pic.xyz * inset + paper * (1.0 - pic.w);
+                        sum += vec4<f32>(col, 1.0);
+                    } else {
+                        let rim = 1.0 - 0.07 * exp(d_card * 140.0);
+                        sum += vec4<f32>(paper * rim, 1.0);
+                    }
+                }
+            }
+        }
+    }
+    let card = sum * 0.25;
+    let sh_str = clamp(pf(14u), 0.0, 1.0);
+    if sh_str > 0.0 {
+        let q_sh = pos(p) - vec2<f32>(0.022, 0.036) * max(pf(15u), 0.15);
+        let ws = pf(6u) * q_sh.x + pf(7u) * q_sh.y + pf(8u);
+        if ws > 1e-5 {
+            let sh_to = vec2<f32>(pf(0u) * q_sh.x + pf(1u) * q_sh.y + pf(2u), pf(3u) * q_sh.x + pf(4u) * q_sh.y + pf(5u)) / ws;
+            let sd = polaroid_sdf(sh_to, half, corner);
+            let soft_sh = (1.0 - ss(-0.02, 0.15, sd)) * 0.62 + (1.0 - ss(-0.01, 0.038, sd)) * 0.28;
+            let sh_a = clamp(soft_sh * sh_str, 0.0, 0.92);
+            return vec4<f32>(card.xyz, card.w + sh_a * (1.0 - card.w));
+        }
+    }
+    return card;
+}

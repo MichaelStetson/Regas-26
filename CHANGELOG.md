@@ -4,6 +4,29 @@ What changed in each public build of Regas. The
 [Releases page](https://github.com/MichaelStetson/Regas-26/releases) has the
 downloads, and each release's notes say how to install it.
 
+## 26.12.15 — 2026-12-25
+
+### Highlights — Storytelling & Hyper-Edit Studios, Legacy VEGAS 17/18 UI, Smart/Force Resample & Major MCP Upgrade
+- **Legacy (VEGAS 17/18) UI Style (`Options › Preferences › Display`)**:
+  - Toggle live between **Modern (VEGAS 22)** and **Legacy (VEGAS 17/18)** without restarting (works across all 4 interface themes and the brightness slider).
+  - Features classic VEGAS 17/18 steel/slate gray panels, two-row title bar and menu bar, framed raised dock tabs, beveled controls and scrollbars, classic steel-blue video / crimson audio track headers, sharp beveled clip headers, and recessed timecode & timeline readout boxes.
+- **VEGAS 15/17/18 Smart Resample & Force Resample for 240/360fps+ Footage (closes #2)**:
+  - Project Properties, Event Properties, and Right-Click › Switches now expose **Smart resample (Frame Blend)** (default) and **Force resample** alongside Optical Flow and Disable resample, with full `.veg` flag round-tripping.
+  - Raised linear-light multi-frame blending up to **32 sub-frames** per output frame (handling 240fps → 60fps, 360fps → 60/30fps, and 480–960fps → 30fps smoothly, including active Velocity envelopes) and added **1080p / 1440p / 4K 30 fps** YouTube render templates alongside 60 fps.
+- **Documentary & Storytelling Studio (`Tools › YouTuber Tools`)**:
+  - **Rich Inline Multi-Color Text & Rounded Pill Badges (`Titles & Text`)**: Per-range `color=#RRGGBB` and `bg=#RRGGBB` highlight pills, rounded-rectangle background corner radius & padding, plus `_Typewriter_Fade` and `_Recede_Fade` kinetic animations.
+  - **Storytelling Card Studio**: Create White Studio, Dark Void, or Gameplay Overlay cards with `{red:word}` / `{green:word}` / `{gold:word}` / `{pill:#hex:word}` inline highlight markup, optional Framed Gameplay Inset, and Polygon Iris Portal Wipe.
+  - **3D Polaroid Showcase (`org.regas.fx.PolaroidFrame`)**: New GPU+CPU 3D perspective Polaroid card filter (`Hero Tilt`, `Left/Center/Right Shelf` presets) + 1-click Hero Card or 3-Card 3D Shelf builder with highlighted captions.
+  - **Punch-In Zoom Callout**: 1-click keyframed ease-in → hold → ease-out Pan/Crop zoom onto any screen region.
+- **Hyper-Edit Montage Studio & New GPU FX**:
+  - **3 New GPU+CPU `org.regas.fx.*` Plugins**: `AcidBokeh` (neon metaball bokeh backdrop), `WarpStreaks` (hyper-speed neon streak backdrop), and `TileWhip` (seamless mirror-tile directional motion-blur whip transition with RGB spread and optional letterbox bars).
+  - **Upgraded Kinetic Lyrics, PiP Drops & Beat Impacts**: Added `_Wave_Bounce`, `_Arc_Scatter`, and `_Wide_Echo_Pulse` text animations, `Wave Bounce` / `Arc Scatter` / `Wide Ghost` lyric styles, per-run colored active-word `Karaoke`, `Ember Orange` & `Toxic Lime` themes/looks, `Acid Bokeh` & `Warp Streaks` PiP backdrops with tilt & curved warp, mid-clip `Tile Whip Hit` & `Ember Letterbox` impacts, and raised **Velocity Envelopes** to **+1000%** (`-100%` to `+1000%`).
+- **Major AI MCP Server Overhaul (+35 New Tools, Dynamic Resources & Prompts)**:
+  - **Atomic Transactions & History**: `batch` (single undo step + automatic rollback on error), `history_info`, multi-step `undo`/`redo`.
+  - **AI Eyes & Ears**: `preview_strip` (timestamp-labeled multi-frame contact sheet), `preview_media_frame`, `probe_media`, `detect_silence`, `remove_silence`, `detect_scenes`, `measure_loudness`, `normalize_loudness`, `analyze_audio_peaks`, `diagnose_project`, and `render_wait`.
+  - **Full Motion, Keyframing & Creator Control**: `get_pan_crop`/`set_pan_crop`, `get_track_motion`/`set_track_motion` (2D & 3D), batch Bézier keyframes + `remove_at` + `clone_unique`, `insert_transition_between` (plus single-undo fix on `set_transition`), `copy_effects`, `duplicate_event`, `close_gaps`, `list_effect_presets`/`apply_effect_preset`, `list_fonts`, `import_subtitles`/`export_subtitles`, `youtube_chapters`, `apply_voice_polish`, `switch_aspect_preset`, `beat_sync_clips`, `configure_ducking`, `set_video_bus`, `add_story_card`, `add_polaroid_showcase`, and `add_punch_zoom`.
+  - Added live `regas://project/summary` and `regas://effects/catalog` MCP resources, `story-documentary` and `ae-hyper-montage` prompts, and fully updated [AI_EDITING.md](AI_EDITING.md).
+
 ## 26.12.14 — 2026-12-14
 
 ### Fixes

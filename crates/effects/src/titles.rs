@@ -57,6 +57,10 @@ const ADVANCED: &CStr = c"advanced";
 const BACKGROUND: &CStr = c"background";
 /// The background only behind the text.
 const FIT_BACKGROUND: &CStr = c"fitBackgroundColor";
+/// Normalized corner roundness (0..=1) for the background box / pill badge.
+const BACKGROUND_CORNER_RADIUS: &CStr = c"backgroundCornerRadius";
+/// Extra horizontal/vertical padding (0..=1) around the fitted background pill.
+const BACKGROUND_PADDING: &CStr = c"backgroundPadding";
 /// The animation a `.veg`'s title had (hidden: kept for writing it back).
 const ANIMATION: &CStr = c"animationName";
 const TRACKING: &CStr = c"tracking";
@@ -126,6 +130,10 @@ pub(crate) struct Settings {
     /// [`ANCHORS`]' index.
     pub anchor: i32,
     pub background: [f64; 4],
+    /// Normalized corner roundness (0..=1) for the background box / pill badge.
+    pub background_corner_radius: f64,
+    /// Extra padding (0..=1) around the fitted background pill.
+    pub background_padding: f64,
     /// Between letters, [`UNIT`]s (times the scale).
     pub tracking: f64,
     /// The font's own kerning between pairs of letters.
@@ -147,7 +155,7 @@ pub(crate) struct Settings {
 
 /// A part of the text in a style of its own — Titles & Text's selected
 /// text: its characters `start..end` (in the text as typed) and the
-/// font, size, bold or italic it sets.
+/// font, size, bold, italic, fill color, or background highlight pill it sets.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Run {
     pub start: usize,
@@ -156,6 +164,23 @@ pub(crate) struct Run {
     pub size: Option<f64>,
     pub bold: Option<bool>,
     pub italic: Option<bool>,
+    pub color: Option<[f32; 4]>,
+    pub bg: Option<[f32; 4]>,
+}
+
+/// Parses `#RRGGBB` or `#RRGGBBAA` hex color into straight RGBA floats (`0.0..=1.0`).
+fn parse_hex_rgba(s: &str) -> Option<[f32; 4]> {
+    let hex = s.trim().strip_prefix('#')?;
+    let byte = |i: usize| {
+        u8::from_str_radix(hex.get(i..i + 2)?, 16)
+            .ok()
+            .map(|v| f32::from(v) / 255.0)
+    };
+    match hex.len() {
+        6 => Some([byte(0)?, byte(2)?, byte(4)?, 1.0]),
+        8 => Some([byte(0)?, byte(2)?, byte(4)?, byte(6)?]),
+        _ => None,
+    }
 }
 
 /// The runs the styles parameter holds: a line each, `start end
@@ -181,6 +206,8 @@ pub(crate) fn parse_runs(text: &str) -> Vec<Run> {
                     "size" => run.size = v.trim().parse().ok(),
                     "bold" => run.bold = on(v.trim()),
                     "italic" => run.italic = on(v.trim()),
+                    "color" => run.color = parse_hex_rgba(v),
+                    "bg" => run.bg = parse_hex_rgba(v),
                     _ => {}
                 }
             }
@@ -189,13 +216,15 @@ pub(crate) fn parse_runs(text: &str) -> Vec<Run> {
         .collect()
 }
 
-/// A character's style: its font, size, bold and italic.
+/// A character's style: its font, size, bold, italic, and optional color / bg pill.
 #[derive(Clone, Debug, PartialEq)]
 struct StyleKey {
     font: String,
     size: f64,
     bold: bool,
     italic: bool,
+    color: Option<[f32; 4]>,
+    bg: Option<[f32; 4]>,
 }
 
 /// `s`'s text as it is laid out — a carriage return before a line feed
@@ -207,6 +236,8 @@ fn styled_text(s: &Settings) -> (Vec<(char, usize)>, Vec<StyleKey>) {
         size: s.size,
         bold: s.bold,
         italic: s.italic,
+        color: None,
+        bg: None,
     };
     let mut keys = vec![base.clone()];
     let mut out = Vec::new();
@@ -228,6 +259,12 @@ fn styled_text(s: &Settings) -> (Vec<(char, usize)>, Vec<StyleKey>) {
             }
             if let Some(b) = r.italic {
                 k.italic = b;
+            }
+            if let Some(col) = r.color {
+                k.color = Some(col);
+            }
+            if let Some(bg) = r.bg {
+                k.bg = Some(bg);
             }
         }
         let st = match keys.iter().position(|x| *x == k) {
@@ -263,6 +300,8 @@ impl Default for Settings {
             location: [0.5, 0.5],
             anchor: 4,
             background: [0.0, 0.0, 0.0, 0.0],
+            background_corner_radius: 0.0,
+            background_padding: 0.0,
             tracking: 0.0,
             kerning: true,
             line_spacing: 1.0,
@@ -301,6 +340,8 @@ impl Settings {
             location: p(LOCATION).xy_at(time),
             anchor: p(ANCHOR).int_at(time),
             background: p(BACKGROUND).rgba_at(time),
+            background_corner_radius: p(BACKGROUND_CORNER_RADIUS).f64_at(time),
+            background_padding: p(BACKGROUND_PADDING).f64_at(time),
             tracking: p(TRACKING).f64_at(time),
             // Titles & Text always kerns.
             kerning: true,
@@ -381,6 +422,8 @@ fn with_fallbacks(
     keys: &[StyleKey],
     fonts: &mut Vec<Font>,
     sizes: &mut Vec<f64>,
+    colors: &mut Vec<Option<[f32; 4]>>,
+    bgs: &mut Vec<Option<[f32; 4]>>,
 ) {
     let missing: Vec<usize> = {
         let faces: Vec<Option<FontRef<'_>>> = fonts.iter().map(Font::face).collect();
@@ -431,6 +474,8 @@ fn with_fallbacks(
                     slant,
                 });
                 sizes.push(sizes.get(st).copied().unwrap_or_default());
+                colors.push(colors.get(st).copied().flatten());
+                bgs.push(bgs.get(st).copied().flatten());
                 added.push((k, fonts.len() - 1));
                 fonts.len() - 1
             }
@@ -445,9 +490,18 @@ fn laid_out(s: &Settings, w: f64, h: f64) -> Option<(Vec<Font>, Layout)> {
     let (mut chars, keys) = styled_text(s);
     let mut fonts = fonts_of(&keys, s)?;
     let mut sizes: Vec<f64> = keys.iter().map(|k| k.size).collect();
-    with_fallbacks(&mut chars, &keys, &mut fonts, &mut sizes);
+    let mut colors: Vec<Option<[f32; 4]>> = keys.iter().map(|k| k.color).collect();
+    let mut bgs: Vec<Option<[f32; 4]>> = keys.iter().map(|k| k.bg).collect();
+    with_fallbacks(
+        &mut chars,
+        &keys,
+        &mut fonts,
+        &mut sizes,
+        &mut colors,
+        &mut bgs,
+    );
     let faces = fonts.iter().map(Font::face).collect::<Option<Vec<_>>>()?;
-    let l = layout_styled(s, &faces, &sizes, &chars, w, h);
+    let l = layout_styled(s, &faces, &sizes, &colors, &bgs, &chars, w, h);
     drop(faces);
     Some((fonts, l))
 }
@@ -458,22 +512,34 @@ fn shaped(s: &Settings, h: f64) -> Option<(Vec<Font>, Shaped)> {
     let (mut chars, keys) = styled_text(s);
     let mut fonts = fonts_of(&keys, s)?;
     let mut sizes: Vec<f64> = keys.iter().map(|k| k.size).collect();
-    with_fallbacks(&mut chars, &keys, &mut fonts, &mut sizes);
+    let mut colors: Vec<Option<[f32; 4]>> = keys.iter().map(|k| k.color).collect();
+    let mut bgs: Vec<Option<[f32; 4]>> = keys.iter().map(|k| k.bg).collect();
+    with_fallbacks(
+        &mut chars,
+        &keys,
+        &mut fonts,
+        &mut sizes,
+        &mut colors,
+        &mut bgs,
+    );
     let faces = fonts.iter().map(Font::face).collect::<Option<Vec<_>>>()?;
-    let sh = shape_styled(s, &faces, &sizes, &chars, h)?;
+    let sh = shape_styled(s, &faces, &sizes, &colors, &bgs, &chars, h)?;
     drop(faces);
     Some((fonts, sh))
 }
 
 /// The text laid out in a frame `w` × `h` (square units, y down from its
 /// top): each glyph, where its pen starts (the baseline's point) and its
-/// style's place, the em (and each style's), and the box the text takes
+/// style's place, the em (and each style's), optional per-style fill color,
+/// contiguous per-run background highlight pills, and the box the text takes
 /// (left, top, right, bottom).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Layout {
     pub glyphs: Vec<(GlyphId, [f64; 2], usize)>,
     pub em: f64,
     pub ems: Vec<f64>,
+    pub colors: Vec<Option<[f32; 4]>>,
+    pub bg_pills: Vec<([f64; 4], [f32; 4])>,
     pub bounds: [f64; 4],
     pub anchor: [f64; 2],
 }
@@ -487,7 +553,16 @@ fn layout(s: &Settings, font: &FontRef<'_>, w: f64, h: f64) -> Layout {
         ..s.clone()
     };
     let (chars, _) = styled_text(&plain);
-    layout_styled(s, std::slice::from_ref(font), &[s.size], &chars, w, h)
+    layout_styled(
+        s,
+        std::slice::from_ref(font),
+        &[s.size],
+        &[None],
+        &[None],
+        &chars,
+        w,
+        h,
+    )
 }
 
 /// A glyph as a line holds it: its advance and its style's place.
@@ -516,6 +591,8 @@ pub(crate) struct Shaped {
     pub lines: Vec<ShapedLine>,
     pub em: f64,
     pub ems: Vec<f64>,
+    pub colors: Vec<Option<[f32; 4]>>,
+    pub bgs: Vec<Option<[f32; 4]>>,
     pub gap: f64,
 }
 
@@ -531,15 +608,18 @@ pub(crate) struct ShapedLine {
 /// Lays `s`'s text out — its characters `chars`, each with its style's
 /// place in `faces` (sized `sizes` points) — in a frame `w` × `h`: each
 /// line as high as its tallest style.
+#[allow(clippy::too_many_arguments)]
 fn layout_styled(
     s: &Settings,
     faces: &[FontRef<'_>],
     sizes: &[f64],
+    colors: &[Option<[f32; 4]>],
+    bgs: &[Option<[f32; 4]>],
     chars: &[(char, usize)],
     w: f64,
     h: f64,
 ) -> Layout {
-    match shape_styled(s, faces, sizes, chars, h) {
+    match shape_styled(s, faces, sizes, colors, bgs, chars, h) {
         Some(sh) => place(s, &sh, w, h),
         None => Layout::default(),
     }
@@ -552,6 +632,8 @@ fn shape_styled(
     s: &Settings,
     faces: &[FontRef<'_>],
     sizes: &[f64],
+    colors: &[Option<[f32; 4]>],
+    bgs: &[Option<[f32; 4]>],
     chars: &[(char, usize)],
     h: f64,
 ) -> Option<Shaped> {
@@ -660,6 +742,8 @@ fn shape_styled(
             .collect(),
         em: base,
         ems: styles.iter().map(|f| f.em).collect(),
+        colors: colors.to_vec(),
+        bgs: bgs.to_vec(),
         gap,
     })
 }
@@ -699,17 +783,58 @@ fn place(s: &Settings, sh: &Shaped, w: f64, h: f64) -> Layout {
     let (left, top) = (anchor[0] - ax * box_w, anchor[1] - ay * box_h);
     let j = s.justify.clamp(0, 2) as f64 * 0.5;
     let mut glyphs = Vec::new();
-    for ((line, lw), baseline) in lines.iter().zip(&widths).zip(&baselines) {
+    let mut bg_pills = Vec::new();
+    for ((line, lw), &baseline) in lines.iter().zip(&widths).zip(&baselines) {
         let mut x = left + (box_w - lw) * j;
+        let mut active_pill: Option<(f64, f64, [f32; 4])> = None;
         for &(g, adv, st) in &line.glyphs {
             glyphs.push((g, [x, top + baseline], st));
+            let bg = sh.bgs.get(st).copied().flatten().filter(|c| c[3] > 0.0);
+            match (active_pill, bg) {
+                (Some((px0, _, col)), Some(c)) if col == c => {
+                    active_pill = Some((px0, x + adv, col));
+                }
+                (Some((px0, px1, col)), next) => {
+                    let pad_x = sh.em * 0.16;
+                    let pad_y = sh.em * 0.08;
+                    bg_pills.push((
+                        [
+                            px0 - pad_x,
+                            top + baseline - line.ascent - pad_y,
+                            px1 + pad_x,
+                            top + baseline + line.descent + pad_y,
+                        ],
+                        col,
+                    ));
+                    active_pill = next.map(|c| (x, x + adv, c));
+                }
+                (None, Some(c)) => {
+                    active_pill = Some((x, x + adv, c));
+                }
+                (None, None) => {}
+            }
             x += adv + gap;
+        }
+        if let Some((px0, px1, col)) = active_pill {
+            let pad_x = sh.em * 0.16;
+            let pad_y = sh.em * 0.08;
+            bg_pills.push((
+                [
+                    px0 - pad_x,
+                    top + baseline - line.ascent - pad_y,
+                    px1 + pad_x,
+                    top + baseline + line.descent + pad_y,
+                ],
+                col,
+            ));
         }
     }
     Layout {
         glyphs,
         em: sh.em,
         ems: sh.ems.clone(),
+        colors: sh.colors.clone(),
+        bg_pills,
         bounds: [left, top, left + box_w, top + box_h],
         anchor,
     }
@@ -783,6 +908,17 @@ pub(crate) struct Region {
 /// The letters' coverage over `r`: the frame's units scaled by `k` to
 /// pixels, each in its style's face (`fonts`) and em.
 fn letters(fonts: &[Font], l: &Layout, k: [f64; 2], r: &Region) -> Vec<f32> {
+    letters_filtered(fonts, l, k, r, |_| true)
+}
+
+/// The coverage of glyphs whose style matches `keep`.
+fn letters_filtered(
+    fonts: &[Font],
+    l: &Layout,
+    k: [f64; 2],
+    r: &Region,
+    mut keep: impl FnMut(usize) -> bool,
+) -> Vec<f32> {
     let faces: Vec<Option<FontRef<'_>>> = fonts.iter().map(Font::face).collect();
     let outlines: Vec<Option<skrifa::outline::OutlineGlyphCollection<'_>>> = faces
         .iter()
@@ -790,6 +926,9 @@ fn letters(fonts: &[Font], l: &Layout, k: [f64; 2], r: &Region) -> Vec<f32> {
         .collect();
     let mut cover = Coverage::new(r.w, r.h);
     for &(g, at, st) in &l.glyphs {
+        if !keep(st) {
+            continue;
+        }
         let (Some(Some(outline)), Some(font)) = (outlines.get(st), fonts.get(st)) else {
             continue;
         };
@@ -1028,7 +1167,13 @@ pub(crate) fn picture_in(s: &Settings, view: draw::View) -> Option<Picture> {
     if let Some((shift, sigma)) = shadow {
         margin += shift[0].abs().max(shift[1].abs()) + 3.0 * sigma[0].max(sigma[1]) + 2.0;
     }
-    let [l0, t0, r0, b0] = l.bounds;
+    let [mut l0, mut t0, mut r0, mut b0] = l.bounds;
+    for &(pill, _) in &l.bg_pills {
+        l0 = l0.min(pill[0]);
+        t0 = t0.min(pill[1]);
+        r0 = r0.max(pill[2]);
+        b0 = b0.max(pill[3]);
+    }
     let x0 = ((l0 * k[0] - margin).floor() as i64).max(0);
     let y0 = ((t0 * k[1] - margin).floor() as i64).max(0);
     let x1 = ((r0 * k[0] + margin + px(big)).ceil() as i64).min(w as i64);
@@ -1044,24 +1189,88 @@ pub(crate) fn picture_in(s: &Settings, view: draw::View) -> Option<Picture> {
     };
     let (rw, rh) = (region.w, region.h);
     let text = letters(&fonts, &l, k, &region);
+    let has_run_colors = l.colors.iter().any(Option::is_some);
     // A see-through fill shows the inner half of the outline through it.
-    let see_through = s.color[3] < 1.0;
+    let see_through =
+        s.color[3] < 1.0 || l.colors.iter().any(|c| c.is_some_and(|v| v[3] < 1.0));
     let edge = (stroke > 0.0).then(|| stroke_cover(&text, rw, rh, stroke, see_through));
     let pre = |c: [f64; 4], cover: f32| {
         let a = (c[3] as f32 * cover).clamp(0.0, 1.0);
         [c[0] as f32 * a, c[1] as f32 * a, c[2] as f32 * a, a]
     };
     let mut rgba = Vec::with_capacity(rw * rh);
-    for i in 0..rw * rh {
-        let mut v = [0.0f32; 4];
-        if let Some(e) = &edge {
-            v = pre(s.outline_color, e[i]);
+    if !has_run_colors {
+        for i in 0..rw * rh {
+            let mut v = [0.0f32; 4];
+            if let Some(e) = &edge {
+                v = pre(s.outline_color, e[i]);
+            }
+            v = draw::over(pre(s.color, text[i]), v);
+            rgba.push(v);
         }
-        v = draw::over(pre(s.color, text[i]), v);
-        rgba.push(v);
+    } else {
+        // Group distinct effective colors (usually only a few) so each run
+        // receives its exact fill color with full anti-aliasing.
+        let base_c = s.color.map(|v| v as f32);
+        let style_color = |st: usize| l.colors.get(st).copied().flatten().unwrap_or(base_c);
+        let mut palette: Vec<[f32; 4]> = Vec::new();
+        for &(_, _, st) in &l.glyphs {
+            let c = style_color(st);
+            if !palette.contains(&c) {
+                palette.push(c);
+            }
+        }
+        let layers: Vec<([f64; 4], Vec<f32>)> = palette
+            .into_iter()
+            .map(|c| {
+                let cov = letters_filtered(&fonts, &l, k, &region, |st| style_color(st) == c);
+                (c.map(f64::from), cov)
+            })
+            .collect();
+        for i in 0..rw * rh {
+            let mut v = [0.0f32; 4];
+            if let Some(e) = &edge {
+                v = pre(s.outline_color, e[i]);
+            }
+            for (c, cov) in &layers {
+                if cov[i] > 0.0 {
+                    v = draw::over(pre(*c, cov[i]), v);
+                }
+            }
+            rgba.push(v);
+        }
     }
     if let Some((shift, sigma)) = shadow {
         draw::lay_shadow(&mut rgba, rw, rh, s.shadow_color, shift, sigma);
+    }
+    if !l.bg_pills.is_empty() {
+        for &(pill, col) in &l.bg_pills {
+            let b = [
+                pill[0] * k[0],
+                pill[1] * k[1],
+                pill[2] * k[0],
+                pill[3] * k[1],
+            ];
+            let r = 0.25 * (b[3] - b[1]).max(0.0);
+            let px0 = ((b[0].floor() as i64) - 1).max(region.x);
+            let py0 = ((b[1].floor() as i64) - 1).max(region.y);
+            let px1 = ((b[2].ceil() as i64) + 1).min(region.x + rw as i64);
+            let py1 = ((b[3].ceil() as i64) + 1).min(region.y + rh as i64);
+            let a = col[3].clamp(0.0, 1.0);
+            let bg_pre = [col[0] * a, col[1] * a, col[2] * a, a];
+            for py in py0..py1 {
+                let row = (py - region.y) as usize * rw;
+                for px_i in px0..px1 {
+                    let cov =
+                        rounded_box(b, r, [px_i as f64 + 0.5 - HALF, py as f64 + 0.5 - HALF]);
+                    if cov > 0.0 {
+                        let idx = row + (px_i - region.x) as usize;
+                        let under = bg_pre.map(|c| c * cov);
+                        rgba[idx] = draw::over(rgba[idx], under);
+                    }
+                }
+            }
+        }
     }
     Some(Picture {
         region,
@@ -1127,6 +1336,8 @@ pub(crate) fn animated(
         ems: &sh.ems,
         em: sh.em,
         glyphs: &glyphs,
+        colors: &sh.colors,
+        bgs: &sh.bgs,
     };
     Some((draw::picture(s, &ink, &pose, view), pose.card))
 }
@@ -1426,6 +1637,22 @@ fn describe_in_context(fx: Fx) {
         c"The frame's color behind the text (transparent: what is below shows).",
     );
     let p = number(
+        BACKGROUND_CORNER_RADIUS,
+        c"Background corner radius",
+        Some(ADVANCED),
+        [0.0, 1.0, 0.0, 1.0, d.background_corner_radius],
+        c"Normalized corner roundness for the background box or pill badge (0: default, 1: full pill).",
+    );
+    p.set_dbl(kOfxParamPropIncrement, 0.05);
+    let p = number(
+        BACKGROUND_PADDING,
+        c"Background padding",
+        Some(ADVANCED),
+        [0.0, 1.0, 0.0, 1.0, d.background_padding],
+        c"Extra horizontal and vertical padding around the fitted background pill.",
+    );
+    p.set_dbl(kOfxParamPropIncrement, 0.05);
+    let p = number(
         TRACKING,
         c"Tracking",
         Some(ADVANCED),
@@ -1515,6 +1742,8 @@ fn render(fx: Fx, args: Props) -> OfxStatus {
     let w = ((frame[0] * k[0]).round() as usize).max(1);
     let h = ((frame[1] * k[1]).round() as usize).max(1);
     let fitted = fx.param(FIT_BACKGROUND).int_at(time) != 0;
+    let use_card =
+        fitted || s.background_corner_radius > 0.0 || s.background_padding > 0.0;
     let view = draw::View {
         frame,
         par,
@@ -1539,25 +1768,32 @@ fn render(fx: Fx, args: Props) -> OfxStatus {
         Some(None) => (None, None),
         None => (
             picture_in(&s, view),
-            fitted
+            use_card
                 .then(|| laid_out(&s, frame[0], frame[1]))
                 .flatten()
                 .map(|(_, l)| l.bounds),
         ),
     };
-    // Fit Background Color: the background in a box around the text's
-    // lines, rounded (a margin and a radius a part of the frame's height).
-    let card = boxed.filter(|_| fitted).map(|[x0, y0, x1, y1]| {
-        let m = 0.02 * frame[1];
-        (
-            [
-                (x0 - m) * k[0],
-                (y0 - m) * k[1],
-                (x1 + m) * k[0],
-                (y1 + m) * k[1],
-            ],
-            0.0095 * frame[1] * k[1],
-        )
+    // Fit Background Color / pill badge: the background in a box around the
+    // text's lines, rounded with SDF corners and configurable padding.
+    let card = boxed.filter(|_| use_card).map(|[x0, y0, x1, y1]| {
+        let base_m = 0.02 * frame[1];
+        let pad = s.background_padding.clamp(0.0, 1.0);
+        let mx = base_m + pad * 0.10 * frame[1];
+        let my = base_m + pad * 0.06 * frame[1];
+        let b = [
+            (x0 - mx) * k[0],
+            (y0 - my) * k[1],
+            (x1 + mx) * k[0],
+            (y1 + my) * k[1],
+        ];
+        let r = if s.background_corner_radius > 0.0 {
+            let half_min = 0.5 * (b[2] - b[0]).min(b[3] - b[1]).max(0.0);
+            s.background_corner_radius.clamp(0.0, 1.0) * half_min
+        } else {
+            0.0095 * frame[1] * k[1]
+        };
+        (b, r)
     });
     let back = {
         let a = s.background[3].clamp(0.0, 1.0) as f32;
@@ -1614,7 +1850,7 @@ fn render(fx: Fx, args: Props) -> OfxStatus {
 
 /// How much of pixel `p` (its middle) a box `b` (left, top, right,
 /// bottom) with corners rounded `r` covers.
-fn rounded_box(b: [f64; 4], r: f64, p: [f64; 2]) -> f32 {
+pub(crate) fn rounded_box(b: [f64; 4], r: f64, p: [f64; 2]) -> f32 {
     let half = [(b[2] - b[0]) / 2.0, (b[3] - b[1]) / 2.0];
     let r = r.min(half[0]).min(half[1]).max(0.0);
     let q = [
@@ -3630,6 +3866,8 @@ mod tests {
                 size: (size != s.size).then_some(size),
                 bold: (bold != s.bold).then_some(bold),
                 italic: (italic != s.italic).then_some(italic),
+                color: None,
+                bg: None,
             };
             if run.size.is_none() && run.bold.is_none() && run.italic.is_none() {
                 continue;
@@ -4012,6 +4250,8 @@ parts in their own style"
             ANCHOR,
             FIT_BACKGROUND,
             BACKGROUND,
+            BACKGROUND_CORNER_RADIUS,
+            BACKGROUND_PADDING,
             TRACKING,
             LINE_SPACING,
             OUTLINE_WIDTH,
@@ -4041,6 +4281,68 @@ parts in their own style"
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn per_run_colors_and_bg_pills_parse_and_render() {
+        let runs = parse_runs("3 8 color=#DC143C\n17 24 color=#FFD700;bg=#112233CC\n");
+        assert_eq!(runs.len(), 2);
+        let crimson = runs[0].color.expect("crimson");
+        assert!((crimson[0] - 0xDC as f32 / 255.0).abs() < 1e-4);
+        assert!((crimson[1] - 0x14 as f32 / 255.0).abs() < 1e-4);
+        assert!((crimson[2] - 0x3C as f32 / 255.0).abs() < 1e-4);
+        assert!((crimson[3] - 1.0).abs() < 1e-4);
+        assert!(runs[0].bg.is_none());
+        let bg = runs[1].bg.expect("pill bg");
+        assert!((bg[3] - 0xCC as f32 / 255.0).abs() < 1e-4);
+
+        let Some(s) = settings() else { return };
+        let styled = Settings {
+            text: "he loves to play bedwars".into(),
+            runs,
+            ..s
+        };
+        let pic = picture(&styled, 640.0, 360.0, [1.0, 1.0], 640, 360).expect("rendered");
+        // Crimson pixels present (high red, low green/blue).
+        assert!(
+            pic.rgba
+                .iter()
+                .any(|c| c[3] > 0.8 && c[0] > 0.7 && c[1] < 0.25 && c[2] < 0.35),
+            "expected crimson emphasis pixels"
+        );
+        // Pill background pixels present (blue-tinted dark semi-transparent pill).
+        assert!(
+            pic.rgba
+                .iter()
+                .any(|c| c[3] > 0.5 && c[2] > c[0] && c[2] > 0.1),
+            "expected bg pill pixels"
+        );
+        // Animated text with per-run colors & new kinetic templates renders cleanly.
+        let view = draw::View {
+            frame: [640.0, 360.0],
+            par: 1.0,
+            k: [1.0, 1.0],
+            size: [640, 360],
+        };
+        for name in [
+            "_Wave_Bounce",
+            "_Arc_Scatter",
+            "_Typewriter_Fade",
+            "_Recede_Fade",
+            "_Wide_Echo_Pulse",
+        ] {
+            let anim = title_animations::find(name).expect(name);
+            let res = animated(&styled, anim, 0.35, view);
+            assert!(res.is_some(), "{name} produced no result");
+            let (apic, _) = res.unwrap();
+            let apic = apic.unwrap_or_else(|| panic!("{name} produced no picture at u=0.35"));
+            assert!(
+                apic.rgba
+                    .iter()
+                    .any(|c| c[3] > 0.5 && c[0] > 0.6 && c[1] < 0.3),
+                "{name} did not preserve per-run crimson color"
+            );
         }
     }
 }

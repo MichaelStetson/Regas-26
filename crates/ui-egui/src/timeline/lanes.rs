@@ -6117,12 +6117,34 @@ pub(crate) fn paint(
         };
         // Events take their track's color at half its brightness, and the
         // waveform the color itself, as VEGAS draws them (the other way
-        // round with "Reverse Event Background color").
+        // round with "Reverse Event Background color"). In Legacy VEGAS 17
+        // mode, default tracks use the classic steel-blue video / crimson
+        // audio event palette.
+        let legacy = theme::is_legacy();
+        let clip_radius = if legacy { 1.0 } else { 3.0 };
         let track_color = app.settings.prefs.color_of(track);
-        let (accent, wave_color) = if app.settings.prefs.reverse_event_colors {
-            (track_color, event_fill(track_color))
+        let (accent, wave_color, legacy_header) = if legacy && track.color.is_none() {
+            match row.kind {
+                TrackKind::Video => (
+                    theme::legacy_video_event_body(),
+                    theme::legacy_video_event_header(),
+                    Some(theme::legacy_video_event_header()),
+                ),
+                TrackKind::Audio => {
+                    let body = theme::legacy_audio_event_body();
+                    let wave = theme::legacy_audio_waveform();
+                    let hdr = theme::legacy_audio_event_header();
+                    if app.settings.prefs.reverse_event_colors {
+                        (hdr, body, Some(hdr))
+                    } else {
+                        (body, wave, Some(hdr))
+                    }
+                }
+            }
+        } else if app.settings.prefs.reverse_event_colors {
+            (track_color, event_fill(track_color), None)
         } else {
-            (event_fill(track_color), track_color)
+            (event_fill(track_color), track_color, None)
         };
         painter.rect_filled(
             lane,
@@ -6182,7 +6204,7 @@ pub(crate) fn paint(
                 (true, false) => base.gamma_multiply(1.35),
                 _ => base,
             };
-            painter.rect_filled(r, 3.0, fill);
+            painter.rect_filled(r, clip_radius, fill);
             // Audio: where another event overlaps it (a crossfade), darker,
             // as VEGAS's; its sound and name drawn over.
             if row.kind == TrackKind::Audio && project.auto_crossfade && !clip.muted {
@@ -6340,16 +6362,42 @@ pub(crate) fn paint(
             // Barra de título com nome e indicadores.
             let header = view.show_clip_headers;
             if header {
-                cp.rect_filled(
-                    Rect::from_min_max(r.min, pos2(r.right(), r.top() + TITLE_H)),
-                    egui::CornerRadius {
-                        nw: 3,
-                        ne: 3,
-                        sw: 0,
-                        se: 0,
-                    },
-                    fill.gamma_multiply(0.8),
-                );
+                let hdr_rect = Rect::from_min_max(r.min, pos2(r.right(), r.top() + TITLE_H));
+                if legacy {
+                    let base_hdr = legacy_header.unwrap_or_else(|| fill.gamma_multiply(1.15));
+                    let hdr_col = match (selected, ripple) {
+                        (true, true) => base_hdr.lerp_to_gamma(theme::ripple(), 0.35),
+                        (true, false) => base_hdr.lerp_to_gamma(Color32::WHITE, 0.14),
+                        _ => base_hdr,
+                    };
+                    theme::paint_vgrad(
+                        &cp,
+                        hdr_rect,
+                        hdr_col.lerp_to_gamma(Color32::WHITE, 0.10),
+                        hdr_col.lerp_to_gamma(Color32::BLACK, 0.14),
+                    );
+                    cp.hline(
+                        hdr_rect.x_range(),
+                        hdr_rect.top() + 0.5,
+                        Stroke::new(1.0, Color32::from_white_alpha(44)),
+                    );
+                    cp.hline(
+                        hdr_rect.x_range(),
+                        hdr_rect.bottom() - 0.5,
+                        Stroke::new(1.0, Color32::from_black_alpha(150)),
+                    );
+                } else {
+                    cp.rect_filled(
+                        hdr_rect,
+                        egui::CornerRadius {
+                            nw: 3,
+                            ne: 3,
+                            sw: 0,
+                            se: 0,
+                        },
+                        fill.gamma_multiply(0.8),
+                    );
+                }
                 let mut tx = r.left().max(l.lanes.left()) + 5.0;
                 if clip.locked {
                     icons::paint(
@@ -6649,7 +6697,7 @@ pub(crate) fn paint(
                 ));
             }
             if clip.muted {
-                cp.rect_filled(r, 3.0, Color32::from_black_alpha(140));
+                cp.rect_filled(r, clip_radius, Color32::from_black_alpha(140));
                 cp.text(
                     r.center(),
                     Align2::CENTER_CENTER,
@@ -6685,6 +6733,7 @@ pub(crate) fn paint(
                 (true, false) => theme::event_picked(),
                 // Linked to a selected event: purple.
                 _ if follows_selected => theme::event_sync_linked(),
+                _ if legacy => Color32::from_black_alpha(180),
                 _ => Color32::from_black_alpha(120),
             };
             // A selected event's outline over what overlaps it (drawn after
@@ -6692,17 +6741,22 @@ pub(crate) fn paint(
             if selected || follows_selected {
                 outlines.push((r, outline));
             } else {
-                painter.rect_stroke(r, 3.0, Stroke::new(1.0, outline), StrokeKind::Inside);
+                painter.rect_stroke(r, clip_radius, Stroke::new(1.0, outline), StrokeKind::Inside);
             }
             if let Some(Drop::OnClip(id)) = view.drop
                 && id == clip.id
             {
-                painter.rect_stroke(r, 3.0, Stroke::new(2.5, theme::snap()), StrokeKind::Inside);
+                painter.rect_stroke(
+                    r,
+                    clip_radius,
+                    Stroke::new(2.5, theme::snap()),
+                    StrokeKind::Inside,
+                );
             }
         }
 
         for (r, color) in outlines {
-            painter.rect_stroke(r, 3.0, Stroke::new(1.0, color), StrokeKind::Inside);
+            painter.rect_stroke(r, clip_radius, Stroke::new(1.0, color), StrokeKind::Inside);
         }
         for (corner, way) in fade_tabs {
             paint_fade_tab(&painter, corner, way);

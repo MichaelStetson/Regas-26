@@ -21,7 +21,7 @@ use crate::settings::{
     JklSpeed, LocateMessages, MidiRoute, MtcRate, Prefs, PreviewBackground, RecordWaveforms,
     SnapKind, SurfaceKind, Thumbnails, track_color_name,
 };
-use crate::theme::Interface;
+use crate::theme::{Interface, UiStyle};
 use crate::{theme, vst};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -610,8 +610,11 @@ impl PreferencesDialog {
     pub fn show(&mut self, ctx: &egui::Context, app: &mut BananaApp) -> bool {
         let mut open = true;
         let mut close = false;
-        // The interface brightness shows as its slider moves.
-        app.look_preview = Some(self.draft.prefs.interface_brightness);
+        // The UI style and interface brightness preview live while Preferences is open.
+        app.look_preview = Some((
+            self.draft.prefs.ui_style,
+            self.draft.prefs.interface_brightness,
+        ));
         crate::floating::Window::new(tr("Preferences"))
             .id(egui::Id::new("preferences"))
             .collapsible(false)
@@ -2815,6 +2818,7 @@ impl PreferencesDialog {
             tr("Icon color strength:"),
             tr("Interface brightness:"),
             tr("Button Highlight Color:"),
+            tr("UI Style:"),
         ];
         let column =
             (label_column(ui, 0.0, &grouped) + GROUP_INDENT).max(label_column(ui, 0.0, &loose));
@@ -2930,9 +2934,28 @@ impl PreferencesDialog {
             },
         );
         ui.add_space(4.0);
+        field_in(
+            ui,
+            column,
+            |ui| {
+                ui.label(tr("UI Style:"));
+            },
+            |ui| {
+                egui::ComboBox::from_id_salt("pref-display-ui-style")
+                    .width(200.0)
+                    .selected_text(p.ui_style.name())
+                    .show_ui(ui, |ui| {
+                        for style in UiStyle::ALL {
+                            ui.selectable_value(&mut p.ui_style, style, style.name());
+                        }
+                    });
+            },
+        );
+        ui.add_space(2.0);
         group(ui, tr("Interface Type"), |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
-            // Each type beside a sample of its panels.
+            // Each type beside a sample of its panels in the selected UI style.
+            let style = p.ui_style;
             for kind in Interface::ALL {
                 field_in(
                     ui,
@@ -2942,7 +2965,15 @@ impl PreferencesDialog {
                     },
                     |ui| {
                         let (r, _) = ui.allocate_exact_size(INTERFACE_SAMPLE, egui::Sense::hover());
-                        ui.painter().rect_filled(r, 0.0, kind.palette().panel);
+                        let pal = kind.palette_for(style);
+                        ui.painter().rect_filled(r, 0.0, pal.panel);
+                        if style == UiStyle::LegacyVegas17 {
+                            let accent = Rect::from_min_max(
+                                pos2(r.right() - 10.0, r.top() + 1.0),
+                                pos2(r.right() - 1.0, r.bottom() - 1.0),
+                            );
+                            ui.painter().rect_filled(accent, 0.0, pal.selection);
+                        }
                         ui.painter().rect_stroke(
                             r,
                             0.0,
@@ -2953,8 +2984,8 @@ impl PreferencesDialog {
                 );
             }
         });
-        ui.add_space(8.0);
-        ui.spacing_mut().item_spacing.y = 3.0;
+        ui.add_space(4.0);
+        ui.spacing_mut().item_spacing.y = 2.0;
         crate::widgets::checkbox(
             ui,
             &mut p.auto_hide_dock,

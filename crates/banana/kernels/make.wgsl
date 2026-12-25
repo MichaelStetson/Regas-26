@@ -914,3 +914,114 @@ fn k_fall(p: vec2<i32>) -> vec4<f32> {
     }
     return glowing(pf3(9u) * sum);
 }
+
+// Vibrant animated glowing neon bokeh / lava-bubble backdrop.
+// f0-2: neon color; f3-5: background color; f6: count (0..1); f7: size
+// (frame heights); f8: animated time; f9: softness (0..1); f10: glow.
+fn k_acid_bokeh(p: vec2<i32>) -> vec4<f32> {
+    let q = pos(p);
+    let neon = pf3(0u);
+    let bg_col = pf3(3u);
+    let count = clamp(pf(6u), 0.0, 1.0);
+    let sz = max(pf(7u), 0.015);
+    let t = pf(8u);
+    let soft = clamp(pf(9u), 0.0, 1.0);
+    let glow = max(pf(10u), 0.0);
+    // Subtle deep organic ambient backdrop with faint neon nebula tint.
+    let amb = 0.5 + 0.5 * fbm(vec3<f32>(q * 1.4, t * 0.14), 3, P.seed + 7u);
+    let vig = 1.0 - 0.35 * clamp(dot(q, q), 0.0, 1.2);
+    var out = bg_col * (0.75 + 0.45 * amb) + neon * (amb * 0.08 * glow * vig);
+    var sum = vec3<f32>(0.0);
+    for (var l = 0; l < 3; l++) {
+        let fl = f32(l);
+        let cell = sz * (2.6 - 0.55 * fl);
+        let drift = vec2<f32>(0.18 + 0.10 * fl, -0.22 - 0.08 * fl) * t;
+        let g = (q - drift) / max(cell, 0.01) + vec2<f32>(fl * 4.3, fl * 7.1);
+        let b = floor(g);
+        let depth_w = 0.55 + 0.25 * fl;
+        let layer_soft = clamp(soft + 0.18 * (2.0 - fl) * 0.5, 0.05, 0.98);
+        for (var j = -1; j <= 1; j++) {
+            for (var i = -1; i <= 1; i++) {
+                let cx = i32(b.x) + i;
+                let cy = i32(b.y) + j;
+                let h = rnd2(cx, cy, P.seed + u32(l) * 53u);
+                if h.x < 0.12 + count * 0.85 {
+                    let o = rnd2(cx, cy, P.seed + u32(l) * 97u + 3u);
+                    let phase = h.y * TAU;
+                    let float_xy = vec2<f32>(sin(t * (0.5 + 0.4 * o.x) + phase), cos(t * (0.45 + 0.35 * o.y) + phase * 1.3)) * 0.22;
+                    let c = vec2<f32>(f32(cx), f32(cy)) + vec2<f32>(0.22) + o * 0.56 + float_xy;
+                    let rad = (0.28 + 0.32 * o.x) * (1.0 + 0.12 * sin(t * 1.1 + phase));
+                    let d = (g - c) / max(rad, 0.05);
+                    let ang = angle(d);
+                    let wobble = 1.0 + 0.07 * sin(ang * 3.0 + t * 0.9 + phase) * (0.4 + 0.6 * soft);
+                    let r = length(d) * wobble;
+                    let ew = mix1(0.08, 0.68, layer_soft);
+                    let disc = 1.0 - ss(1.0 - ew, 1.0 + ew * 0.45, r);
+                    let rim = exp(-sq((r - 0.82) / max(0.16 + layer_soft * 0.22, 0.08))) * (0.45 * (1.0 - 0.45 * layer_soft));
+                    let halo = exp(-r * r * mix1(2.2, 1.0, layer_soft)) * 0.55;
+                    let tint = max(hue_turn(neon, (h.y - 0.5) * 0.36), vec3<f32>(0.0));
+                    let pulse = 0.72 + 0.28 * sin(t * (0.9 + 0.8 * o.y) + phase * 2.0);
+                    sum += tint * ((disc * 0.58 + rim) * (0.45 + 0.55 * glow) + halo * glow * 0.65) * depth_w * pulse;
+                }
+            }
+        }
+    }
+    let hot = max(sum - vec3<f32>(0.85), vec3<f32>(0.0));
+    let white_core = (hot.x + hot.y + hot.z) * 0.12;
+    out = max(out + sum + vec3<f32>(white_core), vec3<f32>(0.0));
+    return vec4<f32>(out, 1.0);
+}
+
+// High-speed animated horizontal/angled neon hyper-warp streak lines on dark space.
+// f0-2: colorA; f3-5: colorB; f6-8: bgColor; f9: density (0..1); f10: animated time;
+// f11: length (frame heights); f12: angle (radians); f13: glow.
+fn k_warp_streaks(p: vec2<i32>) -> vec4<f32> {
+    let q = pos(p);
+    let v = turn(q, -pf(12u));
+    let col_a = pf3(0u);
+    let col_b = pf3(3u);
+    let bg_col = pf3(6u);
+    let dens = clamp(pf(9u), 0.0, 1.0);
+    let t = pf(10u);
+    let slen = max(pf(11u), 0.04);
+    let glow = max(pf(13u), 0.0);
+    let band = exp(-sq(v.y * 2.4)) * 0.08 * glow;
+    var out = bg_col + mix3(col_a, col_b, 0.5) * band;
+    var sum = vec3<f32>(0.0);
+    for (var l = 0; l < 3; l++) {
+        let fl = f32(l);
+        let lane_h = mix1(0.075, 0.022, dens) * (1.0 + 0.45 * fl);
+        let lane_f = v.y / lane_h;
+        let base_lane = i32(floor(lane_f));
+        let span = max(slen * (2.1 + 0.65 * fl), 0.45);
+        let depth_w = 0.55 + 0.25 * (2.0 - fl);
+        for (var dl = -1; dl <= 1; dl++) {
+            let lid = base_lane + dl;
+            let h = rnd2(lid, l * 37 + 11, P.seed + u32(l) * 71u);
+            if h.x < 0.22 + dens * 0.74 {
+                let o = rnd2(lid, l * 89 + 5, P.seed + u32(l) * 131u + 19u);
+                let cy = (f32(lid) + 0.2 + 0.6 * o.x) * lane_h;
+                let dy = abs(v.y - cy);
+                let spd = (0.75 + 0.85 * o.y) * (1.15 - 0.22 * fl);
+                let streak_len = slen * (0.55 + 0.75 * h.y);
+                let x_loc = fr((v.x - t * spd) / span + o.x) * span;
+                let head_end = min(streak_len, span * 0.92);
+                let fade_tip = max(head_end * 0.08, 0.015);
+                let along = ss(0.0, max(head_end * 0.88, 0.01), x_loc) * (1.0 - ss(head_end - fade_tip, head_end + fade_tip, x_loc));
+                if along > 1e-4 {
+                    let head = exp(-sq((x_loc - head_end * 0.94) / max(head_end * 0.11, 0.014)));
+                    let core_w = max(lane_h * 0.16, 0.0035);
+                    let halo_w = max(lane_h * 0.55, 0.012);
+                    let core = exp(-sq(dy / core_w));
+                    let halo = exp(-dy / halo_w);
+                    let tint = mix3(col_a, col_b, h.y);
+                    let hot_col = mix3(tint, vec3<f32>(1.0), 0.55 * head);
+                    let energy = (0.45 + 0.55 * o.y) * depth_w * along;
+                    sum += (hot_col * core * (0.75 + 0.55 * glow) + tint * halo * 0.38 * glow) * energy;
+                }
+            }
+        }
+    }
+    out = max(out + sum, vec3<f32>(0.0));
+    return vec4<f32>(out, 1.0);
+}

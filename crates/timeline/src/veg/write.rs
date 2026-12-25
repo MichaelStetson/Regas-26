@@ -1009,7 +1009,8 @@ fn event(
             let resample = match c.resample {
                 None => 0x200,
                 Some(ResampleMode::Disable) => 0,
-                Some(ResampleMode::FrameBlend) => 0x80,
+                Some(ResampleMode::FrameBlend) => 0x400,
+                Some(ResampleMode::ForceResample) => 0x080,
                 Some(ResampleMode::OpticalFlow) => 0x800,
             };
             // Its transitions: the one it comes in with, the one it goes out

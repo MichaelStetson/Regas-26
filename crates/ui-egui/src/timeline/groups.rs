@@ -249,15 +249,22 @@ fn header_ui(
     let picked = app.track_selection();
     let members = app.project().track_group_members(gid);
     let all_picked = !members.is_empty() && members.iter().all(|m| picked.contains(m));
-    painter.rect_filled(
-        head,
-        0.0,
-        if all_picked {
-            theme::header_selected()
-        } else {
-            theme::panel()
-        },
-    );
+    let fill = if all_picked {
+        theme::header_selected()
+    } else {
+        theme::panel()
+    };
+    if theme::is_legacy() {
+        theme::paint_vgrad(
+            &painter,
+            head,
+            theme::chrome_grad_top(fill),
+            theme::chrome_grad_bottom(fill),
+        );
+        theme::paint_bevel_rect(&painter, head, false);
+    } else {
+        painter.rect_filled(head, 0.0, fill);
+    }
     painter.line_segment(
         [head.left_top(), head.right_top()],
         Stroke::new(1.0, theme::panel_dark()),
@@ -498,7 +505,23 @@ fn group_button(ui: &egui::Ui, rect: Rect, id: egui::Id, on: bool, solo: bool, t
     let resp = ui.interact(rect, id, Sense::click());
     let painter = ui.painter();
     let mark = if solo { theme::banana() } else { MUTE_ON };
-    if on {
+    if theme::is_legacy() {
+        let fill = if on {
+            mark.gamma_multiply(0.35)
+        } else if resp.hovered() {
+            theme::hover()
+        } else {
+            theme::panel().lerp_to_gamma(theme::hover(), 0.35)
+        };
+        painter.rect_filled(rect, 1.0, fill);
+        painter.rect_stroke(
+            rect,
+            1.0,
+            Stroke::new(1.0, theme::separator()),
+            egui::StrokeKind::Inside,
+        );
+        theme::paint_bevel_rect(painter, rect, on);
+    } else if on {
         painter.rect_filled(rect, 2.0, mark.gamma_multiply(0.35));
     } else if resp.hovered() {
         painter.rect_filled(rect, 2.0, theme::hover());

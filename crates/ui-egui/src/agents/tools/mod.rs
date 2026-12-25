@@ -8,6 +8,7 @@ mod edit;
 mod effects;
 mod montage;
 mod output;
+mod pro;
 mod project;
 mod timeline;
 
@@ -61,13 +62,14 @@ fn all() -> &'static [Tool] {
         v.extend(timeline::tools());
         v.extend(effects::tools());
         v.extend(montage::tools());
+        v.extend(pro::tools());
         v.extend(output::tools());
         v.extend(edit::tools());
         v
     })
 }
 
-fn find(name: &str, live: bool) -> Option<&'static Tool> {
+pub(super) fn find(name: &str, live: bool) -> Option<&'static Tool> {
     all()
         .iter()
         .find(|t| t.name == name && (live || t.kind != Kind::Window))
@@ -115,9 +117,10 @@ pub(crate) fn question(app: &BananaApp, name: &str, args: &Map<String, Value>) -
     let tool = find(name, true)?;
     let path = args.get("path").and_then(Value::as_str).unwrap_or_default();
     match tool.kind {
-        Kind::Write if name == "render" => {
+        Kind::Write if name == "render" || name == "render_wait" => {
             Some(trf!("An AI agent asks to render the project to {}.", path))
         }
+        Kind::Write if name == "export_subtitles" && path.is_empty() => None,
         Kind::Write if name == "save_project" && path.is_empty() => {
             Some(tr("An AI agent asks to save the project.").to_string())
         }
@@ -240,6 +243,11 @@ impl<'a> Args<'a> {
 
     pub fn has(&self, k: &str) -> bool {
         self.get(k).is_some()
+    }
+
+    /// Whether the caller explicitly passed `null` for `k`.
+    pub fn is_null(&self, k: &str) -> bool {
+        matches!(self.map.get(k), Some(Value::Null))
     }
 
     fn missing(k: &str) -> String {
@@ -383,15 +391,33 @@ pub(super) fn track_json(index: usize, t: &Track) -> Value {
         "level": t.level,
         "pan": t.pan,
         "composite_mode": t.composite_mode.name(),
+        "composite_depth": t.composite_depth,
         "adjustment": t.adjustment,
+        "bypass_motion_blur": t.bypass_motion_blur,
+        "has_track_motion": t.motion.as_ref().is_some_and(|m| !m.is_identity() || !m.space.is_default() || !m.space_keys.is_empty()),
+        "ducking": t.ducking.map(|d| json!({"floor_db": d.floor_db, "peak": d.peak})),
+        "duck_listener": t.duck_listener,
+        "envelope_count": t.envelopes.len(),
         "events": t.clips.len(),
         "effects": t.effects.iter().map(effects::effect_name).collect::<Vec<_>>(),
     })
 }
 
+fn clip_resample_name(mode: Option<bv_timeline::ResampleMode>) -> &'static str {
+    match mode {
+        None => "project",
+        Some(bv_timeline::ResampleMode::Disable) => "disable",
+        Some(bv_timeline::ResampleMode::FrameBlend) => "frame_blend",
+        Some(bv_timeline::ResampleMode::ForceResample) => "force_resample",
+        Some(bv_timeline::ResampleMode::OpticalFlow) => "optical_flow",
+    }
+}
+
 /// An event for the agent.
 pub(super) fn event_json(p: &Project, track: usize, c: &Clip) -> Value {
     let name = p.media(c.media).map(|m| m.name.clone()).unwrap_or_default();
+    let (tin, _) = c.transition_plugin(false);
+    let (tout, _) = c.transition_plugin(true);
     json!({
         "id": c.id.0,
         "track": track,
@@ -407,6 +433,13 @@ pub(super) fn event_json(p: &Project, track: usize, c: &Clip) -> Value {
         "locked": c.locked,
         "fade_in": secs(c.fade_in),
         "fade_out": secs(c.fade_out),
+        "transition_in": tin.map(|f| f.id.clone()),
+        "transition_out": tout.map(|f| f.id.clone()),
+        "resample": clip_resample_name(c.resample),
+        "reverse": c.reverse.is_some(),
+        "freeze": c.freeze.map(secs),
+        "has_pan_crop": !c.pan_crop.is_default(),
+        "envelope_count": c.envelopes.len(),
         "group": c.group.map(|g| g.0),
         "effects": c.effects.iter().map(effects::effect_name).collect::<Vec<_>>(),
         "takes": c.takes.len().max(1),

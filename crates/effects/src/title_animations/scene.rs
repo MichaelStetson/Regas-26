@@ -338,24 +338,34 @@ impl<'a> Prepared<'a> {
         let [w, h] = p.still_box().map(|v| v * place.scale / unit);
         p.offset = p.block_offset(w, h);
         p.path = anim.block.path.map(|path| {
-            // Points far off the frame's sides pushed out by most of the
-            // text's width, so long texts still start outside.
-            let push = 0.7 * w * place.frame[0] / (place.par.max(1e-9) * place.frame[1]);
-            let points = path
-                .points
-                .iter()
-                .map(|q| {
-                    let dx = if q.x[1] < -10.0 {
-                        -push
-                    } else if q.x[1] > 10.0 {
-                        push
-                    } else {
-                        0.0
-                    };
-                    (q.x.map(|v| (v + dx) * unit), q.y.map(|v| v * unit))
-                })
-                .collect::<Vec<_>>();
-            Track::new(&points, path.wrap)
+            if path.fit_width {
+                let scale_x = (w * unit / 10.0).max(1e-6);
+                let points = path
+                    .points
+                    .iter()
+                    .map(|q| (q.x.map(|v| v * scale_x), q.y.map(|v| v * unit)))
+                    .collect::<Vec<_>>();
+                Track::new(&points, path.wrap)
+            } else {
+                // Points far off the frame's sides pushed out by most of the
+                // text's width, so long texts still start outside.
+                let push = 0.7 * w * place.frame[0] / (place.par.max(1e-9) * place.frame[1]);
+                let points = path
+                    .points
+                    .iter()
+                    .map(|q| {
+                        let dx = if q.x[1] < -10.0 {
+                            -push
+                        } else if q.x[1] > 10.0 {
+                            push
+                        } else {
+                            0.0
+                        };
+                        (q.x.map(|v| (v + dx) * unit), q.y.map(|v| v * unit))
+                    })
+                    .collect::<Vec<_>>();
+                Track::new(&points, path.wrap)
+            }
         });
         // The rows' elements.
         let mut rows = Vec::with_capacity(anim.rows.len());
@@ -682,7 +692,12 @@ impl<'a> Prepared<'a> {
                     let own = local(&chars[j][i], [0.0, -l.ascent, adv, l.descent], unit);
                     let place = match &self.path {
                         Some(track) => {
-                            let s = align + xs[j][i] + 0.5 * adv + block.position * track.length;
+                            let s = if tpl.path.is_some_and(|p| p.fit_width) {
+                                let norm = (align + xs[j][i] + 0.5 * adv) / wide.max(1e-6);
+                                (norm + block.position) * track.length
+                            } else {
+                                align + xs[j][i] + 0.5 * adv + block.position * track.length
+                            };
                             let (q, angle) = track.at(s);
                             Affine::translate(q[0] - align, q[1])
                                 .then(Affine::rotate(angle))

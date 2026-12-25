@@ -35,10 +35,15 @@ pub(super) fn frame_rate(r: f64) -> Result<FrameRate, String> {
 fn parse_resample(name: &str) -> Result<bv_timeline::ResampleMode, String> {
     match name.to_ascii_lowercase().as_str() {
         "disable" | "none" | "off" => Ok(bv_timeline::ResampleMode::Disable),
-        "frame_blend" | "frameblend" | "blend" | "smart" => Ok(bv_timeline::ResampleMode::FrameBlend),
+        "frame_blend" | "frameblend" | "blend" | "smart" | "smart_resample" => {
+            Ok(bv_timeline::ResampleMode::FrameBlend)
+        }
+        "force_resample" | "forceresample" | "force" => {
+            Ok(bv_timeline::ResampleMode::ForceResample)
+        }
         "optical_flow" | "opticalflow" | "flow" => Ok(bv_timeline::ResampleMode::OpticalFlow),
         _ => Err(trf!(
-            "Unknown resample mode \"{}\": use \"disable\", \"frame_blend\" or \"optical_flow\".",
+            "Unknown resample mode \"{}\": use \"disable\", \"frame_blend\", \"force_resample\" or \"optical_flow\".",
             name
         )),
     }
@@ -48,7 +53,71 @@ fn resample_name(mode: bv_timeline::ResampleMode) -> &'static str {
     match mode {
         bv_timeline::ResampleMode::Disable => "disable",
         bv_timeline::ResampleMode::FrameBlend => "frame_blend",
+        bv_timeline::ResampleMode::ForceResample => "force_resample",
         bv_timeline::ResampleMode::OpticalFlow => "optical_flow",
+    }
+}
+
+const MOTION_BLUR_TYPES: [&str; 6] = [
+    "gaussian",
+    "pyramid",
+    "box",
+    "gaussian_asym",
+    "pyramid_asym",
+    "box_asym",
+];
+
+fn parse_motion_blur(name: &str) -> Result<bv_timeline::MotionBlurType, String> {
+    use bv_timeline::MotionBlurType;
+    match name.to_ascii_lowercase().as_str() {
+        "gaussian" => Ok(MotionBlurType::Gaussian),
+        "pyramid" => Ok(MotionBlurType::Pyramid),
+        "box" => Ok(MotionBlurType::Box),
+        "gaussian_asym" | "gaussian_asymmetric" => Ok(MotionBlurType::GaussianAsymmetric),
+        "pyramid_asym" | "pyramid_asymmetric" => Ok(MotionBlurType::PyramidAsymmetric),
+        "box_asym" | "box_asymmetric" => Ok(MotionBlurType::BoxAsymmetric),
+        _ => Err(trf!(
+            "Unknown motion_blur \"{}\": use gaussian, pyramid, box, gaussian_asym, pyramid_asym or box_asym.",
+            name
+        )),
+    }
+}
+
+fn motion_blur_name(m: bv_timeline::MotionBlurType) -> &'static str {
+    use bv_timeline::MotionBlurType;
+    match m {
+        MotionBlurType::Gaussian => "gaussian",
+        MotionBlurType::Pyramid => "pyramid",
+        MotionBlurType::Box => "box",
+        MotionBlurType::GaussianAsymmetric => "gaussian_asym",
+        MotionBlurType::PyramidAsymmetric => "pyramid_asym",
+        MotionBlurType::BoxAsymmetric => "box_asym",
+    }
+}
+
+const RENDER_QUALITIES: [&str; 4] = ["draft", "preview", "good", "best"];
+
+fn parse_render_quality(name: &str) -> Result<bv_timeline::RenderQuality, String> {
+    use bv_timeline::RenderQuality;
+    match name.to_ascii_lowercase().as_str() {
+        "draft" => Ok(RenderQuality::Draft),
+        "preview" => Ok(RenderQuality::Preview),
+        "good" => Ok(RenderQuality::Good),
+        "best" => Ok(RenderQuality::Best),
+        _ => Err(trf!(
+            "Unknown render_quality \"{}\": use draft, preview, good or best.",
+            name
+        )),
+    }
+}
+
+fn render_quality_name(q: bv_timeline::RenderQuality) -> &'static str {
+    use bv_timeline::RenderQuality;
+    match q {
+        RenderQuality::Draft => "draft",
+        RenderQuality::Preview => "preview",
+        RenderQuality::Good => "good",
+        RenderQuality::Best => "best",
     }
 }
 
@@ -65,6 +134,8 @@ fn info(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
             "frame_rate": fps(s.frame_rate),
             "sample_rate": s.sample_rate.0,
             "resample": resample_name(s.resample),
+            "motion_blur": motion_blur_name(s.motion_blur),
+            "render_quality": render_quality_name(s.render_quality),
             "tempo": s.tempo.beats_per_minute,
             "channels": serde_json::to_value(s.channels).unwrap_or(Value::Null),
             "pixel_format": serde_json::to_value(s.pixel_format).unwrap_or(Value::Null),
@@ -123,20 +194,39 @@ fn new_project(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         Some(r) => frame_rate(r)?,
         None => s.frame_rate,
     };
+    let sample_rate = a.opt_u64("sample_rate")?;
+    if sample_rate.is_some_and(|r| !(8000..=192_000).contains(&r)) {
+        return Err(tr("The sample rate must be from 8000 to 192000 Hz.").into());
+    }
     let resample = a.opt_str("resample")?.map(parse_resample).transpose()?;
+    let motion_blur = a.opt_str("motion_blur")?.map(parse_motion_blur).transpose()?;
+    let render_quality = a
+        .opt_str("render_quality")?
+        .map(parse_render_quality)
+        .transpose()?;
     let tempo = a.opt_f64("tempo")?;
     if tempo.is_some_and(|b| !(20.0..=400.0).contains(&b)) {
         return Err(tr("Tempo (BPM) must be from 20 to 400.").into());
     }
     app.new_project_sized(width, height, rate);
-    if a.opt_u64("sample_rate")?.is_some() || resample.is_some() || tempo.is_some() {
-        let sr = a.opt_u64("sample_rate")?;
+    if sample_rate.is_some()
+        || resample.is_some()
+        || motion_blur.is_some()
+        || render_quality.is_some()
+        || tempo.is_some()
+    {
         app.agent_modify(|p| {
-            if let Some(sr) = sr {
+            if let Some(sr) = sample_rate {
                 p.settings.sample_rate = SampleRate(sr as u32);
             }
             if let Some(rm) = resample {
                 p.settings.resample = rm;
+            }
+            if let Some(mb) = motion_blur {
+                p.settings.motion_blur = mb;
+            }
+            if let Some(rq) = render_quality {
+                p.settings.render_quality = rq;
             }
             if let Some(bpm) = tempo {
                 p.settings.tempo.beats_per_minute = bpm;
@@ -270,6 +360,11 @@ fn set_project_settings(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         return Err(tr("The sample rate must be from 8000 to 384000 Hz.").into());
     }
     let resample = a.opt_str("resample")?.map(parse_resample).transpose()?;
+    let motion_blur = a.opt_str("motion_blur")?.map(parse_motion_blur).transpose()?;
+    let render_quality = a
+        .opt_str("render_quality")?
+        .map(parse_render_quality)
+        .transpose()?;
     let tempo = a.opt_f64("tempo")?;
     if tempo.is_some_and(|b| !(20.0..=400.0).contains(&b)) {
         return Err(tr("Tempo (BPM) must be from 20 to 400.").into());
@@ -290,6 +385,12 @@ fn set_project_settings(app: &mut BananaApp, a: &Args<'_>) -> Outcome {
         }
         if let Some(rm) = resample {
             s.resample = rm;
+        }
+        if let Some(mb) = motion_blur {
+            s.motion_blur = mb;
+        }
+        if let Some(rq) = render_quality {
+            s.render_quality = rq;
         }
         if let Some(bpm) = tempo {
             s.tempo.beats_per_minute = bpm;
@@ -358,8 +459,10 @@ pub(super) fn tools() -> Vec<Tool> {
                     "width": arg("integer", "Width in pixels."),
                     "height": arg("integer", "Height in pixels."),
                     "frame_rate": arg("number", "Frames a second (29.97, 23.976 and 59.94 are NTSC's exact rates)."),
-                    "sample_rate": arg("integer", "Audio samples a second (48000…)."),
-                    "resample": {"type": "string", "enum": ["disable", "frame_blend", "optical_flow"], "description": "Resample mode (frame_blend averages sub-frames smoothly when downsampling higher-fps clips)."},
+                    "sample_rate": arg("integer", "Audio samples a second (8000-192000, default 48000)."),
+                    "resample": {"type": "string", "enum": ["disable", "frame_blend", "force_resample", "optical_flow"], "description": "Resample mode (frame_blend = Smart resample for 240/360fps+ -> 60/30fps; force_resample always blends)."},
+                    "motion_blur": {"type": "string", "enum": MOTION_BLUR_TYPES, "description": "Motion blur weighting curve (gaussian, pyramid, box, gaussian_asym, pyramid_asym, box_asym)."},
+                    "render_quality": {"type": "string", "enum": RENDER_QUALITIES, "description": "Full-resolution rendering quality (draft, preview, good, best)."},
                     "tempo": arg("number", "Project tempo in beats per minute (20-400)."),
                 })
             },
@@ -393,14 +496,16 @@ pub(super) fn tools() -> Vec<Tool> {
         Tool {
             name: "set_project_settings",
             title: "Change the project's settings",
-            description: "Changes the project's width, height, frame rate, sample rate, resample mode (frame blending / optical flow) or tempo (BPM).",
+            description: "Changes the project's width, height, frame rate, sample rate, resample mode (frame blending / optical flow), motion blur type, render quality or tempo (BPM).",
             properties: || {
                 json!({
                     "width": arg("integer", "Width in pixels."),
                     "height": arg("integer", "Height in pixels."),
                     "frame_rate": arg("number", "Frames a second."),
                     "sample_rate": arg("integer", "Audio samples a second."),
-                    "resample": {"type": "string", "enum": ["disable", "frame_blend", "optical_flow"], "description": "Resample mode (frame_blend averages sub-frames smoothly when downsampling higher-fps clips)."},
+                    "resample": {"type": "string", "enum": ["disable", "frame_blend", "force_resample", "optical_flow"], "description": "Resample mode (frame_blend = Smart resample for 240/360fps+ -> 60/30fps; force_resample always blends)."},
+                    "motion_blur": {"type": "string", "enum": MOTION_BLUR_TYPES, "description": "Motion blur weighting curve (gaussian, pyramid, box, gaussian_asym, pyramid_asym, box_asym)."},
+                    "render_quality": {"type": "string", "enum": RENDER_QUALITIES, "description": "Full-resolution rendering quality (draft, preview, good, best)."},
                     "tempo": arg("number", "Project tempo in beats per minute (20-400)."),
                 })
             },

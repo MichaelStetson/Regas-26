@@ -1751,6 +1751,132 @@ fn energy() -> Vec<Fx> {
             ];
             b.run(k::MUZZLE, &[b.src()], n, [1, 1, 0, 3])
         }),
+        fx(
+            "AcidBokeh",
+            "Acid Bokeh",
+            "Vibrant glowing neon bokeh orbs drifting over a dark backdrop.",
+        )
+        .color("color", "Neon Color", [0.48, 1.0, 0.08])
+        .color("bgColor", "Background", [0.02, 0.05, 0.01])
+        .pct("count", "Count", 55.0)
+        .num("size", "Size", 14.0, 2.0, 45.0)
+        .num("speed", "Speed", 0.5, -4.0, 4.0)
+        .pct("softness", "Softness", 45.0)
+        .num("glow", "Glow", 120.0, 0.0, 300.0)
+        .seed()
+        .moving()
+        .preset(
+            "Toxic Lime",
+            &[
+                ("color", &[0.48, 1.0, 0.08]),
+                ("bgColor", &[0.02, 0.05, 0.01]),
+                ("glow", &[135.0]),
+            ],
+        )
+        .preset(
+            "Cyber Cyan",
+            &[
+                ("color", &[0.05, 0.92, 1.0]),
+                ("bgColor", &[0.01, 0.03, 0.07]),
+                ("glow", &[140.0]),
+            ],
+        )
+        .preset(
+            "Hot Magenta",
+            &[
+                ("color", &[1.0, 0.12, 0.65]),
+                ("bgColor", &[0.06, 0.01, 0.04]),
+                ("glow", &[145.0]),
+            ],
+        )
+        .preset(
+            "Halloween Ember",
+            &[
+                ("color", &[1.0, 0.36, 0.04]),
+                ("bgColor", &[0.05, 0.015, 0.005]),
+                ("glow", &[150.0]),
+                ("softness", &[55.0]),
+            ],
+        )
+        .draw(|b| {
+            let n = nums![
+                b.color("color"),
+                b.color("bgColor"),
+                b.k("count"),
+                b.len("size"),
+                b.run_time("speed"),
+                b.k("softness"),
+                b.k("glow"),
+            ];
+            b.run(k::ACID_BOKEH, &[b.src()], n, [0; 4])
+        }),
+        fx(
+            "WarpStreaks",
+            "Warp Streaks",
+            "High-speed neon warp streak lines racing across dark space.",
+        )
+        .color("colorA", "Color A", [0.05, 0.9, 1.0])
+        .color("colorB", "Color B", [1.0, 0.15, 0.72])
+        .color("bgColor", "Background", [0.015, 0.015, 0.04])
+        .pct("density", "Density", 55.0)
+        .num("speed", "Speed", 1.2, -8.0, 8.0)
+        .num("length", "Length", 45.0, 5.0, 150.0)
+        .angle("angle", "Angle", 0.0)
+        .num("glow", "Glow", 130.0, 0.0, 300.0)
+        .seed()
+        .handle(Handle::Arrow("", "angle"))
+        .moving()
+        .preset(
+            "Cyber Cyan & Magenta",
+            &[
+                ("colorA", &[0.05, 0.9, 1.0]),
+                ("colorB", &[1.0, 0.15, 0.72]),
+                ("bgColor", &[0.015, 0.015, 0.04]),
+            ],
+        )
+        .preset(
+            "Ember Sparks",
+            &[
+                ("colorA", &[1.0, 0.45, 0.08]),
+                ("colorB", &[1.0, 0.85, 0.25]),
+                ("bgColor", &[0.04, 0.01, 0.005]),
+                ("angle", &[12.0]),
+                ("length", &[32.0]),
+            ],
+        )
+        .preset(
+            "Toxic Matrix",
+            &[
+                ("colorA", &[0.2, 1.0, 0.25]),
+                ("colorB", &[0.65, 1.0, 0.1]),
+                ("bgColor", &[0.005, 0.03, 0.01]),
+                ("angle", &[-90.0]),
+                ("density", &[70.0]),
+            ],
+        )
+        .preset(
+            "Golden Warp",
+            &[
+                ("colorA", &[1.0, 0.78, 0.22]),
+                ("colorB", &[1.0, 0.96, 0.75]),
+                ("bgColor", &[0.03, 0.02, 0.005]),
+                ("speed", &[1.8]),
+                ("length", &[65.0]),
+            ],
+        )
+        .draw(|b| {
+            let n = nums![
+                b.color("colorA"),
+                b.color("colorB"),
+                b.color("bgColor"),
+                b.k("density"),
+                b.run_time("speed"),
+                b.len("length"),
+                b.a("angle"),
+                b.k("glow"),
+            ];
+            b.run(k::WARP_STREAKS, &[b.src()], n, [0; 4])
+        }),
     ]
 }
 

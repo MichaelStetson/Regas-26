@@ -32,7 +32,7 @@ pub const FAMILIES: [(&str, &str); 9] = [
 ];
 
 /// Every kernel.
-pub const ENTRIES: [Entry; 189] = [
+pub const ENTRIES: [Entry; 192] = [
     Entry { name: "copy", family: 0, run: basic::k_copy },
     Entry { name: "fill", family: 0, run: basic::k_fill },
     Entry { name: "half_x", family: 0, run: basic::k_half_x },
@@ -101,6 +101,7 @@ pub const ENTRIES: [Entry; 189] = [
     Entry { name: "rainbow", family: 3, run: distort::k_rainbow },
     Entry { name: "stretch_edges", family: 3, run: distort::k_stretch_edges },
     Entry { name: "prism", family: 3, run: distort::k_prism },
+    Entry { name: "polaroid", family: 3, run: distort::k_polaroid },
     Entry { name: "glow", family: 4, run: light::k_glow },
     Entry { name: "glow_two", family: 4, run: light::k_glow_two },
     Entry { name: "glow_rainbow", family: 4, run: light::k_glow_rainbow },
@@ -160,6 +161,8 @@ pub const ENTRIES: [Entry; 189] = [
     Entry { name: "bolt_light", family: 5, run: make::k_bolt_light },
     Entry { name: "arc_edges", family: 5, run: make::k_arc_edges },
     Entry { name: "fall", family: 5, run: make::k_fall },
+    Entry { name: "acid_bokeh", family: 5, run: make::k_acid_bokeh },
+    Entry { name: "warp_streaks", family: 5, run: make::k_warp_streaks },
     Entry { name: "oil", family: 6, run: style::k_oil },
     Entry { name: "impasto", family: 6, run: style::k_impasto },
     Entry { name: "cartoon", family: 6, run: style::k_cartoon },
@@ -295,127 +298,130 @@ pub mod k {
     pub const RAINBOW: Kernel = Kernel(65);
     pub const STRETCH_EDGES: Kernel = Kernel(66);
     pub const PRISM: Kernel = Kernel(67);
-    pub const GLOW: Kernel = Kernel(68);
-    pub const GLOW_TWO: Kernel = Kernel(69);
-    pub const GLOW_RAINBOW: Kernel = Kernel(70);
-    pub const GLOW_RINGS: Kernel = Kernel(71);
-    pub const GLOW_DARK: Kernel = Kernel(72);
-    pub const GLOW_SMOKE: Kernel = Kernel(73);
-    pub const HALATION: Kernel = Kernel(74);
-    pub const GLOW_TUBE: Kernel = Kernel(75);
-    pub const LIGHT_FADE: Kernel = Kernel(76);
-    pub const NEON: Kernel = Kernel(77);
-    pub const POINTS: Kernel = Kernel(78);
-    pub const STAR: Kernel = Kernel(79);
-    pub const RAYS: Kernel = Kernel(80);
-    pub const FIND_LIGHT: Kernel = Kernel(81);
-    pub const FLARE: Kernel = Kernel(82);
-    pub const SPOT: Kernel = Kernel(83);
-    pub const RELIGHT: Kernel = Kernel(84);
-    pub const SHADOW: Kernel = Kernel(85);
-    pub const LEAK: Kernel = Kernel(86);
-    pub const BOKEH: Kernel = Kernel(87);
-    pub const FLASHES: Kernel = Kernel(88);
-    pub const RIM: Kernel = Kernel(89);
-    pub const CLOUDS: Kernel = Kernel(90);
-    pub const CLOUDS_COLOR: Kernel = Kernel(91);
-    pub const NEBULA: Kernel = Kernel(92);
-    pub const CLOUD_SKY: Kernel = Kernel(93);
-    pub const CLOUDS_HUE: Kernel = Kernel(94);
-    pub const CLOUD_STORM: Kernel = Kernel(95);
-    pub const AURORA: Kernel = Kernel(96);
-    pub const CAUSTICS: Kernel = Kernel(97);
-    pub const GRID: Kernel = Kernel(98);
-    pub const GRUNGE: Kernel = Kernel(99);
-    pub const DUST: Kernel = Kernel(100);
-    pub const GRADIENT: Kernel = Kernel(101);
-    pub const MOON: Kernel = Kernel(102);
-    pub const STARS: Kernel = Kernel(103);
-    pub const SHAPE: Kernel = Kernel(104);
-    pub const SPARKLES: Kernel = Kernel(105);
-    pub const CELLS: Kernel = Kernel(106);
-    pub const SPIRAL: Kernel = Kernel(107);
-    pub const FLUX: Kernel = Kernel(108);
-    pub const SILK: Kernel = Kernel(109);
-    pub const CONTOURS: Kernel = Kernel(110);
-    pub const FIBERS: Kernel = Kernel(111);
-    pub const MOIRE: Kernel = Kernel(112);
-    pub const NERVES: Kernel = Kernel(113);
-    pub const RELIEF: Kernel = Kernel(114);
-    pub const PAINT: Kernel = Kernel(115);
-    pub const PLASMA: Kernel = Kernel(116);
-    pub const VEINS: Kernel = Kernel(117);
-    pub const SPOTS: Kernel = Kernel(118);
-    pub const TILING: Kernel = Kernel(119);
-    pub const WEAVE: Kernel = Kernel(120);
-    pub const BEAM: Kernel = Kernel(121);
-    pub const MUZZLE: Kernel = Kernel(122);
-    pub const BOLT: Kernel = Kernel(123);
-    pub const BOLT_LIGHT: Kernel = Kernel(124);
-    pub const ARC_EDGES: Kernel = Kernel(125);
-    pub const FALL: Kernel = Kernel(126);
-    pub const OIL: Kernel = Kernel(127);
-    pub const IMPASTO: Kernel = Kernel(128);
-    pub const CARTOON: Kernel = Kernel(129);
-    pub const OUTLINE: Kernel = Kernel(130);
-    pub const INK: Kernel = Kernel(131);
-    pub const HATCH: Kernel = Kernel(132);
-    pub const HALFTONE: Kernel = Kernel(133);
-    pub const MOSAIC: Kernel = Kernel(134);
-    pub const SCATTER: Kernel = Kernel(135);
-    pub const GLITCH: Kernel = Kernel(136);
-    pub const DCT_ROWS: Kernel = Kernel(137);
-    pub const DCT_COLUMNS: Kernel = Kernel(138);
-    pub const IDCT_COLUMNS: Kernel = Kernel(139);
-    pub const IDCT_ROWS: Kernel = Kernel(140);
-    pub const MOSH: Kernel = Kernel(141);
-    pub const SORT: Kernel = Kernel(142);
-    pub const TAPE: Kernel = Kernel(143);
-    pub const AERIAL: Kernel = Kernel(144);
-    pub const TUBE: Kernel = Kernel(145);
-    pub const FILM: Kernel = Kernel(146);
-    pub const GRAIN: Kernel = Kernel(147);
-    pub const VIGNETTE: Kernel = Kernel(148);
-    pub const EMBOSS: Kernel = Kernel(149);
-    pub const BAND: Kernel = Kernel(150);
-    pub const PSYCHE: Kernel = Kernel(151);
-    pub const ZEBRA_LIGHT: Kernel = Kernel(152);
-    pub const PENCIL: Kernel = Kernel(153);
-    pub const WASH: Kernel = Kernel(154);
-    pub const LAMPS: Kernel = Kernel(155);
-    pub const MISPRINT: Kernel = Kernel(156);
-    pub const FRAMES: Kernel = Kernel(157);
-    pub const TRAIL: Kernel = Kernel(158);
-    pub const DRIFT: Kernel = Kernel(159);
-    pub const RGB_TIME: Kernel = Kernel(160);
-    pub const SLIT: Kernel = Kernel(161);
-    pub const MOTION: Kernel = Kernel(162);
-    pub const COMB: Kernel = Kernel(163);
-    pub const FLICKER: Kernel = Kernel(164);
-    pub const MEAN: Kernel = Kernel(165);
-    pub const MEAN3: Kernel = Kernel(166);
-    pub const STEADY: Kernel = Kernel(167);
-    pub const CALM: Kernel = Kernel(168);
-    pub const REPAIR: Kernel = Kernel(169);
-    pub const WIPE_LINE: Kernel = Kernel(170);
-    pub const WIPE_SHAPE: Kernel = Kernel(171);
-    pub const WIPE_CLOCK: Kernel = Kernel(172);
-    pub const WIPE_BARS: Kernel = Kernel(173);
-    pub const WIPE_TILES: Kernel = Kernel(174);
-    pub const WIPE_DOTS: Kernel = Kernel(175);
-    pub const WIPE_RINGS: Kernel = Kernel(176);
-    pub const WIPE_NOISE: Kernel = Kernel(177);
-    pub const WIPE_CELLS: Kernel = Kernel(178);
-    pub const WIPE_WAVES: Kernel = Kernel(179);
-    pub const WIPE_LUMA: Kernel = Kernel(180);
-    pub const SWAP: Kernel = Kernel(181);
-    pub const SLIDE: Kernel = Kernel(182);
-    pub const CARD: Kernel = Kernel(183);
-    pub const STRIP_SLIDE: Kernel = Kernel(184);
-    pub const FLIP_TILES: Kernel = Kernel(185);
-    pub const BURN: Kernel = Kernel(186);
-    pub const WATER: Kernel = Kernel(187);
-    pub const DOORS: Kernel = Kernel(188);
+    pub const POLAROID: Kernel = Kernel(68);
+    pub const GLOW: Kernel = Kernel(69);
+    pub const GLOW_TWO: Kernel = Kernel(70);
+    pub const GLOW_RAINBOW: Kernel = Kernel(71);
+    pub const GLOW_RINGS: Kernel = Kernel(72);
+    pub const GLOW_DARK: Kernel = Kernel(73);
+    pub const GLOW_SMOKE: Kernel = Kernel(74);
+    pub const HALATION: Kernel = Kernel(75);
+    pub const GLOW_TUBE: Kernel = Kernel(76);
+    pub const LIGHT_FADE: Kernel = Kernel(77);
+    pub const NEON: Kernel = Kernel(78);
+    pub const POINTS: Kernel = Kernel(79);
+    pub const STAR: Kernel = Kernel(80);
+    pub const RAYS: Kernel = Kernel(81);
+    pub const FIND_LIGHT: Kernel = Kernel(82);
+    pub const FLARE: Kernel = Kernel(83);
+    pub const SPOT: Kernel = Kernel(84);
+    pub const RELIGHT: Kernel = Kernel(85);
+    pub const SHADOW: Kernel = Kernel(86);
+    pub const LEAK: Kernel = Kernel(87);
+    pub const BOKEH: Kernel = Kernel(88);
+    pub const FLASHES: Kernel = Kernel(89);
+    pub const RIM: Kernel = Kernel(90);
+    pub const CLOUDS: Kernel = Kernel(91);
+    pub const CLOUDS_COLOR: Kernel = Kernel(92);
+    pub const NEBULA: Kernel = Kernel(93);
+    pub const CLOUD_SKY: Kernel = Kernel(94);
+    pub const CLOUDS_HUE: Kernel = Kernel(95);
+    pub const CLOUD_STORM: Kernel = Kernel(96);
+    pub const AURORA: Kernel = Kernel(97);
+    pub const CAUSTICS: Kernel = Kernel(98);
+    pub const GRID: Kernel = Kernel(99);
+    pub const GRUNGE: Kernel = Kernel(100);
+    pub const DUST: Kernel = Kernel(101);
+    pub const GRADIENT: Kernel = Kernel(102);
+    pub const MOON: Kernel = Kernel(103);
+    pub const STARS: Kernel = Kernel(104);
+    pub const SHAPE: Kernel = Kernel(105);
+    pub const SPARKLES: Kernel = Kernel(106);
+    pub const CELLS: Kernel = Kernel(107);
+    pub const SPIRAL: Kernel = Kernel(108);
+    pub const FLUX: Kernel = Kernel(109);
+    pub const SILK: Kernel = Kernel(110);
+    pub const CONTOURS: Kernel = Kernel(111);
+    pub const FIBERS: Kernel = Kernel(112);
+    pub const MOIRE: Kernel = Kernel(113);
+    pub const NERVES: Kernel = Kernel(114);
+    pub const RELIEF: Kernel = Kernel(115);
+    pub const PAINT: Kernel = Kernel(116);
+    pub const PLASMA: Kernel = Kernel(117);
+    pub const VEINS: Kernel = Kernel(118);
+    pub const SPOTS: Kernel = Kernel(119);
+    pub const TILING: Kernel = Kernel(120);
+    pub const WEAVE: Kernel = Kernel(121);
+    pub const BEAM: Kernel = Kernel(122);
+    pub const MUZZLE: Kernel = Kernel(123);
+    pub const BOLT: Kernel = Kernel(124);
+    pub const BOLT_LIGHT: Kernel = Kernel(125);
+    pub const ARC_EDGES: Kernel = Kernel(126);
+    pub const FALL: Kernel = Kernel(127);
+    pub const ACID_BOKEH: Kernel = Kernel(128);
+    pub const WARP_STREAKS: Kernel = Kernel(129);
+    pub const OIL: Kernel = Kernel(130);
+    pub const IMPASTO: Kernel = Kernel(131);
+    pub const CARTOON: Kernel = Kernel(132);
+    pub const OUTLINE: Kernel = Kernel(133);
+    pub const INK: Kernel = Kernel(134);
+    pub const HATCH: Kernel = Kernel(135);
+    pub const HALFTONE: Kernel = Kernel(136);
+    pub const MOSAIC: Kernel = Kernel(137);
+    pub const SCATTER: Kernel = Kernel(138);
+    pub const GLITCH: Kernel = Kernel(139);
+    pub const DCT_ROWS: Kernel = Kernel(140);
+    pub const DCT_COLUMNS: Kernel = Kernel(141);
+    pub const IDCT_COLUMNS: Kernel = Kernel(142);
+    pub const IDCT_ROWS: Kernel = Kernel(143);
+    pub const MOSH: Kernel = Kernel(144);
+    pub const SORT: Kernel = Kernel(145);
+    pub const TAPE: Kernel = Kernel(146);
+    pub const AERIAL: Kernel = Kernel(147);
+    pub const TUBE: Kernel = Kernel(148);
+    pub const FILM: Kernel = Kernel(149);
+    pub const GRAIN: Kernel = Kernel(150);
+    pub const VIGNETTE: Kernel = Kernel(151);
+    pub const EMBOSS: Kernel = Kernel(152);
+    pub const BAND: Kernel = Kernel(153);
+    pub const PSYCHE: Kernel = Kernel(154);
+    pub const ZEBRA_LIGHT: Kernel = Kernel(155);
+    pub const PENCIL: Kernel = Kernel(156);
+    pub const WASH: Kernel = Kernel(157);
+    pub const LAMPS: Kernel = Kernel(158);
+    pub const MISPRINT: Kernel = Kernel(159);
+    pub const FRAMES: Kernel = Kernel(160);
+    pub const TRAIL: Kernel = Kernel(161);
+    pub const DRIFT: Kernel = Kernel(162);
+    pub const RGB_TIME: Kernel = Kernel(163);
+    pub const SLIT: Kernel = Kernel(164);
+    pub const MOTION: Kernel = Kernel(165);
+    pub const COMB: Kernel = Kernel(166);
+    pub const FLICKER: Kernel = Kernel(167);
+    pub const MEAN: Kernel = Kernel(168);
+    pub const MEAN3: Kernel = Kernel(169);
+    pub const STEADY: Kernel = Kernel(170);
+    pub const CALM: Kernel = Kernel(171);
+    pub const REPAIR: Kernel = Kernel(172);
+    pub const WIPE_LINE: Kernel = Kernel(173);
+    pub const WIPE_SHAPE: Kernel = Kernel(174);
+    pub const WIPE_CLOCK: Kernel = Kernel(175);
+    pub const WIPE_BARS: Kernel = Kernel(176);
+    pub const WIPE_TILES: Kernel = Kernel(177);
+    pub const WIPE_DOTS: Kernel = Kernel(178);
+    pub const WIPE_RINGS: Kernel = Kernel(179);
+    pub const WIPE_NOISE: Kernel = Kernel(180);
+    pub const WIPE_CELLS: Kernel = Kernel(181);
+    pub const WIPE_WAVES: Kernel = Kernel(182);
+    pub const WIPE_LUMA: Kernel = Kernel(183);
+    pub const SWAP: Kernel = Kernel(184);
+    pub const SLIDE: Kernel = Kernel(185);
+    pub const CARD: Kernel = Kernel(186);
+    pub const STRIP_SLIDE: Kernel = Kernel(187);
+    pub const FLIP_TILES: Kernel = Kernel(188);
+    pub const BURN: Kernel = Kernel(189);
+    pub const WATER: Kernel = Kernel(190);
+    pub const DOORS: Kernel = Kernel(191);
 }
 
 /// What the kernels share.
@@ -3250,6 +3256,107 @@ mod distort {
         return e143;
     }
 
+    pub fn k_polaroid(c: &C<'_>, a0: Vn<i32, 2>) -> Vn<f32, 4> {
+        let mut v0: Vn<f32, 4> = Vn([0.0f32; 4]);
+        let mut v1: i32 = 0i32;
+        let mut v2: i32 = 0i32;
+        let e3 = c.p.shape;
+        let e7 = f32::max((e3 * 0.5f32), 0.1f32);
+        let e9 = Vn([e7, 0.5f32]);
+        let e12 = pf(c, 9u32);
+        let e18 = clampf(e12, 0.002f32, f32::min((e7 * 0.42f32), 0.32f32));
+        let e20 = pf(c, 10u32);
+        let e25 = ((-e7) + e18);
+        let e29 = f32::max((e25 + 0.04f32), (e7 - e18));
+        let e31 = ((-0.5f32) + e18);
+        let e35 = f32::max((e31 + 0.04f32), (0.5f32 - clampf(e20, 0.004f32, 0.62f32)));
+        let e51 = pf3(c, 11u32);
+        let e53 = pf(c, 16u32);
+        'l0: loop {
+            'b0: {
+                let e59 = v1;
+                if (e59 < 2i32) {
+                } else {
+                    break 'l0;
+                }
+                v2 = 0i32;
+                'l1: loop {
+                    'b1: {
+                        let e64 = v2;
+                        if (e64 < 2i32) {
+                        } else {
+                            break 'l1;
+                        }
+                        let e67 = v2;
+                        let e69 = v1;
+                        let e80 = pos(c, a0);
+                        let e81 = px(c);
+                        let e83 = (e80 + ((((Vn([(e67 as f32), (e69 as f32)]) + Vn([0.5f32; 2])) * Vn([0.5f32; 2])) - Vn([0.5f32; 2])) * Vn([e81; 2])));
+                        let e85 = pf(c, 6u32);
+                        let e89 = pf(c, 7u32);
+                        let e94 = pf(c, 8u32);
+                        let e95 = (((e85 * e83.0[0]) + (e89 * e83.0[1])) + e94);
+                        if (e95 > 1e-5f32) {
+                            let e99 = pf(c, 0u32);
+                            let e103 = pf(c, 1u32);
+                            let e108 = pf(c, 2u32);
+                            let e111 = pf(c, 3u32);
+                            let e115 = pf(c, 4u32);
+                            let e120 = pf(c, 5u32);
+                            let e124 = (Vn([(((e99 * e83.0[0]) + (e103 * e83.0[1])) + e108), (((e111 * e83.0[0]) + (e115 * e83.0[1])) + e120)]) / Vn([e95; 2]));
+                            let e125 = polaroid_sdf(c, e124, e9, 0.014f32);
+                            if (e125 <= 0.0f32) {
+                                let e144 = (e51 * Vn([((1.0f32 + (e53 * (e124.0[0] / e7))) - (0.025f32 * (e124.0[1] + 0.5f32))); 3])).zip3(Vn([0.0f32; 3]), Vn([2.0f32; 3]), clampf);
+                                let e147 = polaroid_sdf(c, (e124 - Vn([((e25 + e29) * 0.5f32), ((e31 + e35) * 0.5f32)])), Vn([((e29 - e25) * 0.5f32), ((e35 - e31) * 0.5f32)]), 0.003f32);
+                                if (e147 <= 0.0f32) {
+                                    let e170 = pic0_uv(c, Vn([clampf(((e124.0[0] - e25) / f32::max((e29 - e25), 0.0001f32)), 0.0f32, 1.0f32), clampf(((e124.0[1] - e31) / f32::max((e35 - e31), 0.0001f32)), 0.0f32, 1.0f32)]), 1i32);
+                                    let e184 = ((Vn([e170.0[0], e170.0[1], e170.0[2]]) * Vn([(1.0f32 - (0.12f32 * f32::exp((e147 * 90.0f32)))); 3])) + (e144 * Vn([(1.0f32 - e170.0[3]); 3])));
+                                    let e185 = v0;
+                                    v0 = (e185 + Vn([e184.0[0], e184.0[1], e184.0[2], 1.0f32]));
+                                } else {
+                                    let e196 = v0;
+                                    let e197 = (e144 * Vn([(1.0f32 - (0.07f32 * f32::exp((e125 * 140.0f32)))); 3]));
+                                    v0 = (e196 + Vn([e197.0[0], e197.0[1], e197.0[2], 1.0f32]));
+                                }
+                            }
+                        }
+                    }
+                    let e202 = v2;
+                    v2 = e202.wrapping_add(1i32);
+                }
+            }
+            let e205 = v1;
+            v1 = e205.wrapping_add(1i32);
+        }
+        let e207 = v0;
+        let e209 = (e207 * Vn([0.25f32; 4]));
+        let e211 = pf(c, 14u32);
+        let e214 = clampf(e211, 0.0f32, 1.0f32);
+        if (e214 > 0.0f32) {
+            let e217 = pos(c, a0);
+            let e222 = pf(c, 15u32);
+            let e226 = (e217 - (Vn([0.022f32, 0.036f32]) * Vn([f32::max(e222, 0.15f32); 2])));
+            let e228 = pf(c, 6u32);
+            let e232 = pf(c, 7u32);
+            let e237 = pf(c, 8u32);
+            let e238 = (((e228 * e226.0[0]) + (e232 * e226.0[1])) + e237);
+            if (e238 > 1e-5f32) {
+                let e242 = pf(c, 0u32);
+                let e246 = pf(c, 1u32);
+                let e251 = pf(c, 2u32);
+                let e254 = pf(c, 3u32);
+                let e258 = pf(c, 4u32);
+                let e263 = pf(c, 5u32);
+                let e268 = polaroid_sdf(c, (Vn([(((e242 * e226.0[0]) + (e246 * e226.0[1])) + e251), (((e254 * e226.0[0]) + (e258 * e226.0[1])) + e263)]) / Vn([e238; 2])), e9, 0.014f32);
+                let e271 = ss(c, -0.02f32, 0.15f32, e268);
+                let e278 = ss(c, -0.01f32, 0.038f32, e268);
+                let e288 = Vn([e209.0[0], e209.0[1], e209.0[2]]);
+                return Vn([e288.0[0], e288.0[1], e288.0[2], (e209.0[3] + (clampf(((((1.0f32 - e271) * 0.62f32) + ((1.0f32 - e278) * 0.28f32)) * e214), 0.0f32, 0.92f32) * (1.0f32 - e209.0[3])))]);
+            }
+        }
+        return e209;
+    }
+
     pub fn k_prism(c: &C<'_>, a0: Vn<i32, 2>) -> Vn<f32, 4> {
         let e1 = pos(c, a0);
         let e3 = pf2(c, 5u32);
@@ -3661,6 +3768,13 @@ mod distort {
     #[inline]
     pub fn mix_v2(c: &C<'_>, a0: Vn<f32, 2>, a1: Vn<f32, 2>, a2: f32) -> Vn<f32, 2> {
         return (a0 + ((a1 - a0) * Vn([a2; 2])));
+    }
+
+    #[inline]
+    pub fn polaroid_sdf(c: &C<'_>, a0: Vn<f32, 2>, a1: Vn<f32, 2>, a2: f32) -> f32 {
+        let e6 = f32::min(a2, f32::min(a1.0[0], a1.0[1]));
+        let e10 = ((a0.map(f32::abs) - a1) + Vn([e6; 2]));
+        return ((e10.zip(Vn([0.0f32; 2]), f32::max).length() + f32::min(f32::max(e10.0[0], e10.0[1]), 0.0f32)) - e6);
     }
 
     #[inline]
@@ -4587,6 +4701,99 @@ mod make {
         let e59 = bil2(c, Vn([e33.0[0], e43.0[1]]));
         let e63 = bil2(c, e43);
         return ((((e44.0[0] * e25.0[0]) + (e51.0[0] * e28.0[0])) * e25.0[1]) + (((e59.0[0] * e25.0[0]) + (e63.0[0] * e28.0[0])) * e28.0[1]));
+    }
+
+    pub fn k_acid_bokeh(c: &C<'_>, a0: Vn<i32, 2>) -> Vn<f32, 4> {
+        let mut v0: Vn<f32, 3> = Vn([0.0f32; 3]);
+        let mut v1: Vn<f32, 3> = Vn([0.0f32; 3]);
+        let mut v2: i32 = 0i32;
+        let mut v3: i32 = 0i32;
+        let mut v4: i32 = 0i32;
+        let e1 = pos(c, a0);
+        let e3 = pf3(c, 0u32);
+        let e5 = pf3(c, 3u32);
+        let e7 = pf(c, 6u32);
+        let e12 = pf(c, 7u32);
+        let e16 = pf(c, 8u32);
+        let e18 = pf(c, 9u32);
+        let e21 = clampf(e18, 0.0f32, 1.0f32);
+        let e23 = pf(c, 10u32);
+        let e25 = f32::max(e23, 0.0f32);
+        let e27 = (e1 * Vn([1.4f32; 2]));
+        let e34 = c.p.seed;
+        let e37 = fbm(c, Vn([e27.0[0], e27.0[1], (e16 * 0.14f32)]), 3i32, e34.wrapping_add(7u32));
+        let e41 = (0.5f32 + (0.5f32 * e37));
+        v0 = ((e5 * Vn([(0.75f32 + (0.45f32 * e41)); 3])) + (e3 * Vn([(((e41 * 0.08f32) * e25) * (1.0f32 - (0.35f32 * clampf(e1.dot(e1), 0.0f32, 1.2f32)))); 3])));
+        'l0: loop {
+            'b0: {
+                let e67 = v2;
+                if (e67 < 3i32) {
+                } else {
+                    break 'l0;
+                }
+                let e70 = v2;
+                let e71 = (e70 as f32);
+                let e97 = (((e1 - (Vn([(0.18f32 + (0.1f32 * e71)), (-0.22f32 - (0.08f32 * e71))]) * Vn([e16; 2]))) / Vn([f32::max((f32::max(e12, 0.015f32) * (2.6f32 - (0.55f32 * e71))), 0.01f32); 2])) + Vn([(e71 * 4.3f32), (e71 * 7.1f32)]));
+                let e98 = e97.map(f32::floor);
+                let e112 = clampf((e21 + ((0.18f32 * (2.0f32 - e71)) * 0.5f32)), 0.05f32, 0.98f32);
+                v3 = (-1i32);
+                'l1: loop {
+                    'b1: {
+                        let e115 = v3;
+                        if (e115 <= 1i32) {
+                        } else {
+                            break 'l1;
+                        }
+                        v4 = (-1i32);
+                        'l2: loop {
+                            'b2: {
+                                let e120 = v4;
+                                if (e120 <= 1i32) {
+                                } else {
+                                    break 'l2;
+                                }
+                                let e125 = v4;
+                                let e126 = (e98.0[0] as i32).wrapping_add(e125);
+                                let e129 = v3;
+                                let e130 = (e98.0[1] as i32).wrapping_add(e129);
+                                let e133 = c.p.seed;
+                                let e134 = v2;
+                                let e139 = rnd2(c, e126, e130, e133.wrapping_add((e134 as u32).wrapping_mul(53u32)));
+                                if (e139.0[0] < (0.12f32 + (clampf(e7, 0.0f32, 1.0f32) * 0.85f32))) {
+                                    let e148 = c.p.seed;
+                                    let e149 = v2;
+                                    let e156 = rnd2(c, e126, e130, e148.wrapping_add((e149 as u32).wrapping_mul(97u32)).wrapping_add(3u32));
+                                    let e159 = (e139.0[1] * 6.2831855f32);
+                                    let e209 = ((e97 - (((Vn([(e126 as f32), (e130 as f32)]) + Vn([0.22f32; 2])) + (e156 * Vn([0.56f32; 2]))) + (Vn([f32::sin(((e16 * (0.5f32 + (0.4f32 * e156.0[0]))) + e159)), f32::cos(((e16 * (0.45f32 + (0.35f32 * e156.0[1]))) + (e159 * 1.3f32)))]) * Vn([0.22f32; 2])))) / Vn([f32::max(((0.28f32 + (0.32f32 * e156.0[0])) * (1.0f32 + (0.12f32 * f32::sin(((e16 * 1.1f32) + e159))))), 0.05f32); 2]));
+                                    let e210 = angle(c, e209);
+                                    let e228 = (e209.length() * (1.0f32 + ((0.07f32 * f32::sin((((e210 * 3.0f32) + (e16 * 0.9f32)) + e159))) * (0.4f32 + (0.6f32 * e21)))));
+                                    let e231 = mix1(c, 0.08f32, 0.68f32, e112);
+                                    let e238 = ss(c, (1.0f32 - e231), (1.0f32 + (e231 * 0.45f32)), e228);
+                                    let e250 = sq(c, ((e228 - 0.82f32) / f32::max((0.16f32 + (e112 * 0.22f32)), 0.08f32)));
+                                    let e264 = mix1(c, 2.2f32, 1.0f32, e112);
+                                    let e274 = hue_turn(c, e3, ((e139.0[1] - 0.5f32) * 0.36f32));
+                                    let e292 = v1;
+                                    v1 = (e292 + (((e274.zip(Vn([0.0f32; 3]), f32::max) * Vn([(((((1.0f32 - e238) * 0.58f32) + (f32::exp((-e250)) * (0.45f32 * (1.0f32 - (0.45f32 * e112))))) * (0.45f32 + (0.55f32 * e25))) + (((f32::exp((((-e228) * e228) * e264)) * 0.55f32) * e25) * 0.65f32)); 3])) * Vn([(0.55f32 + (0.25f32 * e71)); 3])) * Vn([(0.72f32 + (0.28f32 * f32::sin(((e16 * (0.9f32 + (0.8f32 * e156.0[1]))) + (e159 * 2.0f32))))); 3])));
+                                }
+                            }
+                            let e310 = v4;
+                            v4 = e310.wrapping_add(1i32);
+                        }
+                    }
+                    let e313 = v3;
+                    v3 = e313.wrapping_add(1i32);
+                }
+            }
+            let e316 = v2;
+            v2 = e316.wrapping_add(1i32);
+        }
+        let e318 = v1;
+        let e324 = (e318 - Vn([0.85f32; 3])).zip(Vn([0.0f32; 3]), f32::max);
+        let e332 = v0;
+        let e333 = v1;
+        v0 = ((e332 + e333) + Vn([(((e324.0[0] + e324.0[1]) + e324.0[2]) * 0.12f32); 3])).zip(Vn([0.0f32; 3]), f32::max);
+        let e340 = v0;
+        return Vn([e340.0[0], e340.0[1], e340.0[2], 1.0f32]);
     }
 
     pub fn k_arc_edges(c: &C<'_>, a0: Vn<i32, 2>) -> Vn<f32, 4> {
@@ -6221,6 +6428,90 @@ mod make {
         let e36 = pw(c, e33, e35);
         let e39 = dyed(c, (e36 * 1.1f32));
         return e39;
+    }
+
+    pub fn k_warp_streaks(c: &C<'_>, a0: Vn<i32, 2>) -> Vn<f32, 4> {
+        let mut v0: Vn<f32, 3> = Vn([0.0f32; 3]);
+        let mut v1: Vn<f32, 3> = Vn([0.0f32; 3]);
+        let mut v2: i32 = 0i32;
+        let mut v3: i32 = 0i32;
+        let e1 = pos(c, a0);
+        let e3 = pf(c, 12u32);
+        let e5 = turn(c, e1, (-e3));
+        let e7 = pf3(c, 0u32);
+        let e9 = pf3(c, 3u32);
+        let e11 = pf3(c, 6u32);
+        let e13 = pf(c, 9u32);
+        let e16 = clampf(e13, 0.0f32, 1.0f32);
+        let e18 = pf(c, 10u32);
+        let e20 = pf(c, 11u32);
+        let e22 = f32::max(e20, 0.04f32);
+        let e24 = pf(c, 13u32);
+        let e26 = f32::max(e24, 0.0f32);
+        let e30 = sq(c, (e5.0[1] * 2.4f32));
+        let e37 = mix3(c, e7, e9, 0.5f32);
+        v0 = (e11 + (e37 * Vn([((f32::exp((-e30)) * 0.08f32) * e26); 3])));
+        'l0: loop {
+            'b0: {
+                let e46 = v2;
+                if (e46 < 3i32) {
+                } else {
+                    break 'l0;
+                }
+                let e49 = v2;
+                let e50 = (e49 as f32);
+                let e53 = mix1(c, 0.075f32, 0.022f32, e16);
+                let e58 = (e53 * (1.0f32 + (0.45f32 * e50)));
+                let e69 = f32::max((e22 * (2.1f32 + (0.65f32 * e50))), 0.45f32);
+                v3 = (-1i32);
+                'l1: loop {
+                    'b1: {
+                        let e78 = v3;
+                        if (e78 <= 1i32) {
+                        } else {
+                            break 'l1;
+                        }
+                        let e81 = v3;
+                        let e82 = (f32::floor((e5.0[1] / e58)) as i32).wrapping_add(e81);
+                        let e83 = v2;
+                        let e90 = c.p.seed;
+                        let e91 = v2;
+                        let e96 = rnd2(c, e82, e83.wrapping_mul(37i32).wrapping_add(11i32), e90.wrapping_add((e91 as u32).wrapping_mul(71u32)));
+                        if (e96.0[0] < (0.22f32 + (e16 * 0.74f32))) {
+                            let e103 = v2;
+                            let e110 = c.p.seed;
+                            let e111 = v2;
+                            let e118 = rnd2(c, e82, e103.wrapping_mul(89i32).wrapping_add(5i32), e110.wrapping_add((e111 as u32).wrapping_mul(131u32)).wrapping_add(19u32));
+                            let e129 = f32::abs((e5.0[1] - ((((e82 as f32) + 0.2f32) + (0.6f32 * e118.0[0])) * e58)));
+                            let e152 = fr(c, (((e5.0[0] - (e18 * ((0.75f32 + (0.85f32 * e118.0[1])) * (1.15f32 - (0.22f32 * e50))))) / e69) + e118.0[0]));
+                            let e153 = (e152 * e69);
+                            let e156 = f32::min((e22 * (0.55f32 + (0.75f32 * e96.0[1]))), (e69 * 0.92f32));
+                            let e160 = f32::max((e156 * 0.08f32), 0.015f32);
+                            let e166 = ss(c, 0.0f32, f32::max((e156 * 0.88f32), 0.01f32), e153);
+                            let e169 = ss(c, (e156 - e160), (e156 + e160), e153);
+                            let e172 = (e166 * (1.0f32 - e169));
+                            if (e172 > 0.0001f32) {
+                                let e183 = sq(c, ((e153 - (e156 * 0.94f32)) / f32::max((e156 * 0.11f32), 0.014f32)));
+                                let e195 = sq(c, (e129 / f32::max((e58 * 0.16f32), 0.0035f32)));
+                                let e202 = mix3(c, e7, e9, e96.0[1]);
+                                let e207 = mix3(c, e202, Vn([1.0f32; 3]), (0.55f32 * f32::exp((-e183))));
+                                let e215 = v1;
+                                v1 = (e215 + ((((e207 * Vn([f32::exp((-e195)); 3])) * Vn([(0.75f32 + (0.55f32 * e26)); 3])) + (((e202 * Vn([f32::exp(((-e129) / f32::max((e58 * 0.55f32), 0.012f32))); 3])) * Vn([0.38f32; 3])) * Vn([e26; 3]))) * Vn([(((0.45f32 + (0.55f32 * e118.0[1])) * (0.55f32 + (0.25f32 * (2.0f32 - e50)))) * e172); 3])));
+                            }
+                        }
+                    }
+                    let e230 = v3;
+                    v3 = e230.wrapping_add(1i32);
+                }
+            }
+            let e233 = v2;
+            v2 = e233.wrapping_add(1i32);
+        }
+        let e235 = v0;
+        let e236 = v1;
+        v0 = (e235 + e236).zip(Vn([0.0f32; 3]), f32::max);
+        let e241 = v0;
+        return Vn([e241.0[0], e241.0[1], e241.0[2], 1.0f32]);
     }
 
     pub fn k_weave(c: &C<'_>, a0: Vn<i32, 2>) -> Vn<f32, 4> {

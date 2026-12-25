@@ -455,8 +455,10 @@ fn video_resample(flags: u32) -> Option<crate::model::ResampleMode> {
         None
     } else if flags & 0x800 != 0 {
         Some(R::OpticalFlow)
-    } else if flags & 0x480 != 0 {
+    } else if flags & 0x400 != 0 {
         Some(R::FrameBlend)
+    } else if flags & 0x080 != 0 {
+        Some(R::ForceResample)
     } else {
         Some(R::Disable)
     }

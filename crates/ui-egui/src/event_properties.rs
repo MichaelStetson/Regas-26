@@ -235,7 +235,8 @@ impl EventPropertiesDialog {
             ui.add_space(8.0);
             for (mode, label) in [
                 (None, tr("Use Project Resample Mode")),
-                (Some(ResampleMode::FrameBlend), tr("Frame Blend")),
+                (Some(ResampleMode::FrameBlend), tr("Smart resample (Frame Blend)")),
+                (Some(ResampleMode::ForceResample), tr("Force resample")),
                 (Some(ResampleMode::OpticalFlow), tr("Optical Flow")),
                 (Some(ResampleMode::Disable), tr("Disable resample")),
             ] {

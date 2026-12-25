@@ -15,15 +15,17 @@ use std::collections::BTreeMap;
 
 use bv_core::{FrameRate, Tick, TimeRange};
 use bv_timeline::{
-    ClipId, Effect, EffectKind, Generator, KeyCurve, MarkerId, MediaInfo, PluginFx, PluginKey,
-    PluginParam, PluginValue, Project, TrackKind,
+    ClipId, Effect, EffectKind, Generator, KeyCurve, MarkerId, MediaId, MediaInfo, PluginFx,
+    PluginKey, PluginParam, PluginValue, Project, TrackKind,
 };
 use eframe::egui::{self, Color32, RichText, Stroke, vec2};
 
 use crate::app::BananaApp;
 use crate::i18n::tr;
 use crate::montage_kit::{
-    self, ImpactStyle, LyricSequenceSpec, LyricStyle, MontageLook, MontageTheme, PipDropSpec,
+    self, ImpactStyle, LyricSequenceSpec, LyricStyle, MontageLook, MontageTheme, PipBackdrop,
+    PipDropSpec, PolaroidLayout, PolaroidShowcaseRequest, PunchZoomRequest, StoryAnim,
+    StoryCardRequest, StoryStageStyle,
 };
 use crate::theme;
 use crate::thumbnail_studio::ThumbnailStudio;
@@ -37,6 +39,9 @@ pub(crate) struct YouTuberState {
     pub(crate) loudness: Option<YouTubeLoudnessDialog>,
     pub(crate) lyrics: Option<LyricStudioDialog>,
     pub(crate) pip_drop: Option<PipDropDialog>,
+    pub(crate) story_card: Option<StoryCardDialog>,
+    pub(crate) polaroid: Option<PolaroidDialog>,
+    pub(crate) punch_zoom: Option<PunchZoomDialog>,
     pub(crate) thumbnail: Option<ThumbnailStudio>,
 }
 
@@ -74,7 +79,11 @@ pub(crate) struct PipDropDialog {
     start_secs: f64,
     end_secs: f64,
     theme: MontageTheme,
+    backdrop: PipBackdrop,
     scale: f32,
+    tilt_deg: f32,
+    curve_warp: bool,
+    drop_shadow: bool,
     entry_impact: Option<ImpactStyle>,
 }
 
@@ -91,8 +100,103 @@ impl PipDropDialog {
             start_secs,
             end_secs: end_secs.max(start_secs + 1.0),
             theme: MontageTheme::NeonMagenta,
+            backdrop: PipBackdrop::CosmicStars,
             scale: 0.72,
+            tilt_deg: 0.0,
+            curve_warp: false,
+            drop_shadow: true,
             entry_impact: Some(ImpactStyle::Kaleidoscope),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct StoryCardDialog {
+    text: String,
+    stage: StoryStageStyle,
+    animation: StoryAnim,
+    font: String,
+    size: f32,
+    start_secs: f64,
+    duration_secs: f64,
+    inset_media: Option<MediaId>,
+    inset_scale: f32,
+    iris_wipe_in: bool,
+}
+
+impl StoryCardDialog {
+    fn from_project(app: &BananaApp) -> StoryCardDialog {
+        StoryCardDialog {
+            text: "he just has {red:one} problem.".to_string(),
+            stage: StoryStageStyle::WhiteStudio,
+            animation: StoryAnim::TypewriterFade,
+            font: "Segoe UI".to_string(),
+            size: 40.0,
+            start_secs: app.display_time().max(Tick::ZERO).as_seconds_f64(),
+            duration_secs: 3.5,
+            inset_media: None,
+            inset_scale: 0.56,
+            iris_wipe_in: false,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct PolaroidDialog {
+    layout: PolaroidLayout,
+    media_slots: [Option<MediaId>; 3],
+    top_caption: String,
+    bottom_caption: String,
+    font: String,
+    start_secs: f64,
+    duration_secs: f64,
+}
+
+impl PolaroidDialog {
+    fn from_project(app: &BananaApp) -> PolaroidDialog {
+        let mut vids = app
+            .project()
+            .media
+            .iter()
+            .filter(|m| m.video.is_some())
+            .map(|m| m.id);
+        let slots = [vids.next(), vids.next(), vids.next()];
+        PolaroidDialog {
+            layout: if slots[1].is_some() {
+                PolaroidLayout::Shelf3D
+            } else {
+                PolaroidLayout::HeroCard
+            },
+            media_slots: slots,
+            top_caption: String::new(),
+            bottom_caption: String::new(),
+            font: "Segoe UI".to_string(),
+            start_secs: app.display_time().max(Tick::ZERO).as_seconds_f64(),
+            duration_secs: 4.0,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct PunchZoomDialog {
+    start_secs: f64,
+    end_secs: f64,
+    zoom: f32,
+    x: f32,
+    y: f32,
+    ease_secs: f32,
+}
+
+impl PunchZoomDialog {
+    fn from_project(app: &BananaApp) -> PunchZoomDialog {
+        let s = app.display_time().max(Tick::ZERO).as_seconds_f64();
+        PunchZoomDialog {
+            start_secs: s,
+            end_secs: s + 2.5,
+            zoom: 1.85,
+            x: 0.0,
+            y: 0.0,
+            ease_secs: 0.28,
         }
     }
 }
@@ -686,6 +790,9 @@ impl BananaApp {
         self.youtube_loudness_window(ctx);
         self.lyric_studio_window(ctx);
         self.pip_drop_window(ctx);
+        self.story_card_window(ctx);
+        self.polaroid_window(ctx);
+        self.punch_zoom_window(ctx);
         if let Some(mut studio) = self.youtuber.thumbnail.take() {
             if studio.show(ctx, self) {
                 self.youtuber.thumbnail = Some(studio);
@@ -701,7 +808,20 @@ impl BananaApp {
         self.youtuber.pip_drop = Some(PipDropDialog::from_project(self));
     }
 
+    pub(crate) fn open_story_card_studio(&mut self) {
+        self.youtuber.story_card = Some(StoryCardDialog::from_project(self));
+    }
+
+    pub(crate) fn open_polaroid_showcase(&mut self) {
+        self.youtuber.polaroid = Some(PolaroidDialog::from_project(self));
+    }
+
+    pub(crate) fn open_punch_zoom(&mut self) {
+        self.youtuber.punch_zoom = Some(PunchZoomDialog::from_project(self));
+    }
+
     pub(crate) fn apply_beat_impact_action(&mut self, style: ImpactStyle) {
+        let playhead = self.display_time();
         let mut targets: Vec<ClipId> = self
             .selection
             .iter()
@@ -713,11 +833,10 @@ impl BananaApp {
             })
             .collect();
         if targets.is_empty() {
-            let at = self.display_time();
             if let Some((_, c)) = self
                 .project()
                 .clips()
-                .find(|(t, c)| t.kind == TrackKind::Video && at >= c.start && at <= c.end())
+                .find(|(t, c)| t.kind == TrackKind::Video && playhead >= c.start && playhead <= c.end())
             {
                 targets.push(c.id);
             }
@@ -729,7 +848,11 @@ impl BananaApp {
         let applied = self.modify(|p| {
             let mut n = 0usize;
             for &id in &targets {
-                if montage_kit::add_beat_impact(p, id, style, 1.0) {
+                let mid_at = p
+                    .clip(id)
+                    .filter(|c| playhead > c.start && playhead < c.end())
+                    .map(|_| playhead);
+                if montage_kit::add_beat_impact(p, id, style, 1.0, mid_at) {
                     n += 1;
                 }
             }
@@ -893,16 +1016,16 @@ impl BananaApp {
         let mut close = false;
         let mut apply = false;
 
-        crate::floating::Window::new(tr("PiP Chorus Drop (Cosmic Backdrop)"))
+        crate::floating::Window::new(tr("PiP Chorus Drop (Animated Backdrop)"))
             .id(egui::Id::new("youtube-pip-drop"))
             .open(&mut open)
-            .default_size([420.0, 265.0])
+            .default_size([440.0, 350.0])
             .resizable(false)
             .collapsible(false)
             .show(ctx, |ui| {
                 ui.label(
                     RichText::new(tr(
-                        "Shrinks gameplay into a framed PiP box over an animated cosmic starry/bokeh backdrop.",
+                        "Shrinks gameplay into a framed floating PiP card over an animated Cosmic Stars, Acid Bokeh, or Warp Streaks backdrop.",
                     ))
                     .size(12.0)
                     .color(theme::text_dim()),
@@ -915,7 +1038,17 @@ impl BananaApp {
                     ui.add(egui::DragValue::new(&mut d.end_secs).speed(0.1).range(0.1..=36000.0));
                 });
                 ui.horizontal(|ui| {
-                    ui.label(tr("Cosmic Theme:"));
+                    ui.label(tr("Backdrop:"));
+                    egui::ComboBox::from_id_salt("pip-backdrop-box")
+                        .selected_text(d.backdrop.label())
+                        .show_ui(ui, |ui| {
+                            for b in PipBackdrop::ALL {
+                                ui.selectable_value(&mut d.backdrop, b, b.label());
+                            }
+                        });
+                });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Color Theme:"));
                     egui::ComboBox::from_id_salt("pip-theme-box")
                         .selected_text(d.theme.label())
                         .show_ui(ui, |ui| {
@@ -928,6 +1061,15 @@ impl BananaApp {
                     egui::Slider::new(&mut d.scale, 0.45..=0.90)
                         .text(tr("PiP Box Scale")),
                 );
+                ui.add(
+                    egui::Slider::new(&mut d.tilt_deg, -20.0..=20.0)
+                        .suffix("°")
+                        .text(tr("Animated Tilt")),
+                );
+                ui.horizontal(|ui| {
+                    ui.checkbox(&mut d.curve_warp, tr("Curved Screen Warp (Fisheye)"));
+                    ui.checkbox(&mut d.drop_shadow, tr("Drop Shadow"));
+                });
                 ui.horizontal(|ui| {
                     ui.label(tr("Drop Entry Hit:"));
                     let current_label = d.entry_impact.map_or("None", ImpactStyle::label);
@@ -968,6 +1110,10 @@ impl BananaApp {
                 theme: d.theme,
                 scale: f64::from(d.scale),
                 entry_impact: d.entry_impact,
+                backdrop: d.backdrop,
+                tilt_deg: f64::from(d.tilt_deg),
+                curve_warp: d.curve_warp,
+                drop_shadow: d.drop_shadow,
             };
             match self.modify(|p| montage_kit::add_pip_chorus_drop(p, &spec)) {
                 Ok((_, affected)) => {
@@ -983,6 +1129,403 @@ impl BananaApp {
         }
         if open {
             self.youtuber.pip_drop = Some(d);
+        }
+    }
+
+    fn story_card_window(&mut self, ctx: &egui::Context) {
+        let Some(mut d) = self.youtuber.story_card.take() else {
+            return;
+        };
+        let mut open = true;
+        let mut close = false;
+        let mut insert = false;
+        let media_choices: Vec<(MediaId, String)> = self
+            .project()
+            .media
+            .iter()
+            .filter(|m| m.video.is_some())
+            .map(|m| (m.id, m.name.clone()))
+            .collect();
+
+        crate::floating::Window::new(tr("Storytelling / Documentary Card Studio"))
+            .id(egui::Id::new("youtube-story-card-studio"))
+            .open(&mut open)
+            .default_size([500.0, 410.0])
+            .collapsible(false)
+            .show(ctx, |ui| {
+                ui.label(
+                    RichText::new(tr(
+                        "Highlight words inline with {red:word}, {pink:word}, {green:word}, {gold:word}, {#RRGGBB:word}, or {pill:gold:BADGE}.",
+                    ))
+                    .size(12.0)
+                    .color(theme::text_dim()),
+                );
+                ui.add_space(4.0);
+                ui.add(
+                    egui::TextEdit::multiline(&mut d.text)
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(3),
+                );
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(tr("Insert tag:")).size(11.5).color(theme::text_dim()));
+                    for (label, snippet) in [
+                        ("{red}", " {red:word}"),
+                        ("{pink}", " {pink:word}"),
+                        ("{green}", " {green:500}"),
+                        ("{gold}", " {gold:word}"),
+                        ("{cyan}", " {cyan:word}"),
+                        ("{pill:gold}", " {pill:gold:HUGE}"),
+                    ] {
+                        if ui.small_button(label).clicked() {
+                            d.text.push_str(snippet);
+                        }
+                    }
+                });
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label(tr("Stage:"));
+                    egui::ComboBox::from_id_salt("story-stage-box")
+                        .selected_text(d.stage.label())
+                        .show_ui(ui, |ui| {
+                            for st in StoryStageStyle::ALL {
+                                ui.selectable_value(&mut d.stage, st, st.label());
+                            }
+                        });
+                    ui.label(tr("Animation:"));
+                    egui::ComboBox::from_id_salt("story-anim-box")
+                        .selected_text(d.animation.label())
+                        .show_ui(ui, |ui| {
+                            for an in StoryAnim::ALL {
+                                ui.selectable_value(&mut d.animation, an, an.label());
+                            }
+                        });
+                });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Font:"));
+                    ui.add(egui::TextEdit::singleline(&mut d.font).desired_width(140.0));
+                    for quick in ["Segoe UI", "Montserrat", "Impact", "Arial"] {
+                        if ui.small_button(quick).clicked() {
+                            d.font = quick.to_string();
+                        }
+                    }
+                });
+                ui.add(egui::Slider::new(&mut d.size, 18.0..=84.0).text(tr("Font Size")));
+                ui.horizontal(|ui| {
+                    ui.label(tr("Start (s):"));
+                    ui.add(egui::DragValue::new(&mut d.start_secs).speed(0.1).range(0.0..=36000.0));
+                    ui.label(tr("Duration (s):"));
+                    ui.add(egui::DragValue::new(&mut d.duration_secs).speed(0.1).range(0.3..=120.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Framed Gameplay Inset:"));
+                    let selected_name = d
+                        .inset_media
+                        .and_then(|id| media_choices.iter().find(|(m, _)| *m == id))
+                        .map_or("None", |(_, n)| n.as_str());
+                    egui::ComboBox::from_id_salt("story-inset-box")
+                        .selected_text(selected_name)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut d.inset_media, None, tr("None"));
+                            for (mid, name) in &media_choices {
+                                ui.selectable_value(&mut d.inset_media, Some(*mid), name);
+                            }
+                        });
+                });
+                if d.inset_media.is_some() {
+                    ui.add(egui::Slider::new(&mut d.inset_scale, 0.30..=0.80).text(tr("Inset Scale")));
+                }
+                ui.checkbox(&mut d.iris_wipe_in, tr("Octagon Iris Portal Wipe Entrance"));
+                ui.separator();
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            !d.text.trim().is_empty() && d.duration_secs > 0.1,
+                            egui::Button::new(RichText::new(tr("Insert Story Card")).strong()),
+                        )
+                        .clicked()
+                    {
+                        insert = true;
+                    }
+                    if ui.button(tr("Cancel")).clicked() {
+                        close = true;
+                    }
+                });
+            });
+
+        if close {
+            open = false;
+        }
+        if insert {
+            let start = Tick::from_seconds_f64(d.start_secs.max(0.0));
+            let end = Tick::from_seconds_f64((d.start_secs + d.duration_secs).max(0.2));
+            let req = StoryCardRequest {
+                text: d.text.clone(),
+                stage: d.stage,
+                start,
+                end,
+                animation: d.animation,
+                font: d.font.clone(),
+                size: f64::from(d.size),
+                location_y: None,
+                inset_media: d.inset_media,
+                inset_scale: f64::from(d.inset_scale),
+                inset_y: None,
+                iris_wipe_in: d.iris_wipe_in,
+            };
+            match self.modify(|p| montage_kit::add_story_card(p, &req)) {
+                Ok(_) => {
+                    self.notify(trf!("Inserted {} story card.", d.stage.label()));
+                    return;
+                }
+                Err(e) => self.report_error(e),
+            }
+        }
+        if open {
+            self.youtuber.story_card = Some(d);
+        }
+    }
+
+    fn polaroid_window(&mut self, ctx: &egui::Context) {
+        let Some(mut d) = self.youtuber.polaroid.take() else {
+            return;
+        };
+        let mut open = true;
+        let mut close = false;
+        let mut insert = false;
+        let media_choices: Vec<(MediaId, String)> = self
+            .project()
+            .media
+            .iter()
+            .filter(|m| m.video.is_some())
+            .map(|m| (m.id, m.name.clone()))
+            .collect();
+
+        let slot_count = match d.layout {
+            PolaroidLayout::HeroCard => 1,
+            PolaroidLayout::Shelf3D => 3,
+        };
+        let chosen: Vec<MediaId> = d.media_slots[..slot_count]
+            .iter()
+            .filter_map(|m| *m)
+            .collect();
+
+        crate::floating::Window::new(tr("3D Polaroid Showcase"))
+            .id(egui::Id::new("youtube-polaroid-showcase"))
+            .open(&mut open)
+            .default_size([460.0, 360.0])
+            .resizable(false)
+            .collapsible(false)
+            .show(ctx, |ui| {
+                ui.label(
+                    RichText::new(tr(
+                        "Builds floating 3D Polaroid card(s) with smooth perspective drift over a dark studio void.",
+                    ))
+                    .size(12.0)
+                    .color(theme::text_dim()),
+                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(tr("Layout:"));
+                    egui::ComboBox::from_id_salt("polaroid-layout-box")
+                        .selected_text(d.layout.label())
+                        .show_ui(ui, |ui| {
+                            for l in PolaroidLayout::ALL {
+                                ui.selectable_value(&mut d.layout, l, l.label());
+                            }
+                        });
+                });
+                ui.add_space(4.0);
+                let labels = ["Card 1 (Left / Hero):", "Card 2 (Center):", "Card 3 (Right):"];
+                for i in 0..slot_count {
+                    ui.horizontal(|ui| {
+                        ui.label(tr(labels[i]));
+                        let selected = d.media_slots[i]
+                            .and_then(|id| media_choices.iter().find(|(m, _)| *m == id))
+                            .map_or("None", |(_, n)| n.as_str());
+                        egui::ComboBox::from_id_salt(("polaroid-slot", i))
+                            .selected_text(selected)
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(&mut d.media_slots[i], None, tr("None"));
+                                for (mid, name) in &media_choices {
+                                    ui.selectable_value(&mut d.media_slots[i], Some(*mid), name);
+                                }
+                            });
+                    });
+                }
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.label(tr("Top Caption:"));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut d.top_caption)
+                            .hint_text(tr("Optional ({red:word} supported)"))
+                            .desired_width(280.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Bottom Caption:"));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut d.bottom_caption)
+                            .hint_text(tr("Optional ({gold:word} supported)"))
+                            .desired_width(264.0),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label(tr("Start (s):"));
+                    ui.add(egui::DragValue::new(&mut d.start_secs).speed(0.1).range(0.0..=36000.0));
+                    ui.label(tr("Duration (s):"));
+                    ui.add(egui::DragValue::new(&mut d.duration_secs).speed(0.1).range(0.3..=120.0));
+                });
+                ui.separator();
+                if media_choices.is_empty() {
+                    ui.label(
+                        RichText::new(tr("Import at least one video or image into Project Media first."))
+                            .color(Color32::from_rgb(255, 195, 95)),
+                    );
+                }
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            !chosen.is_empty() && d.duration_secs > 0.1,
+                            egui::Button::new(RichText::new(tr("Create 3D Polaroid Showcase")).strong()),
+                        )
+                        .clicked()
+                    {
+                        insert = true;
+                    }
+                    if ui.button(tr("Cancel")).clicked() {
+                        close = true;
+                    }
+                });
+            });
+
+        if close {
+            open = false;
+        }
+        if insert && !chosen.is_empty() {
+            let req = PolaroidShowcaseRequest {
+                media: chosen,
+                start: Tick::from_seconds_f64(d.start_secs.max(0.0)),
+                end: Tick::from_seconds_f64((d.start_secs + d.duration_secs).max(0.2)),
+                layout: d.layout,
+                top_caption: (!d.top_caption.trim().is_empty()).then(|| d.top_caption.clone()),
+                bottom_caption: (!d.bottom_caption.trim().is_empty())
+                    .then(|| d.bottom_caption.clone()),
+                font: d.font.clone(),
+            };
+            match self.modify(|p| montage_kit::add_polaroid_showcase(p, &req)) {
+                Ok(res) => {
+                    self.notify(trf!(
+                        "Created 3D Polaroid Showcase ({} card(s)).",
+                        res.card_clips.len()
+                    ));
+                    return;
+                }
+                Err(e) => self.report_error(e),
+            }
+        }
+        if open {
+            self.youtuber.polaroid = Some(d);
+        }
+    }
+
+    fn punch_zoom_window(&mut self, ctx: &egui::Context) {
+        let Some(mut d) = self.youtuber.punch_zoom.take() else {
+            return;
+        };
+        let mut open = true;
+        let mut close = false;
+        let mut apply = false;
+
+        let target_clip = self
+            .selection
+            .iter()
+            .copied()
+            .find(|&id| {
+                self.project()
+                    .clip_track(id)
+                    .is_some_and(|t| t.kind == TrackKind::Video)
+            })
+            .or_else(|| {
+                let at = self.display_time();
+                self.project()
+                    .clips()
+                    .find(|(t, c)| t.kind == TrackKind::Video && at >= c.start && at <= c.end())
+                    .map(|(_, c)| c.id)
+            });
+
+        crate::floating::Window::new(tr("Punch-In Zoom Callout"))
+            .id(egui::Id::new("youtube-punch-zoom"))
+            .open(&mut open)
+            .default_size([400.0, 270.0])
+            .resizable(false)
+            .collapsible(false)
+            .show(ctx, |ui| {
+                ui.label(
+                    RichText::new(tr(
+                        "Keyframes a smooth ease-in -> hold -> ease-out Pan/Crop zoom onto a target point on the selected video clip.",
+                    ))
+                    .size(12.0)
+                    .color(theme::text_dim()),
+                );
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.label(tr("Start (s):"));
+                    ui.add(egui::DragValue::new(&mut d.start_secs).speed(0.1).range(0.0..=36000.0));
+                    ui.label(tr("End (s):"));
+                    ui.add(egui::DragValue::new(&mut d.end_secs).speed(0.1).range(0.1..=36000.0));
+                });
+                ui.add(egui::Slider::new(&mut d.zoom, 1.1..=4.0).suffix("x").text(tr("Zoom Factor")));
+                ui.add(egui::Slider::new(&mut d.x, -1.0..=1.0).text(tr("Target X (-1 Left .. +1 Right)")));
+                ui.add(egui::Slider::new(&mut d.y, -1.0..=1.0).text(tr("Target Y (-1 Top .. +1 Bottom)")));
+                ui.add(egui::Slider::new(&mut d.ease_secs, 0.05..=1.5).suffix(" s").text(tr("Ease Duration")));
+                if target_clip.is_none() {
+                    ui.label(
+                        RichText::new(tr("Select a video event or move playhead over one first."))
+                            .color(Color32::from_rgb(255, 195, 95)),
+                    );
+                }
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            target_clip.is_some() && d.end_secs > d.start_secs,
+                            egui::Button::new(RichText::new(tr("Apply Punch-In Zoom")).strong()),
+                        )
+                        .clicked()
+                    {
+                        apply = true;
+                    }
+                    if ui.button(tr("Cancel")).clicked() {
+                        close = true;
+                    }
+                });
+            });
+
+        if close {
+            open = false;
+        }
+        if apply
+            && let Some(cid) = target_clip
+        {
+            let req = PunchZoomRequest {
+                clip_id: cid,
+                start: Tick::from_seconds_f64(d.start_secs.max(0.0)),
+                end: Tick::from_seconds_f64(d.end_secs.max(0.0)),
+                zoom: f64::from(d.zoom),
+                x: f64::from(d.x),
+                y: f64::from(d.y),
+                ease_secs: f64::from(d.ease_secs),
+            };
+            match self.modify(|p| montage_kit::add_punch_zoom(p, &req)) {
+                Ok(n) => {
+                    self.notify(trf!("Applied Punch-In Zoom ({} Pan/Crop keyframes).", n));
+                    return;
+                }
+                Err(e) => self.report_error(e),
+            }
+        }
+        if open {
+            self.youtuber.punch_zoom = Some(d);
         }
     }
 

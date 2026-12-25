@@ -16,7 +16,8 @@ use super::motion;
 use super::scene::{Affine, Group, Item, Placed, Pose};
 use crate::recursive_gauss::Line;
 use crate::titles::{
-    EMBOLDEN, Font, HALF, Picture, Region, SLANT, STROKE, Settings, THINNEST, stroke_cover,
+    EMBOLDEN, Font, HALF, Picture, Region, SLANT, STROKE, Settings, THINNEST, rounded_box,
+    stroke_cover,
 };
 
 /// The glow's color: an opaque yellow.
@@ -32,6 +33,10 @@ pub(crate) struct Ink<'a> {
     pub em: f64,
     /// Each line's letters: their glyph and style.
     pub glyphs: &'a [Vec<(GlyphId, usize)>],
+    /// Each style's fill color override (straight RGBA 0..1), if any.
+    pub colors: &'a [Option<[f32; 4]>],
+    /// Each style's background highlight pill color (straight RGBA 0..1), if any.
+    pub bgs: &'a [Option<[f32; 4]>],
 }
 
 /// The frame: its size in square units, its pixels' width over height,
@@ -230,6 +235,7 @@ struct Letter {
     fill: [f32; 4],
     line: [f32; 4],
     width: f64,
+    bg: Option<([f64; 4], [f32; 4])>,
 }
 
 /// A group ready to draw: its effects' sigmas (pixels), how far they
@@ -326,15 +332,21 @@ impl<'a> Drawer<'a> {
                     if let Some(letter) = self.letter(p) {
                         // Its outline and a pixel or two around it.
                         let w = letter.width.ceil() + 2.0;
-                        extent = union(
-                            extent,
-                            [
-                                letter.lo[0] - w,
-                                letter.lo[1] - w,
-                                letter.hi[0] + w,
-                                letter.hi[1] + w,
-                            ],
-                        );
+                        let mut b = [
+                            letter.lo[0] - w,
+                            letter.lo[1] - w,
+                            letter.hi[0] + w,
+                            letter.hi[1] + w,
+                        ];
+                        if let Some((pill, _)) = letter.bg {
+                            b = [
+                                b[0].min(pill[0] - 2.0),
+                                b[1].min(pill[1] - 2.0),
+                                b[2].max(pill[2] + 2.0),
+                                b[3].max(pill[3] + 2.0),
+                            ];
+                        }
+                        extent = union(extent, b);
                         items.push(Part::Letter(letter));
                     }
                 }
@@ -364,7 +376,16 @@ impl<'a> Drawer<'a> {
     /// A letter's outline in pixels and its colors (none: nothing shows).
     fn letter(&self, p: &Placed) -> Option<Letter> {
         let s = self.s;
-        let fill_a = alpha(s.color[3], p.opacity);
+        let &(glyph, style) = self.ink.glyphs.get(p.line)?.get(p.index)?;
+        let fill_color = self
+            .ink
+            .colors
+            .get(style)
+            .copied()
+            .flatten()
+            .map(|c| c.map(f64::from))
+            .unwrap_or(s.color);
+        let fill_a = alpha(fill_color[3], p.opacity);
         let line_a = if s.outline_width > 0.0 {
             alpha(s.outline_color[3], p.opacity)
         } else {
@@ -373,7 +394,6 @@ impl<'a> Drawer<'a> {
         if fill_a <= 0.0 && line_a <= 0.0 {
             return None;
         }
-        let &(glyph, style) = self.ink.glyphs.get(p.line)?.get(p.index)?;
         let font = self.ink.fonts.get(style)?;
         let outline = self.outlines.get(style)?.as_ref()?.get(glyph)?;
         let em = self.ink.ems.get(style).copied().unwrap_or(self.ink.em);
@@ -404,21 +424,40 @@ impl<'a> Drawer<'a> {
         if pieces.is_empty() || !(lo[0] <= hi[0] && lo[1] <= hi[1]) {
             return None;
         }
+        let scale_px = to_pixels.det().abs().sqrt();
         // The outline's stroke: a part of the frame's height for each unit
         // of its width, scaled with the letter, a pixel at least.
         let width = if line_a > 0.0 {
-            (s.outline_width * STROKE * self.view.frame[1] * to_pixels.det().abs().sqrt())
-                .max(THINNEST)
+            (s.outline_width * STROKE * self.view.frame[1] * scale_px).max(THINNEST)
         } else {
             0.0
         };
+        let bg = self
+            .ink
+            .bgs
+            .get(style)
+            .copied()
+            .flatten()
+            .and_then(|c| {
+                let a = alpha(f64::from(c[3]), p.opacity);
+                if a <= 0.0 {
+                    return None;
+                }
+                let pad_x = em * scale_px * 0.16;
+                let pad_y = em * scale_px * 0.10;
+                Some((
+                    [lo[0] - pad_x, lo[1] - pad_y, hi[0] + pad_x, hi[1] + pad_y],
+                    premultiplied(c.map(f64::from), a),
+                ))
+            });
         Some(Letter {
             pieces,
             lo,
             hi,
-            fill: premultiplied(s.color, fill_a),
+            fill: premultiplied(fill_color, fill_a),
             line: premultiplied(s.outline_color, line_a),
             width,
+            bg,
         })
     }
 }
@@ -537,6 +576,29 @@ impl Canvas {
         }
     }
 
+    /// A rounded highlight pill laid behind a letter.
+    fn paint_pill(&mut self, b: [f64; 4], color: [f32; 4]) {
+        let x0 = (b[0].floor() as i64 - 1).max(self.x);
+        let y0 = (b[1].floor() as i64 - 1).max(self.y);
+        let x1 = (b[2].ceil() as i64 + 1).min(self.x + self.w as i64);
+        let y1 = (b[3].ceil() as i64 + 1).min(self.y + self.h as i64);
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        let r = 0.25 * (b[3] - b[1]).max(0.0);
+        for y in y0..y1 {
+            let row = (y - self.y) as usize * self.w;
+            for x in x0..x1 {
+                let k = rounded_box(b, r, [x as f64 + 0.5, y as f64 + 0.5]);
+                if k <= 0.0 {
+                    continue;
+                }
+                let o = &mut self.px[row + (x - self.x) as usize];
+                *o = over(color.map(|c| c * k), *o);
+            }
+        }
+    }
+
     /// Blurred `sigma` pixels across and down.
     fn blur(&mut self, sigma: [f64; 2]) {
         blur_picture(&mut self.px, self.w, self.h, sigma);
@@ -635,6 +697,13 @@ impl Layer {
                 Part::Layer(_) => None,
             })
             .collect();
+        for it in &self.items {
+            if let Part::Letter(s) = it
+                && let Some((b, col)) = s.bg
+            {
+                c.paint_pill(b, col);
+            }
+        }
         for (it, r) in self.items.iter().zip(&rasters) {
             if let (Part::Letter(s), Some(r)) = (it, r) {
                 c.paint_raster(r, s.line, true);
@@ -667,15 +736,23 @@ pub(crate) fn picture(s: &Settings, ink: &Ink<'_>, pose: &Pose, view: View) -> O
     // Letters of a see-through color cut the background out: what they
     // cover at their opacity, drawn again opaque (no outline, no glow, no
     // shadow), blurred as they are.
+    let see_through =
+        s.color[3] < 1.0 || ink.colors.iter().any(|c| c.is_some_and(|v| v[3] < 1.0));
     let plain;
-    let cutter = if s.color[3] < 1.0 {
+    let plain_ink;
+    let cutter = if see_through {
         plain = Settings {
             color: [1.0; 4],
             outline_width: 0.0,
             shadow: false,
             ..s.clone()
         };
-        Some(Drawer::new(&plain, ink, view, &faces, false).layer(&pose.root))
+        plain_ink = Ink {
+            colors: &[],
+            bgs: &[],
+            ..*ink
+        };
+        Some(Drawer::new(&plain, &plain_ink, view, &faces, false).layer(&pose.root))
     } else {
         None
     };

@@ -507,12 +507,12 @@ pub struct BananaApp {
     pub(crate) show_status_bar: bool,
     /// View › Window Layouts › Timeline on top.
     pub(crate) timeline_top: bool,
-    /// Options › Preferences › Display: the interface type and the scale
-    /// last given to egui.
-    look_applied: Option<(theme::Interface, i8)>,
-    /// The interface brightness Options › Preferences shows while open
-    /// (its slider's, not kept until OK).
-    pub(crate) look_preview: Option<i8>,
+    /// Options › Preferences › Display: the UI style, interface type and
+    /// brightness last given to egui.
+    look_applied: Option<(theme::UiStyle, theme::Interface, i8)>,
+    /// The UI style and interface brightness Options › Preferences previews
+    /// while open (not kept until OK/Apply).
+    pub(crate) look_preview: Option<(theme::UiStyle, i8)>,
     zoom_applied: Option<f32>,
     /// "Automatically hide docking area": the docking area shows now, and
     /// since when the pointer has been away from it.
@@ -915,6 +915,7 @@ impl BananaApp {
         app.preview.restore(&app.settings.preview);
         crate::i18n::set_language(app.settings.language);
         let p = &app.settings.prefs;
+        theme::set_ui_style(p.ui_style);
         theme::set_interface(p.interface);
         theme::set_button_highlight(p.button_highlight);
         theme::set_icon_strength(p.icon_strength);
@@ -3068,19 +3069,40 @@ impl BananaApp {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let legacy = theme::is_legacy();
+                let sep = |ui: &mut egui::Ui| {
+                    if legacy {
+                        let (r, _) = ui.allocate_exact_size(egui::vec2(6.0, 16.0), egui::Sense::hover());
+                        let x = r.center().x.round() + 0.5;
+                        ui.painter().vline(x, r.top() + 1.0..=r.bottom() - 1.0, egui::Stroke::new(1.0, theme::panel_dark()));
+                        ui.painter().vline(x + 1.0, r.top() + 1.0..=r.bottom() - 1.0, egui::Stroke::new(1.0, theme::separator()));
+                    } else {
+                        ui.separator();
+                    }
+                };
                 // VEGAS's: its end 27 pixels from the window's.
-                ui.add_space(19.0);
+                ui.add_space(if legacy { 8.0 } else { 19.0 });
                 if let Some(text) = self.record_time_text() {
-                    ui.label(egui::RichText::new(text).size(12.0).color(theme::text()));
+                    if legacy {
+                        egui::Frame::new()
+                            .fill(theme::panel_dark())
+                            .stroke(egui::Stroke::new(1.0, theme::separator()))
+                            .inner_margin(egui::Margin::symmetric(6, 1))
+                            .show(ui, |ui| {
+                                ui.label(egui::RichText::new(text).size(11.5).color(theme::text()));
+                            });
+                    } else {
+                        ui.label(egui::RichText::new(text).size(12.0).color(theme::text()));
+                    }
                 }
                 // The audio device only when it fails, why on hover.
                 if let AudioStatus::Unavailable(why) = self.engine.audio_status() {
-                    ui.separator();
+                    sep(ui);
                     ui.label(egui::RichText::new(tr("Audio: unavailable")).color(theme::error()))
                         .on_hover_text(why);
                 }
                 if let Some(s) = &self.stats {
-                    ui.separator();
+                    sep(ui);
                     ui.label(egui::RichText::new(&s.text).color(theme::text_dim()));
                 }
             });
@@ -4946,9 +4968,10 @@ impl BananaApp {
         self.apply_look(&ctx);
         self.update_stats(&ctx);
 
-        // The title bar, with the menus, as VEGAS 23's.
+        // The title bar (Modern: merged 31px bar; Legacy VEGAS 17: classic
+        // two-row title bar + dedicated menu bar underneath).
         egui::Panel::top("menu")
-            .exact_size(crate::title_bar::HEIGHT)
+            .exact_size(crate::title_bar::height())
             .frame(egui::Frame::new().fill(theme::panel_dark()))
             .show(ui, |ui| crate::title_bar::ui(ui, self));
         if self.show_toolbar {
@@ -4958,25 +4981,70 @@ impl BananaApp {
                         .fill(theme::panel())
                         .inner_margin(egui::Margin::symmetric(6, 3)),
                 )
-                .show(ui, |ui| menus::toolbar(ui, self));
+                .show(ui, |ui| {
+                    if theme::is_legacy() {
+                        let r = ui.max_rect().expand2(egui::vec2(6.0, 3.0));
+                        let base = theme::panel();
+                        theme::paint_vgrad(
+                            ui.painter(),
+                            r,
+                            theme::chrome_grad_top(base),
+                            theme::chrome_grad_bottom(base),
+                        );
+                        ui.painter().hline(
+                            r.x_range(),
+                            r.bottom() - 0.5,
+                            egui::Stroke::new(1.0, theme::panel_dark()),
+                        );
+                    }
+                    menus::toolbar(ui, self);
+                });
         }
         if self.show_status_bar {
-            // As VEGAS 23's: 20 pixels under the windows, apart from them by
-            // the docking area's dark.
-            let (bar_h, gap) = (20.0, 8.0);
-            egui::Panel::bottom("status")
-                .exact_size(bar_h + gap)
-                .frame(egui::Frame::new().fill(theme::panel_dark()))
-                .show(ui, |ui| {
-                    let r = ui.max_rect();
-                    let bar =
-                        egui::Rect::from_min_max(egui::pos2(r.left(), r.bottom() - bar_h), r.max);
-                    ui.painter().rect_filled(bar, 0.0, theme::panel());
-                    ui.scope_builder(
-                        egui::UiBuilder::new().max_rect(bar.shrink2(egui::vec2(8.0, 0.0))),
-                        |ui| self.status_bar(ui),
-                    );
-                });
+            if theme::is_legacy() {
+                let bar_h = 22.0;
+                egui::Panel::bottom("status")
+                    .exact_size(bar_h)
+                    .frame(egui::Frame::new().fill(theme::panel()))
+                    .show(ui, |ui| {
+                        let r = ui.max_rect();
+                        let base = theme::panel();
+                        theme::paint_vgrad(
+                            ui.painter(),
+                            r,
+                            theme::chrome_grad_top(base),
+                            theme::chrome_grad_bottom(base),
+                        );
+                        ui.painter().hline(
+                            r.x_range(),
+                            r.top() + 0.5,
+                            egui::Stroke::new(1.0, theme::separator()),
+                        );
+                        ui.scope_builder(
+                            egui::UiBuilder::new().max_rect(r.shrink2(egui::vec2(6.0, 1.0))),
+                            |ui| self.status_bar(ui),
+                        );
+                    });
+            } else {
+                // As VEGAS 23's: 20 pixels under the windows, apart from them by
+                // the docking area's dark.
+                let (bar_h, gap) = (20.0, 8.0);
+                egui::Panel::bottom("status")
+                    .exact_size(bar_h + gap)
+                    .frame(egui::Frame::new().fill(theme::panel_dark()))
+                    .show(ui, |ui| {
+                        let r = ui.max_rect();
+                        let bar = egui::Rect::from_min_max(
+                            egui::pos2(r.left(), r.bottom() - bar_h),
+                            r.max,
+                        );
+                        ui.painter().rect_filled(bar, 0.0, theme::panel());
+                        ui.scope_builder(
+                            egui::UiBuilder::new().max_rect(bar.shrink2(egui::vec2(8.0, 0.0))),
+                            |ui| self.status_bar(ui),
+                        );
+                    });
+            }
         }
         // Options › Preferences › Display › "Automatically hide docking
         // area": hidden, the timeline takes its room.

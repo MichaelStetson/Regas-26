@@ -17,8 +17,20 @@ use crate::egui::{
 use crate::i18n::tr;
 use crate::theme;
 
-/// The bar's height, VEGAS's.
+/// The bar's height, VEGAS 22/23's (merged title + menu bar).
 pub(crate) const HEIGHT: f32 = 31.0;
+/// Classic VEGAS 17 two-row top chrome: title bar + dedicated menu bar.
+const LEGACY_TITLE_H: f32 = 26.0;
+const LEGACY_MENU_H: f32 = 24.0;
+
+/// Total height of the top chrome bar in the active UI style.
+pub(crate) fn height() -> f32 {
+    if theme::is_legacy() {
+        LEGACY_TITLE_H + LEGACY_MENU_H
+    } else {
+        HEIGHT
+    }
+}
 /// A window button's width, as the system's.
 const BUTTON_W: f32 = 47.0;
 /// How far in from the window's edges the pointer sizes it.
@@ -35,8 +47,12 @@ enum Button {
     Close,
 }
 
-/// The bar, in `ui` (a panel as tall as `HEIGHT` across the window).
+/// The bar, in `ui` (a panel as tall as [`height`] across the window).
 pub(crate) fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
+    if theme::is_legacy() {
+        legacy_ui(ui, app);
+        return;
+    }
     let ctx = ui.ctx().clone();
     let bar = ui.max_rect();
     let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
@@ -129,6 +145,119 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
             });
         }
     }
+}
+
+/// Classic VEGAS Pro 17 two-row top chrome: dedicated window title bar on top
+/// (icon + title + caption buttons) and dedicated menu bar row directly below.
+fn legacy_ui(ui: &mut egui::Ui, app: &mut BananaApp) {
+    let ctx = ui.ctx().clone();
+    let full = ui.max_rect();
+    let title_bar = Rect::from_min_size(full.min, vec2(full.width(), LEGACY_TITLE_H));
+    let menu_row = Rect::from_min_max(pos2(full.left(), title_bar.bottom()), full.max);
+    let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+
+    // Classic dark slate gradient on the title bar row.
+    let title_top = theme::panel().lerp_to_gamma(theme::panel_dark(), 0.35);
+    let title_bot = theme::panel_dark().lerp_to_gamma(theme::panel(), 0.25);
+    theme::paint_vgrad(ui.painter(), title_bar, title_top, title_bot);
+    ui.painter().hline(
+        title_bar.x_range(),
+        title_bar.bottom() - 0.5,
+        Stroke::new(1.0, theme::panel_dark()),
+    );
+
+    let resp = ui.interact(
+        title_bar,
+        ui.id().with("legacy-title-bar"),
+        Sense::click_and_drag(),
+    );
+    if resp.drag_started_by(egui::PointerButton::Primary) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    }
+    if resp.double_clicked() {
+        ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
+    }
+    if !SYSTEM_FRAME {
+        resp.context_menu(|ui| window_menu(ui, maximized));
+    }
+
+    let icon = if SYSTEM_FRAME {
+        let full_scr = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+        let room = if full_scr { 6.0 } else { MAC_BUTTONS };
+        Rect::from_min_size(
+            pos2(title_bar.left() + room, title_bar.center().y),
+            vec2(0.0, 0.0),
+        )
+    } else {
+        let icon = Rect::from_min_size(
+            pos2(title_bar.left() + 6.0, title_bar.center().y - 8.5),
+            vec2(17.0, 17.0),
+        );
+        if let Some(texture) = program_icon(&ctx) {
+            let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+            ui.painter().image(texture.id(), icon, uv, Color32::WHITE);
+        }
+        icon
+    };
+
+    let buttons_left = if SYSTEM_FRAME {
+        title_bar.right()
+    } else {
+        title_bar.right() - 3.0 * BUTTON_W
+    };
+    let title_left = icon.right() + 8.0;
+    let title_room = (buttons_left - title_left - 12.0).max(0.0);
+    if title_room > 20.0 {
+        crate::widgets::fit_text(
+            ui.painter(),
+            pos2(title_left, title_bar.center().y),
+            Align2::LEFT_CENTER,
+            app.window_title().to_string(),
+            FontId::proportional(12.0),
+            theme::text(),
+            title_room,
+        );
+    }
+
+    let buttons: &[Button] = if SYSTEM_FRAME {
+        &[]
+    } else {
+        &[Button::Minimize, Button::Maximize, Button::Close]
+    };
+    for (i, &button) in buttons.iter().enumerate() {
+        let r = Rect::from_min_max(
+            pos2(buttons_left + i as f32 * BUTTON_W, title_bar.top()),
+            pos2(buttons_left + (i + 1) as f32 * BUTTON_W, title_bar.bottom()),
+        );
+        if window_button(ui, r, button, maximized).clicked() {
+            ctx.send_viewport_cmd(match button {
+                Button::Minimize => egui::ViewportCommand::Minimized(true),
+                Button::Maximize => egui::ViewportCommand::Maximized(!maximized),
+                Button::Close => egui::ViewportCommand::Close,
+            });
+        }
+    }
+
+    // Dedicated VEGAS 17 menu bar row underneath the title bar.
+    let menu_base = theme::panel();
+    theme::paint_vgrad(
+        ui.painter(),
+        menu_row,
+        theme::chrome_grad_top(menu_base),
+        theme::chrome_grad_bottom(menu_base),
+    );
+    ui.painter().hline(
+        menu_row.x_range(),
+        menu_row.bottom() - 0.5,
+        Stroke::new(1.0, theme::separator()),
+    );
+    let menu_inner = Rect::from_min_max(
+        pos2(menu_row.left() + 6.0, menu_row.top() + 1.0),
+        pos2(menu_row.right() - 6.0, menu_row.bottom() - 1.0),
+    );
+    let _ = ui.scope_builder(UiBuilder::new().max_rect(menu_inner), |ui| {
+        crate::menus::menu_bar(ui, app)
+    });
 }
 
 /// Minimize, Maximize (Restore Down while maximized) or Close: the
