@@ -523,10 +523,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
     let body = Rect::from_min_max(pos2(nav.right() + 6.0, area.top()), area.max);
     if theme::is_legacy() {
         let p = ui.painter();
-        p.rect_filled(nav.shrink(0.5), 0.0, theme::bg());
-        theme::paint_bevel_rect(p, nav.shrink(0.5), true);
-        let line = Stroke::new(1.0, theme::separator());
-        p.vline(nav.right() + 3.0, area.y_range(), line);
+        p.rect_filled(nav, 0.0, theme::bg());
+        p.vline(nav.right() + 3.0, area.y_range(), Stroke::new(1.0, theme::panel_dark()));
     } else {
         let line = Stroke::new(1.0, theme::panel_dark());
         for x in [nav.right() + 1.5, nav.right() + 4.5] {
@@ -556,26 +554,11 @@ pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
 /// a dark line under it.
 fn header(ui: &mut egui::Ui, app: &mut BananaApp, cx: Option<&Cx>) {
     let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
-    if theme::is_legacy() {
-        let base = theme::panel();
-        theme::paint_vgrad(
-            ui.painter(),
-            row,
-            theme::chrome_grad_top(base),
-            theme::chrome_grad_bottom(base),
-        );
-        ui.painter().hline(
-            row.x_range(),
-            row.bottom() - 0.5,
-            Stroke::new(1.0, theme::separator()),
-        );
-    } else {
-        ui.painter().hline(
-            row.x_range(),
-            row.bottom() - 0.5,
-            Stroke::new(1.0, theme::panel_dark()),
-        );
-    }
+    ui.painter().hline(
+        row.x_range(),
+        row.bottom() - 0.5,
+        Stroke::new(1.0, theme::panel_dark()),
+    );
     let inner = row.shrink2(vec2(6.0, 0.0));
     let mut left = ui.new_child(
         UiBuilder::new()

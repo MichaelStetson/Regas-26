@@ -427,16 +427,8 @@ fn slider_response(
     let y = rect.center().y + if thumb == Thumb::Triangle { 3.0 } else { 0.0 };
     let x = rect.left() + rect.width() * pos.clamp(0.0, 1.0);
     if theme::is_legacy() {
-        let groove = Rect::from_min_max(pos2(rect.left(), y - 2.0), pos2(rect.right(), y + 2.0));
-        painter.rect_filled(groove, 0.0, theme::panel_dark());
-        if thumb == Thumb::Knob && x > groove.left() + 1.0 {
-            painter.rect_filled(
-                Rect::from_min_max(pos2(groove.left() + 1.0, y - 1.0), pos2(x, y + 1.0)),
-                0.0,
-                theme::selection().gamma_multiply(0.8),
-            );
-        }
-        theme::paint_bevel_rect(painter, groove, true);
+        let line = Rect::from_min_max(pos2(rect.left(), y - 1.0), pos2(rect.right(), y + 1.0));
+        painter.rect_filled(line, 0.0, theme::panel_dark());
     } else {
         let line = Rect::from_min_max(pos2(rect.left(), y - 1.0), pos2(rect.right(), y + 1.0));
         painter.rect_filled(line, 1.0, Color32::from_gray(0x8A));
@@ -537,17 +529,8 @@ fn level_slider(
     let steps = (level.clamp(0.0, 1.0) * LEVEL_STEPS as f32).round() as i32;
     let x_of = |n: i32| rect.left() + rect.width() * n as f32 / LEVEL_STEPS as f32;
     if theme::is_legacy() {
-        let groove = Rect::from_min_max(pos2(rect.left(), y - 2.0), pos2(rect.right(), y + 2.0));
-        painter.rect_filled(groove, 0.0, theme::panel_dark());
-        let kx = x_of(steps);
-        if kx > groove.left() + 1.0 {
-            painter.rect_filled(
-                Rect::from_min_max(pos2(groove.left() + 1.0, y - 1.0), pos2(kx, y + 1.0)),
-                0.0,
-                theme::selection().gamma_multiply(0.8),
-            );
-        }
-        theme::paint_bevel_rect(painter, groove, true);
+        let line = Rect::from_min_max(pos2(rect.left(), y - 1.0), pos2(rect.right(), y + 1.0));
+        painter.rect_filled(line, 0.0, theme::panel_dark());
     } else {
         let line = Rect::from_min_max(pos2(rect.left(), y - 1.0), pos2(rect.right(), y + 1.0));
         painter.rect_filled(line, 1.0, Color32::from_gray(0x8A));
@@ -685,21 +668,11 @@ fn header_button(
     let painter = ui.painter();
     let back = rect.shrink2(vec2(2.0, 0.0));
     if theme::is_legacy() {
-        let fill = if on {
-            theme::tab_on()
+        if on {
+            painter.rect_filled(back, 0.0, theme::tab_on());
         } else if resp.hovered() && enabled {
-            theme::hover()
-        } else {
-            theme::panel().lerp_to_gamma(theme::hover(), 0.35)
-        };
-        painter.rect_filled(back, 1.0, fill);
-        painter.rect_stroke(
-            back,
-            1.0,
-            Stroke::new(1.0, theme::separator()),
-            egui::StrokeKind::Inside,
-        );
-        theme::paint_bevel_rect(painter, back, on);
+            painter.rect_filled(back, 0.0, theme::hover());
+        }
     } else if on {
         painter.rect_filled(back, 2.0, theme::tab_on());
     } else if resp.hovered() && enabled {
@@ -940,21 +913,11 @@ pub(super) fn letter_button(
     let resp = ui.interact(rect, id, Sense::click());
     let painter = ui.painter();
     if theme::is_legacy() {
-        let fill = if on {
-            on_color
+        if on {
+            painter.rect_filled(rect, 0.0, on_color);
         } else if resp.hovered() {
-            theme::hover()
-        } else {
-            theme::panel().lerp_to_gamma(theme::hover(), 0.35)
-        };
-        painter.rect_filled(rect, 1.0, fill);
-        painter.rect_stroke(
-            rect,
-            1.0,
-            Stroke::new(1.0, theme::separator()),
-            egui::StrokeKind::Inside,
-        );
-        theme::paint_bevel_rect(painter, rect, on);
+            painter.rect_filled(rect, 0.0, theme::hover());
+        }
     } else if on {
         painter.rect_filled(rect, 2.0, on_color);
     } else if resp.hovered() {
@@ -1246,25 +1209,22 @@ pub(crate) fn ui(
         let fill = match (selected, app.key_focus == crate::keymap::Context::TrackList) {
             (true, true) => theme::header_selected_focused(),
             (true, false) => theme::header_selected(),
+            _ if legacy => theme::legacy_track_header(),
             _ => theme::panel(),
         };
         let header_box = r.shrink2(vec2(0.0, 0.5));
-        if legacy {
-            theme::paint_vgrad(
-                &painter,
-                header_box,
-                theme::chrome_grad_top(fill),
-                theme::chrome_grad_bottom(fill),
-            );
-            theme::paint_bevel_rect(&painter, header_box, false);
-        } else {
-            painter.rect_filled(header_box, 0.0, fill);
-        }
+        painter.rect_filled(header_box, 0.0, fill);
         let strip = Rect::from_min_size(r.min, vec2(STRIP_W, r.height() - 1.0));
-        let strip_color = if legacy && track.color.is_none() {
+        let kind_index = project
+            .tracks
+            .iter()
+            .take(index)
+            .filter(|t| t.kind == row.kind)
+            .count();
+        let strip_color = if legacy {
             match row.kind {
-                TrackKind::Video => theme::legacy_video_track_strip(),
-                TrackKind::Audio => theme::legacy_audio_track_strip(),
+                TrackKind::Video => theme::legacy_video_track_color(kind_index),
+                TrackKind::Audio => theme::legacy_audio_track_color(kind_index),
             }
         } else {
             app.settings.prefs.color_of(track)

@@ -228,15 +228,11 @@ fn splitter(view: &mut TimelineView, ui: &egui::Ui, l: &Layout) {
     );
     let painter = ui.painter();
     painter.rect_filled(l.bus_split, 0.0, theme::panel_dark());
-    if theme::is_legacy() {
-        theme::paint_bevel_rect(painter, l.bus_split, false);
-    } else {
-        painter.hline(
-            l.bus_split.x_range(),
-            l.bus_split.center().y,
-            Stroke::new(1.0, theme::separator()),
-        );
-    }
+    painter.hline(
+        l.bus_split.x_range(),
+        l.bus_split.center().y,
+        Stroke::new(1.0, theme::separator()),
+    );
     if resp.hovered() || resp.dragged() {
         cursors::set(ui.ctx(), Cursor::SplitterNs);
     }
@@ -271,18 +267,12 @@ fn header(
     let body = ui.interact(r, id("body"), Sense::click());
     let painter = ui.painter().clone();
     let header_box = r.shrink2(vec2(0.0, 0.5));
-    if theme::is_legacy() {
-        let base = theme::panel();
-        theme::paint_vgrad(
-            &painter,
-            header_box,
-            theme::chrome_grad_top(base),
-            theme::chrome_grad_bottom(base),
-        );
-        theme::paint_bevel_rect(&painter, header_box, false);
+    let fill = if theme::is_legacy() {
+        theme::legacy_track_header()
     } else {
-        painter.rect_filled(header_box, 0.0, theme::panel());
-    }
+        theme::panel()
+    };
+    painter.rect_filled(header_box, 0.0, fill);
     let band = Rect::from_min_size(r.min, vec2(STRIP_W, r.height() - 1.0));
     painter.rect_filled(band, 0.0, band_color(app, project, s));
     painter.line_segment(
@@ -531,18 +521,12 @@ fn video_header(
     let body = ui.interact(r, id("body"), Sense::click());
     let painter = ui.painter().clone();
     let header_box = r.shrink2(vec2(0.0, 0.5));
-    if theme::is_legacy() {
-        let base = theme::panel();
-        theme::paint_vgrad(
-            &painter,
-            header_box,
-            theme::chrome_grad_top(base),
-            theme::chrome_grad_bottom(base),
-        );
-        theme::paint_bevel_rect(&painter, header_box, false);
+    let fill = if theme::is_legacy() {
+        theme::legacy_track_header()
     } else {
-        painter.rect_filled(header_box, 0.0, theme::panel());
-    }
+        theme::panel()
+    };
+    painter.rect_filled(header_box, 0.0, fill);
     let band = Rect::from_min_size(r.min, vec2(STRIP_W, r.height() - 1.0));
     painter.rect_filled(band, 0.0, theme::track_video());
     painter.line_segment(

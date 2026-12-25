@@ -147,8 +147,9 @@ pub(crate) fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
     }
 }
 
-/// Classic VEGAS Pro 17 two-row top chrome: dedicated window title bar on top
-/// (icon + title + caption buttons) and dedicated menu bar row directly below.
+/// Classic VEGAS Pro 16/17 two-row top chrome: native-style crisp white
+/// Windows title bar on top (icon + title + dark caption buttons) and white
+/// classic Windows menu bar directly below (File Edit View Insert Tools Options Help).
 fn legacy_ui(ui: &mut egui::Ui, app: &mut BananaApp) {
     let ctx = ui.ctx().clone();
     let full = ui.max_rect();
@@ -156,15 +157,11 @@ fn legacy_ui(ui: &mut egui::Ui, app: &mut BananaApp) {
     let menu_row = Rect::from_min_max(pos2(full.left(), title_bar.bottom()), full.max);
     let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
 
-    // Classic dark slate gradient on the title bar row.
-    let title_top = theme::panel().lerp_to_gamma(theme::panel_dark(), 0.35);
-    let title_bot = theme::panel_dark().lerp_to_gamma(theme::panel(), 0.25);
-    theme::paint_vgrad(ui.painter(), title_bar, title_top, title_bot);
-    ui.painter().hline(
-        title_bar.x_range(),
-        title_bar.bottom() - 0.5,
-        Stroke::new(1.0, theme::panel_dark()),
-    );
+    // Crisp native Windows white title bar + menu bar, exactly like VEGAS 16/17.
+    let chrome_white = Color32::WHITE;
+    let dark_text = Color32::from_rgb(0x18, 0x18, 0x18);
+    let hairline = Color32::from_rgb(0xDC, 0xDC, 0xDC);
+    ui.painter().rect_filled(title_bar, 0.0, chrome_white);
 
     let resp = ui.interact(
         title_bar,
@@ -205,7 +202,7 @@ fn legacy_ui(ui: &mut egui::Ui, app: &mut BananaApp) {
     } else {
         title_bar.right() - 3.0 * BUTTON_W
     };
-    let title_left = icon.right() + 8.0;
+    let title_left = icon.right() + 7.0;
     let title_room = (buttons_left - title_left - 12.0).max(0.0);
     if title_room > 20.0 {
         crate::widgets::fit_text(
@@ -214,7 +211,7 @@ fn legacy_ui(ui: &mut egui::Ui, app: &mut BananaApp) {
             Align2::LEFT_CENTER,
             app.window_title().to_string(),
             FontId::proportional(12.0),
-            theme::text(),
+            dark_text,
             title_room,
         );
     }
@@ -229,7 +226,7 @@ fn legacy_ui(ui: &mut egui::Ui, app: &mut BananaApp) {
             pos2(buttons_left + i as f32 * BUTTON_W, title_bar.top()),
             pos2(buttons_left + (i + 1) as f32 * BUTTON_W, title_bar.bottom()),
         );
-        if window_button(ui, r, button, maximized).clicked() {
+        if legacy_window_button(ui, r, button, maximized).clicked() {
             ctx.send_viewport_cmd(match button {
                 Button::Minimize => egui::ViewportCommand::Minimized(true),
                 Button::Maximize => egui::ViewportCommand::Maximized(!maximized),
@@ -238,26 +235,87 @@ fn legacy_ui(ui: &mut egui::Ui, app: &mut BananaApp) {
         }
     }
 
-    // Dedicated VEGAS 17 menu bar row underneath the title bar.
-    let menu_base = theme::panel();
-    theme::paint_vgrad(
-        ui.painter(),
-        menu_row,
-        theme::chrome_grad_top(menu_base),
-        theme::chrome_grad_bottom(menu_base),
-    );
+    // Dedicated white Windows menu bar row underneath the title bar.
+    ui.painter().rect_filled(menu_row, 0.0, chrome_white);
     ui.painter().hline(
         menu_row.x_range(),
         menu_row.bottom() - 0.5,
-        Stroke::new(1.0, theme::separator()),
+        Stroke::new(1.0, hairline),
     );
     let menu_inner = Rect::from_min_max(
-        pos2(menu_row.left() + 6.0, menu_row.top() + 1.0),
-        pos2(menu_row.right() - 6.0, menu_row.bottom() - 1.0),
+        pos2(menu_row.left() + 4.0, menu_row.top() + 1.0),
+        pos2(menu_row.right() - 4.0, menu_row.bottom() - 1.0),
     );
     let _ = ui.scope_builder(UiBuilder::new().max_rect(menu_inner), |ui| {
+        let v = ui.visuals_mut();
+        v.widgets.inactive.fg_stroke = Stroke::new(1.0, dark_text);
+        v.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+        v.widgets.inactive.bg_fill = Color32::TRANSPARENT;
+        v.widgets.inactive.bg_stroke = Stroke::NONE;
+        v.widgets.hovered.fg_stroke = Stroke::new(1.0, Color32::BLACK);
+        v.widgets.hovered.weak_bg_fill = Color32::from_rgb(0xE5, 0xF3, 0xFF);
+        v.widgets.hovered.bg_fill = Color32::from_rgb(0xE5, 0xF3, 0xFF);
+        v.widgets.hovered.bg_stroke = Stroke::new(1.0, Color32::from_rgb(0x99, 0xD1, 0xFF));
+        v.widgets.open.fg_stroke = Stroke::new(1.0, Color32::BLACK);
+        v.widgets.open.weak_bg_fill = Color32::from_rgb(0xCC, 0xE8, 0xFF);
+        v.widgets.open.bg_fill = Color32::from_rgb(0xCC, 0xE8, 0xFF);
+        v.widgets.open.bg_stroke = Stroke::new(1.0, Color32::from_rgb(0x99, 0xD1, 0xFF));
         crate::menus::menu_bar(ui, app)
     });
+}
+
+/// Native Windows light-chrome caption button for Legacy VEGAS 16/17 white title bar.
+fn legacy_window_button(ui: &egui::Ui, r: Rect, button: Button, maximized: bool) -> egui::Response {
+    let resp = ui.interact(r, ui.id().with(("legacy-window-button", button)), Sense::click());
+    let hot = resp.hovered() || resp.is_pointer_button_down_on();
+    let painter = ui.painter();
+    let close = button == Button::Close;
+    if hot {
+        let fill = if close {
+            Color32::from_rgb(0xE8, 0x11, 0x23)
+        } else {
+            Color32::from_rgb(0xE5, 0xE5, 0xE5)
+        };
+        painter.rect_filled(r, 0.0, fill);
+    }
+    let color = if hot && close {
+        Color32::WHITE
+    } else {
+        Color32::from_rgb(0x20, 0x20, 0x20)
+    };
+    let ppp = ui.ctx().pixels_per_point();
+    let px = |v: f32| ((v * ppp).floor() + 0.5) / ppp;
+    let c = r.center();
+    let (x0, x1, y0, y1) = (px(c.x - 5.0), px(c.x + 5.0), px(c.y - 5.0), px(c.y + 5.0));
+    let stroke = Stroke::new(1.0, color);
+    match button {
+        Button::Minimize => {
+            painter.line_segment([pos2(x0, px(c.y)), pos2(x1, px(c.y))], stroke);
+        }
+        Button::Maximize if maximized => {
+            let front = Rect::from_min_max(pos2(x0, y0 + 2.0), pos2(x1 - 2.0, y1));
+            painter.rect_stroke(front, 0.0, stroke, StrokeKind::Middle);
+            painter.add(Shape::line(
+                vec![
+                    pos2(x0 + 2.0, y0 + 2.0),
+                    pos2(x0 + 2.0, y0),
+                    pos2(x1, y0),
+                    pos2(x1, y1 - 2.0),
+                    pos2(x1 - 2.0, y1 - 2.0),
+                ],
+                stroke,
+            ));
+        }
+        Button::Maximize => {
+            let square = Rect::from_min_max(pos2(x0, y0), pos2(x1, y1));
+            painter.rect_stroke(square, 0.0, stroke, StrokeKind::Middle);
+        }
+        Button::Close => {
+            painter.line_segment([pos2(x0, y0), pos2(x1, y1)], stroke);
+            painter.line_segment([pos2(x1, y0), pos2(x0, y1)], stroke);
+        }
+    }
+    resp
 }
 
 /// Minimize, Maximize (Restore Down while maximized) or Close: the

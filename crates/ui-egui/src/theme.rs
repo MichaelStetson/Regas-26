@@ -316,48 +316,50 @@ const WHITE: Palette = Palette {
     widget_text: rgb(0x151515),
 };
 
-/// Authentic VEGAS Pro 17 default dark palette: classic neutral steel/slate
-/// dark gray chrome (#303030–#3C3C3C), sunken dark wells (#1C1C1C), crisp
-/// #525252 dividers, and classic steel cyan-blue (#428CD4 / #56A4EC) accent.
+/// Authentic VEGAS Pro 16/17 default dark palette sampled directly from
+/// real VEGAS 16/17 UI: flat #464646 panel/toolbar/tab chrome, #2B2B2B–#2D2D2D
+/// dark timeline/panes, #252525 tab strip & matte wells, #728C99 steel
+/// blue-gray selected track header, #0091E2 sky-blue Play & active accent,
+/// and #E68A3E orange markers.
 const LEGACY_DARK: Palette = Palette {
     light: false,
-    banana: rgb(0x56A4EC),
-    banana_dim: rgb(0x2E5C8A),
-    bg: rgb(0x2A2A2A),
-    panel: rgb(0x343434),
-    panel_dark: rgb(0x1C1C1C),
-    hover: rgb(0x464646),
-    separator: rgb(0x525252),
-    knob: rgb(0xD0D0D0),
-    track_video: rgb(0x2B2D30),
-    track_audio: rgb(0x2D2A2B),
-    text: rgb(0xE6E6E6),
-    text_dim: rgb(0xA6A6A6),
-    text_disabled: rgb(0x6E6E6E),
+    banana: rgb(0x4BB8FF),
+    banana_dim: rgb(0x0066A4),
+    bg: rgb(0x2B2B2B),
+    panel: rgb(0x464646),
+    panel_dark: rgb(0x252525),
+    hover: rgb(0x555555),
+    separator: rgb(0x1D1D1D),
+    knob: rgb(0xEAEAEA),
+    track_video: rgb(0x2D2D2D),
+    track_audio: rgb(0x2D2D2D),
+    text: rgb(0xECECEC),
+    text_dim: rgb(0xB8B8B8),
+    text_disabled: rgb(0x787878),
     text_strong: rgb(0xFFFFFF),
     cursor: rgb(0xFFFFFF),
-    snap: rgb(0x66B8F5),
-    loop_bar: rgb(0x4F98E0),
-    loop_band: rgb(0x3B3B3B),
-    loop_band_hover: rgb(0x494949),
-    loop_strip: rgb(0x4F8CC9),
-    loop_handle: rgb(0xE8C440),
-    loop_tint: Color32::from_rgba_premultiplied(11, 22, 32, 36),
-    loop_below: rgb(0x2F5275),
-    marker: rgb(0xF09B38),
+    snap: rgb(0x38B2FF),
+    loop_bar: rgb(0x0091E2),
+    loop_band: rgb(0x3A3A3A),
+    loop_band_hover: rgb(0x4C4C4C),
+    loop_strip: rgb(0x0091E2),
+    loop_handle: rgb(0xF0C83C),
+    loop_tint: Color32::from_rgba_premultiplied(8, 22, 34, 34),
+    loop_below: rgb(0x274B6B),
+    marker: rgb(0xE68A3E),
     region: rgb(0x5AC278),
     error: rgb(0xFF7B70),
-    header_selected: rgb(0x464B52),
-    header_selected_focused: rgb(0x345274),
-    tab_on: rgb(0x3874B0),
-    selection: rgb(0x428CD4),
-    check_border: rgb(0x8A8A8A),
-    faint_line: Color32::from_rgba_premultiplied(16, 16, 16, 16),
-    grid: rgb(0x4C4C4C),
-    widget: rgb(0x404040),
-    widget_hover: rgb(0x4E4E4E),
-    widget_open: rgb(0x282828),
-    widget_text: rgb(0xE0E0E0),
+    header_selected: rgb(0x728C99),
+    header_selected_focused: rgb(0x728C99),
+    tab_on: rgb(0x0091E2),
+    selection: rgb(0x0091E2),
+    check_border: rgb(0x9A9A9A),
+    faint_line: Color32::from_rgba_premultiplied(18, 18, 18, 18),
+    grid: rgb(0x424242),
+    widget: rgb(0x363636),
+    widget_hover: rgb(0x525252),
+    widget_open: rgb(0x2B2B2B),
+    widget_text: rgb(0xECECEC),
 };
 
 /// Authentic VEGAS Pro 17 Medium slate palette.
@@ -740,12 +742,6 @@ pub fn faint_line() -> Color32 {
 pub fn grid() -> Color32 {
     palette().grid
 }
-pub fn widget() -> Color32 {
-    palette().widget
-}
-pub fn widget_hover() -> Color32 {
-    palette().widget_hover
-}
 pub fn widget_open() -> Color32 {
     palette().widget_open
 }
@@ -778,39 +774,57 @@ pub fn prerendered() -> Color32 {
     rgb(0x3A86FF)
 }
 
-/// Classic VEGAS 17 steel-blue accent strip on video track headers.
-pub fn legacy_video_track_strip() -> Color32 {
-    rgb(0x4E7EB5)
+/// Signature VEGAS 16/17 bright sky-blue Play / active button fill.
+pub fn legacy_play_blue() -> Color32 {
+    rgb(0x0091E2)
 }
 
-/// Classic VEGAS 17 crimson/rose accent strip on audio track headers.
-pub fn legacy_audio_track_strip() -> Color32 {
-    rgb(0xA84E5C)
+/// Unselected VEGAS 16/17 track header flat slate gray (#363636).
+pub fn legacy_track_header() -> Color32 {
+    if is_light() {
+        panel().lerp_to_gamma(bg(), 0.35)
+    } else {
+        rgb(0x363636)
+    }
 }
 
-/// Classic VEGAS 17 steel-blue video event header strip.
-pub fn legacy_video_event_header() -> Color32 {
-    rgb(0x5A8BC0)
+/// VEGAS 16/17 cycling video track header & clip header colors
+/// (mint-teal, steel-teal, muted cyan, sage).
+pub fn legacy_video_track_color(video_idx: usize) -> Color32 {
+    const PALETTE: [u32; 4] = [0x3FA08E, 0x53989D, 0x4E8AA6, 0x569878];
+    rgb(PALETTE[video_idx % PALETTE.len()])
 }
 
-/// Classic VEGAS 17 slate-blue video event body.
-pub fn legacy_video_event_body() -> Color32 {
-    rgb(0x334A66)
+/// VEGAS 16/17 cycling audio track header & clip colors
+/// (steel blue, crimson/maroon, muted purple, slate teal).
+pub fn legacy_audio_track_color(audio_idx: usize) -> Color32 {
+    const PALETTE: [u32; 4] = [0x5B70AF, 0x8C3A48, 0x6B558A, 0x4E7B96];
+    rgb(PALETTE[audio_idx % PALETTE.len()])
 }
 
-/// Classic VEGAS 17 crimson/burgundy audio event body.
-pub fn legacy_audio_event_body() -> Color32 {
-    rgb(0x783641)
+/// Legacy video event header strip for track `video_idx`.
+pub fn legacy_video_event_header(video_idx: usize) -> Color32 {
+    legacy_video_track_color(video_idx)
 }
 
-/// Classic VEGAS 17 rose-crimson audio event header strip.
-pub fn legacy_audio_event_header() -> Color32 {
-    rgb(0xA64B58)
+/// Legacy video event body fill for track `video_idx`.
+pub fn legacy_video_event_body(video_idx: usize) -> Color32 {
+    legacy_video_track_color(video_idx).lerp_to_gamma(rgb(0x181818), 0.55)
 }
 
-/// Classic VEGAS 17 light rose/cream audio waveform color.
-pub fn legacy_audio_waveform() -> Color32 {
-    rgb(0xE8B4BC)
+/// Legacy audio event header strip for track `audio_idx`.
+pub fn legacy_audio_event_header(audio_idx: usize) -> Color32 {
+    legacy_audio_track_color(audio_idx)
+}
+
+/// Legacy audio event body fill for track `audio_idx`.
+pub fn legacy_audio_event_body(audio_idx: usize) -> Color32 {
+    legacy_audio_track_color(audio_idx).lerp_to_gamma(rgb(0x1A1A1A), 0.25)
+}
+
+/// Legacy audio waveform color tinted lightly from its track color.
+pub fn legacy_audio_waveform(audio_idx: usize) -> Color32 {
+    legacy_audio_track_color(audio_idx).lerp_to_gamma(Color32::WHITE, 0.52)
 }
 
 /// Subtle lighter top stop for classic VEGAS 17 chrome gradients.
@@ -819,15 +833,6 @@ pub fn chrome_grad_top(base: Color32) -> Color32 {
         base.lerp_to_gamma(Color32::WHITE, 0.14)
     } else {
         base.lerp_to_gamma(Color32::WHITE, 0.08)
-    }
-}
-
-/// Subtle darker bottom stop for classic VEGAS 17 chrome gradients.
-pub fn chrome_grad_bottom(base: Color32) -> Color32 {
-    if is_light() {
-        base.lerp_to_gamma(Color32::BLACK, 0.08)
-    } else {
-        base.lerp_to_gamma(Color32::BLACK, 0.16)
     }
 }
 
@@ -921,14 +926,11 @@ pub fn apply_kind(ctx: &egui::Context, kind: Interface) {
         w.open.fg_stroke = Stroke::new(1.0, p.text);
         v.slider_trailing_fill = true;
         let legacy = is_legacy();
-        let r = if legacy {
-            CornerRadius::same(2)
-        } else {
-            CornerRadius::ZERO
-        };
+        // Both Modern VEGAS 22 and Legacy VEGAS 16/17 use flat, razor-sharp 0px corners.
+        let r = CornerRadius::ZERO;
         if legacy {
             v.window_stroke = Stroke::new(1.0, p.separator);
-            w.inactive.bg_stroke = Stroke::new(1.0, p.separator);
+            w.inactive.bg_stroke = Stroke::new(1.0, rgb(0x5A5A5A));
             w.hovered.bg_stroke = Stroke::new(1.0, p.banana);
         }
         v.window_corner_radius = r;

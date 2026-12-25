@@ -4,6 +4,12 @@ What changed in each public build of Regas. The
 [Releases page](https://github.com/MichaelStetson/Regas-26/releases) has the
 downloads, and each release's notes say how to install it.
 
+## 26.12.16 — 2026-12-25
+
+### Improvements
+- **True 1:1 Legacy (VEGAS 16/17/18) UI overhaul (`Options › Preferences › Display › UI Style`)**:
+  - Replaced the initial beveled pass with the exact flat VEGAS 16/17/18 look: crisp white native-style title bar & menu bar (`File Edit View Insert Tools Options Help`), flat `#464646` panel/toolbar/timecode chrome, `#2B2B2B`/`#2D2D2D` dark timeline & inner panes, flat connected bottom dock tabs on `#252525` with `0px` sharp corners, signature bright sky-blue (`#0091E2`) Play button & active toggles, `#728C99` steel blue-gray selected track headers, `#E68A3E` orange markers, and classic cycling Mint-Teal / Steel-Teal video & Steel-Blue / Crimson / Purple audio track strips and solid clip headers.
+
 ## 26.12.15 — 2026-12-25
 
 ### Highlights — Storytelling & Hyper-Edit Studios, Legacy VEGAS 17/18 UI, Smart/Force Resample & Major MCP Upgrade

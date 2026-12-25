@@ -11,26 +11,12 @@ use crate::theme;
 
 pub(crate) fn ui(view: &mut TimelineView, ui: &mut egui::Ui, app: &mut BananaApp, l: &Layout) {
     let painter = ui.painter();
-    if theme::is_legacy() {
-        let base = theme::panel();
-        theme::paint_vgrad(
-            painter,
-            l.toolbar,
-            theme::chrome_grad_top(base),
-            theme::chrome_grad_bottom(base),
-        );
-        painter.line_segment(
-            [l.toolbar.left_top(), l.toolbar.right_top()],
-            Stroke::new(1.0, theme::separator()),
-        );
-    } else {
-        painter.rect_filled(l.toolbar, 0.0, theme::panel());
-        // Apart from the scroll bar above, as VEGAS's.
-        painter.line_segment(
-            [l.toolbar.left_top(), l.toolbar.right_top()],
-            Stroke::new(1.0, theme::panel_dark()),
-        );
-    }
+    painter.rect_filled(l.toolbar, 0.0, theme::panel());
+    // Apart from the scroll bar above, as VEGAS's.
+    painter.line_segment(
+        [l.toolbar.left_top(), l.toolbar.right_top()],
+        Stroke::new(1.0, theme::panel_dark()),
+    );
     // Right-click on the toolbar: customize it, like VEGAS.
     let bg = ui.interact(l.toolbar, ui.id().with("barra-timeline"), Sense::click());
     bg.context_menu(|ui| {
@@ -127,9 +113,7 @@ fn time_boxes(view: &mut TimelineView, ui: &mut egui::Ui, app: &mut BananaApp, l
             measure(&app.ruler_text(Tick::from_seconds(36_000))),
             f32::max,
         );
-    let legacy = theme::is_legacy();
-    let box_pad = if legacy { 8.0 } else { 0.0 };
-    let slot = BOX_ICON + BOX_GAP + widest.ceil() + box_pad;
+    let slot = BOX_ICON + BOX_GAP + widest.ceil();
     let first = l.toolbar.right() - 6.0 - 3.0 * slot - 2.0 * BOX_SPACE;
     let cy = l.toolbar.center().y;
     for (i, (kind, text, lit)) in boxes.into_iter().enumerate() {
@@ -161,22 +145,13 @@ fn time_boxes(view: &mut TimelineView, ui: &mut egui::Ui, app: &mut BananaApp, l
             }
             continue;
         }
-        if legacy {
-            painter.rect_filled(field, 1.0, theme::panel_dark());
-            theme::paint_bevel_rect(&painter, field, true);
-        }
         if let Some(text) = &text {
             let color = if lit {
                 theme::text()
             } else {
                 theme::text_disabled()
             };
-            let pos = if legacy {
-                pos2(field.left() + 4.0, field.center().y)
-            } else {
-                field.left_center()
-            };
-            painter.text(pos, Align2::LEFT_CENTER, text, font.clone(), color);
+            painter.text(field.left_center(), Align2::LEFT_CENTER, text, font.clone(), color);
         }
         let area = Rect::from_min_max(pos2(icon.left(), field.top()), field.max);
         let resp = ui.interact(area, ui.id().with(("caixa-de-tempo", kind)), Sense::click());
@@ -324,26 +299,12 @@ pub(super) const MAX_RATE: f64 = 4.0;
 pub(crate) fn rate(view: &mut TimelineView, ui: &mut egui::Ui, app: &mut BananaApp, l: &Layout) {
     let r = l.rate.shrink2(vec2(10.0, 2.0));
     let painter = ui.painter().clone();
-    if theme::is_legacy() {
-        let base = theme::panel();
-        theme::paint_vgrad(
-            &painter,
-            l.rate,
-            theme::chrome_grad_top(base),
-            theme::chrome_grad_bottom(base),
-        );
-        painter.line_segment(
-            [l.rate.left_top(), l.rate.right_top()],
-            Stroke::new(1.0, theme::separator()),
-        );
-    } else {
-        painter.rect_filled(l.rate, 0.0, theme::panel());
-        // Apart from the tracks above, as VEGAS's.
-        painter.line_segment(
-            [l.rate.left_top(), l.rate.right_top()],
-            Stroke::new(1.0, theme::panel_dark()),
-        );
-    }
+    painter.rect_filled(l.rate, 0.0, theme::panel());
+    // Apart from the tracks above, as VEGAS's.
+    painter.line_segment(
+        [l.rate.left_top(), l.rate.right_top()],
+        Stroke::new(1.0, theme::panel_dark()),
+    );
     // As VEGAS's: nothing at the color bars' width, the rate alone while
     // the track list is narrow, its slider from 200 pixels.
     if l.rate.width() < 64.0 {
@@ -415,16 +376,7 @@ pub(crate) fn rate(view: &mut TimelineView, ui: &mut egui::Ui, app: &mut BananaA
     };
     let to_x = |v: f64| line.center().x + uncurve(v / MAX_RATE) as f32 * half;
     let from_x = |x: f32| curve(((x - line.center().x) / half).clamp(-1.0, 1.0) as f64) * MAX_RATE;
-    if theme::is_legacy() {
-        let groove = Rect::from_min_max(
-            pos2(line.left(), line_y - 2.0),
-            pos2(line.right(), line_y + 2.0),
-        );
-        painter.rect_filled(groove, 0.0, theme::panel_dark());
-        theme::paint_bevel_rect(&painter, groove, true);
-    } else {
-        painter.rect_filled(line, 1.0, theme::text_dim().gamma_multiply(0.7));
-    }
+    painter.rect_filled(line, 0.0, theme::panel_dark());
     let tx = to_x(app.play_rate);
     painter.add(egui::Shape::convex_polygon(
         vec![

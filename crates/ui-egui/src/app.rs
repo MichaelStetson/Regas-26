@@ -3071,29 +3071,12 @@ impl BananaApp {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let legacy = theme::is_legacy();
                 let sep = |ui: &mut egui::Ui| {
-                    if legacy {
-                        let (r, _) = ui.allocate_exact_size(egui::vec2(6.0, 16.0), egui::Sense::hover());
-                        let x = r.center().x.round() + 0.5;
-                        ui.painter().vline(x, r.top() + 1.0..=r.bottom() - 1.0, egui::Stroke::new(1.0, theme::panel_dark()));
-                        ui.painter().vline(x + 1.0, r.top() + 1.0..=r.bottom() - 1.0, egui::Stroke::new(1.0, theme::separator()));
-                    } else {
-                        ui.separator();
-                    }
+                    ui.separator();
                 };
                 // VEGAS's: its end 27 pixels from the window's.
-                ui.add_space(if legacy { 8.0 } else { 19.0 });
+                ui.add_space(if legacy { 10.0 } else { 19.0 });
                 if let Some(text) = self.record_time_text() {
-                    if legacy {
-                        egui::Frame::new()
-                            .fill(theme::panel_dark())
-                            .stroke(egui::Stroke::new(1.0, theme::separator()))
-                            .inner_margin(egui::Margin::symmetric(6, 1))
-                            .show(ui, |ui| {
-                                ui.label(egui::RichText::new(text).size(11.5).color(theme::text()));
-                            });
-                    } else {
-                        ui.label(egui::RichText::new(text).size(12.0).color(theme::text()));
-                    }
+                    ui.label(egui::RichText::new(text).size(12.0).color(theme::text()));
                 }
                 // The audio device only when it fails, why on hover.
                 if let AudioStatus::Unavailable(why) = self.engine.audio_status() {
@@ -4984,13 +4967,6 @@ impl BananaApp {
                 .show(ui, |ui| {
                     if theme::is_legacy() {
                         let r = ui.max_rect().expand2(egui::vec2(6.0, 3.0));
-                        let base = theme::panel();
-                        theme::paint_vgrad(
-                            ui.painter(),
-                            r,
-                            theme::chrome_grad_top(base),
-                            theme::chrome_grad_bottom(base),
-                        );
                         ui.painter().hline(
                             r.x_range(),
                             r.bottom() - 0.5,
@@ -5003,18 +4979,12 @@ impl BananaApp {
         if self.show_status_bar {
             if theme::is_legacy() {
                 let bar_h = 22.0;
+                let status_fill = theme::panel().lerp_to_gamma(theme::panel_dark(), 0.45);
                 egui::Panel::bottom("status")
                     .exact_size(bar_h)
-                    .frame(egui::Frame::new().fill(theme::panel()))
+                    .frame(egui::Frame::new().fill(status_fill))
                     .show(ui, |ui| {
                         let r = ui.max_rect();
-                        let base = theme::panel();
-                        theme::paint_vgrad(
-                            ui.painter(),
-                            r,
-                            theme::chrome_grad_top(base),
-                            theme::chrome_grad_bottom(base),
-                        );
                         ui.painter().hline(
                             r.x_range(),
                             r.top() + 0.5,

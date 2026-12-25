@@ -231,31 +231,29 @@ pub fn paint_check_box(ui: &Ui, rect: Rect, on: bool, radio: bool, enabled: bool
 
 fn draw_button(ui: &Ui, rect: Rect, resp: &Response, icon: Icon, on: bool, enabled: bool) {
     let painter = ui.painter();
-    if theme::is_legacy() {
+    let legacy = theme::is_legacy();
+    let legacy_play = legacy && icon == Icon::Play && enabled;
+    if legacy {
         let pressed = resp.is_pointer_button_down_on() && enabled;
-        if on {
-            let fill = theme::button_highlight();
-            painter.rect_filled(rect, 2.0, fill);
-            theme::paint_bevel_rect(painter, rect, true);
-            painter.rect_stroke(
-                rect,
-                2.0,
-                Stroke::new(1.0, fill.lerp_to_gamma(theme::selection(), 0.45)),
-                egui::StrokeKind::Inside,
-            );
+        if legacy_play || on {
+            let base = if legacy_play {
+                theme::legacy_play_blue()
+            } else {
+                theme::selection()
+            };
+            let fill = if resp.hovered() || pressed {
+                base.lerp_to_gamma(Color32::WHITE, 0.14)
+            } else {
+                base
+            };
+            painter.rect_filled(rect, 0.0, fill);
         } else if (resp.hovered() || pressed) && enabled {
-            let base = if pressed {
+            let fill = if pressed {
                 theme::widget_open()
             } else {
                 theme::hover()
             };
-            theme::paint_vgrad(
-                painter,
-                rect.shrink(1.0),
-                theme::chrome_grad_top(base),
-                theme::chrome_grad_bottom(base),
-            );
-            theme::paint_bevel_rect(painter, rect, pressed);
+            painter.rect_filled(rect, 0.0, fill);
         }
     } else if on {
         // Options › Preferences › Display › "Button Highlight Color".
@@ -272,6 +270,8 @@ fn draw_button(ui: &Ui, rect: Rect, resp: &Response, icon: Icon, on: bool, enabl
     }
     let color = if !enabled {
         theme::text_disabled()
+    } else if legacy && (legacy_play || on) {
+        Color32::WHITE
     } else if on {
         theme::banana()
     } else {
@@ -521,25 +521,12 @@ pub(crate) fn zoom_scrollbar(
     let hot = resp.hovered() || resp.dragged();
     if theme::is_legacy() {
         painter.rect_filled(rect, 0.0, theme::panel_dark());
-        theme::paint_bevel_rect(&painter, rect, true);
         let base = if hot {
             theme::hover()
         } else {
-            theme::widget()
+            theme::panel()
         };
-        theme::paint_vgrad(
-            &painter,
-            body,
-            theme::chrome_grad_top(base),
-            theme::chrome_grad_bottom(base),
-        );
-        painter.rect_stroke(
-            body,
-            1.0,
-            Stroke::new(1.0, theme::separator()),
-            egui::StrokeKind::Inside,
-        );
-        theme::paint_bevel_rect(&painter, body, false);
+        painter.rect_filled(body, 0.0, base);
     } else {
         painter.rect_filled(
             body,
@@ -609,28 +596,15 @@ pub(crate) fn vertical_scrollbar(
     let painter = ui.painter_at(rect);
     if theme::is_legacy() {
         painter.rect_filled(rect, 0.0, theme::panel_dark());
-        theme::paint_bevel_rect(&painter, rect, true);
         let body = thumb.shrink2(vec2(1.5, 1.0));
         let base = if held {
-            theme::hover()
+            theme::text_dim()
         } else if hot {
-            theme::widget_hover()
+            theme::hover()
         } else {
-            theme::widget()
+            theme::panel()
         };
-        theme::paint_vgrad(
-            &painter,
-            body,
-            theme::chrome_grad_top(base),
-            theme::chrome_grad_bottom(base),
-        );
-        painter.rect_stroke(
-            body,
-            1.0,
-            Stroke::new(1.0, theme::separator()),
-            egui::StrokeKind::Inside,
-        );
-        theme::paint_bevel_rect(&painter, body, false);
+        painter.rect_filled(body, 0.0, base);
     } else {
         painter.rect_filled(
             thumb.shrink2(vec2(2.0, 0.0)),
@@ -1263,19 +1237,13 @@ pub fn paint_knob(painter: &egui::Painter, rect: Rect, hot: bool) {
         theme::knob()
     };
     if theme::is_legacy() {
-        theme::paint_vgrad(
-            painter,
-            rect,
-            fill.lerp_to_gamma(Color32::WHITE, 0.25),
-            fill.lerp_to_gamma(Color32::BLACK, 0.2),
-        );
+        painter.rect_filled(rect, 0.0, fill);
         painter.rect_stroke(
             rect,
-            1.0,
+            0.0,
             Stroke::new(1.0, theme::panel_dark()),
             egui::StrokeKind::Inside,
         );
-        theme::paint_bevel_rect(painter, rect.shrink(0.5), false);
     } else {
         painter.rect_filled(rect, 2.0, fill);
     }

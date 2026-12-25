@@ -204,9 +204,6 @@ pub(crate) fn reset_pointer(ui: &egui::Ui, meter: &egui::Response) {
 /// lit from the bottom up to `db`; the peak held as a line.
 fn vegas_meter(painter: &egui::Painter, rect: Rect, db: f32, hold: f32) {
     painter.rect_filled(rect.expand(1.0), 0.0, Color32::from_gray(0x14));
-    if theme::is_legacy() {
-        theme::paint_bevel_rect(painter, rect.expand(1.5), true);
-    }
     gradient(painter, rect, 0.0, FLOOR, false);
     if db > FLOOR {
         gradient(painter, rect, db.min(0.0), FLOOR, true);

@@ -680,15 +680,18 @@ pub(crate) fn paint(
         .copied()
         .unwrap_or_default();
     let rgba = |c: [u8; 4]| egui::Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3]);
-    let tc_back = own.background.map_or_else(theme::panel_dark, rgba);
+    let tc_back = own.background.map_or_else(
+        || if theme::is_legacy() { theme::panel() } else { theme::panel_dark() },
+        rgba,
+    );
     let tc_text = own.text.map_or_else(theme::text, rgba);
+    painter.rect_filled(l.tc_box, 0.0, tc_back);
     if theme::is_legacy() {
-        painter.rect_filled(l.tc_box, 0.0, theme::panel());
-        let well = l.tc_box.shrink(2.0);
-        painter.rect_filled(well, 1.0, tc_back);
-        theme::paint_bevel_rect(painter, well, true);
-    } else {
-        painter.rect_filled(l.tc_box, 0.0, tc_back);
+        painter.hline(
+            l.tc_box.x_range(),
+            l.tc_box.bottom() - 0.5,
+            Stroke::new(1.0, theme::panel_dark()),
+        );
     }
     for i in 0..5 {
         painter.circle_filled(
@@ -859,17 +862,12 @@ pub(crate) fn paint(
 
     // Régua.
     if theme::is_legacy() {
-        let base = theme::panel();
-        theme::paint_vgrad(
-            painter,
-            l.ruler,
-            theme::chrome_grad_top(base),
-            theme::chrome_grad_bottom(base),
-        );
+        let ruler_bg = theme::panel().lerp_to_gamma(theme::panel_dark(), 0.45);
+        painter.rect_filled(l.ruler, 0.0, ruler_bg);
         painter.hline(
             l.ruler.x_range(),
             l.ruler.bottom() - 0.5,
-            Stroke::new(1.0, theme::separator()),
+            Stroke::new(1.0, theme::panel_dark()),
         );
     } else {
         painter.rect_filled(l.ruler, 0.0, theme::panel());

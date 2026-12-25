@@ -251,20 +251,12 @@ fn header_ui(
     let all_picked = !members.is_empty() && members.iter().all(|m| picked.contains(m));
     let fill = if all_picked {
         theme::header_selected()
+    } else if theme::is_legacy() {
+        theme::legacy_track_header()
     } else {
         theme::panel()
     };
-    if theme::is_legacy() {
-        theme::paint_vgrad(
-            &painter,
-            head,
-            theme::chrome_grad_top(fill),
-            theme::chrome_grad_bottom(fill),
-        );
-        theme::paint_bevel_rect(&painter, head, false);
-    } else {
-        painter.rect_filled(head, 0.0, fill);
-    }
+    painter.rect_filled(head, 0.0, fill);
     painter.line_segment(
         [head.left_top(), head.right_top()],
         Stroke::new(1.0, theme::panel_dark()),

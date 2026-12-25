@@ -537,10 +537,8 @@ pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
     let contents = Rect::from_min_max(pos2(tree_right + 4.0, area.top()), area.max);
     if theme::is_legacy() {
         let p = ui.painter();
-        p.rect_filled(tree.shrink(0.5), 0.0, theme::bg());
-        theme::paint_bevel_rect(p, tree.shrink(0.5), true);
-        p.rect_filled(contents.shrink(0.5), 0.0, theme::bg());
-        theme::paint_bevel_rect(p, contents.shrink(0.5), true);
+        p.rect_filled(tree, 0.0, theme::bg());
+        p.rect_filled(contents, 0.0, theme::bg());
     }
     let favorites = app.settings.explorer_favorites.clone();
     let auto_preview = app.settings.explorer_auto_preview;
@@ -685,10 +683,7 @@ fn toolbar(ui: &mut Ui, app: &mut BananaApp) {
         // Room for the seven buttons after it.
         let bar_w = (ui.available_width() - 206.0).max(120.0);
         let (bar, _) = ui.allocate_exact_size(vec2(bar_w, 26.0), Sense::hover());
-        ui.painter().rect_filled(bar, 2.0, theme::panel_dark());
-        if theme::is_legacy() {
-            theme::paint_bevel_rect(ui.painter(), bar, true);
-        }
+        ui.painter().rect_filled(bar, 0.0, theme::panel_dark());
         ui.scope_builder(
             UiBuilder::new().max_rect(bar.shrink2(vec2(2.0, 1.0))),
             |ui| {

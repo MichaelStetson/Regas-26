@@ -820,23 +820,10 @@ fn style(ui: &Ui, at_bottom: bool) -> Style {
     style.tab_bar.shrink_titles_on_overflow = true;
     style.tab_bar.bg_fill = bar;
     if theme::is_legacy() {
-        style.tab_bar.hline_color = theme::separator();
-        let tab_r = if at_bottom {
-            CornerRadius {
-                nw: 0,
-                ne: 0,
-                sw: 2,
-                se: 2,
-            }
-        } else {
-            CornerRadius {
-                nw: 2,
-                ne: 2,
-                sw: 0,
-                se: 0,
-            }
-        };
-        let inactive_bg = bar.lerp_to_gamma(theme::panel(), 0.32);
+        // Exact VEGAS 16/17 flat connected bottom tabs: dark #252525 tab strip,
+        // active tab solid #464646 merging seamlessly into the panel above, 0px corners,
+        // no blue underline or box borders.
+        style.tab_bar.hline_color = Color32::TRANSPARENT;
         let t = &mut style.tab;
         for s in [
             &mut t.active,
@@ -845,32 +832,32 @@ fn style(ui: &Ui, at_bottom: bool) -> Style {
             &mut t.focused_with_kb_focus,
         ] {
             s.bg_fill = theme::panel();
-            s.outline_color = theme::separator();
-            s.corner_radius = tab_r;
+            s.outline_color = Color32::TRANSPARENT;
+            s.corner_radius = CornerRadius::ZERO;
             s.text_color = theme::text_strong();
         }
         for s in [&mut t.inactive, &mut t.inactive_with_kb_focus] {
-            s.bg_fill = inactive_bg;
-            s.outline_color = theme::separator().gamma_multiply(0.75);
-            s.corner_radius = tab_r;
+            s.bg_fill = bar;
+            s.outline_color = Color32::TRANSPARENT;
+            s.corner_radius = CornerRadius::ZERO;
             s.text_color = theme::text_dim();
         }
-        t.hovered.bg_fill = theme::hover();
-        t.hovered.outline_color = theme::separator();
-        t.hovered.corner_radius = tab_r;
+        t.hovered.bg_fill = theme::panel().lerp_to_gamma(bar, 0.45);
+        t.hovered.outline_color = Color32::TRANSPARENT;
+        t.hovered.corner_radius = CornerRadius::ZERO;
         t.hovered.text_color = theme::text();
-        t.active_strong = true;
-        t.active_line = Stroke::new(2.0, theme::selection());
+        t.active_strong = false;
+        t.active_line = Stroke::NONE;
         t.close_on_active_only = true;
-        t.spacing = 3.0;
+        t.spacing = 2.0;
         t.tab_body.bg_fill = theme::panel();
-        t.tab_body.stroke = Stroke::new(1.0, theme::separator());
+        t.tab_body.stroke = Stroke::NONE;
         style.buttons.close_tab_color = theme::text_dim();
         style.buttons.close_tab_active_color = theme::text_strong();
         style.buttons.close_tab_bg_fill = theme::hover();
         style.separator.color_idle = bar;
         style.separator.color_hovered = theme::selection();
-        style.separator.width = 5.0;
+        style.separator.width = 4.0;
     } else {
         style.tab_bar.hline_color = bar;
         let t = &mut style.tab;

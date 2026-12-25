@@ -1465,11 +1465,15 @@ pub fn ui(ui: &mut egui::Ui, app: &mut BananaApp) {
     };
     painter.rect_filled(image_area, 0.0, background);
     if theme::is_legacy() {
-        theme::paint_bevel_rect(painter, image_area.expand(1.0), true);
+        painter.hline(
+            full.x_range(),
+            image_area.top() - 0.5,
+            Stroke::new(1.0, theme::separator()),
+        );
         if transport_bar {
             painter.hline(
                 full.x_range(),
-                image_area.bottom() + 1.5,
+                image_area.bottom() + 0.5,
                 Stroke::new(1.0, theme::separator()),
             );
         }
